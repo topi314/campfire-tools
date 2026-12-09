@@ -124,7 +124,7 @@ func (h *handler) DoExport(w http.ResponseWriter, r *http.Request) {
 
 	campfireEvents, err := h.getAllEvents(ctx, allEvents)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get all events", slog.Any("err", err))
+		slog.Log(ctx, logLevelFor(err), "Failed to get all events", slog.Any("err", err))
 		h.renderExport(w, r, fmt.Sprintf("Failed to get all events: %s", err.Error()))
 		return
 	}

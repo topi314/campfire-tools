@@ -43,6 +43,9 @@ func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
 	header.Set("Cache-Control", "public, max-age=31536000") // Cache for 1 year
 
 	if _, err = io.Copy(w, rs.Body); err != nil {
+		if clientGone(err) {
+			return
+		}
 		slog.ErrorContext(ctx, "Failed to write image to response", slog.Any("err", err))
 		return
 	}

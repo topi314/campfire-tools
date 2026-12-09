@@ -164,6 +164,9 @@ func exportAllEvents(ctx context.Context, w http.ResponseWriter, events []campfi
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(exportEvents); err != nil {
+		if clientGone(err) {
+			return
+		}
 		slog.ErrorContext(ctx, "Failed to encode export members to JSON", slog.Any("error", err))
 		return
 	}

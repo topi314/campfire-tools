@@ -2,14 +2,12 @@ package database
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
 
@@ -113,18 +111,12 @@ func (d *Database) InsertMembers(ctx context.Context, members []Member) error {
 	if len(members) == 0 {
 		return nil
 	}
+	return d.inTx(ctx, func(tx *sqlx.Tx) error {
+		return insertMembers(ctx, tx, members)
+	})
+}
 
-	tx, err := d.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-
-	defer func() {
-		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-			slog.ErrorContext(ctx, "failed to rollback transaction", "error", err)
-		}
-	}()
-
+func insertMembers(ctx context.Context, tx *sqlx.Tx, members []Member) error {
 	for chunk := range slices.Chunk(members, batchSize) {
 		query := `
 			INSERT INTO members (member_id, member_username, member_display_name, member_avatar_url, member_imported_at, member_raw_json)
@@ -137,16 +129,10 @@ func (d *Database) InsertMembers(ctx context.Context, members []Member) error {
 				member_raw_json = COALESCE(NULLIF(EXCLUDED.member_raw_json, '{}'), members.member_raw_json)
 			`
 
-		_, err = d.db.NamedExecContext(ctx, query, chunk)
-		if err != nil {
+		if _, err := tx.NamedExecContext(ctx, query, chunk); err != nil {
 			return fmt.Errorf("failed to create or update members: %w", err)
 		}
 	}
-
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
 
