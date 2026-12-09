@@ -17,7 +17,11 @@ import (
 //go:embed queries/public_events.graphql
 var publicEventsQuery string
 
-var ErrUnsupportedMeetup = errors.New("meetup not supported")
+var (
+	ErrUnsupportedMeetup = errors.New("meetup not supported")
+	// ErrInvalidEventURL is a user input problem: the URL (or what a short URL resolved to) is not an event link.
+	ErrInvalidEventURL = errors.New("invalid event URL")
+)
 
 func (c *Client) ResolveEventID(ctx context.Context, meetupURL string) (string, error) {
 	if err := c.limiter.Wait(ctx); err != nil {
@@ -68,7 +72,7 @@ func (c *Client) resolveEventID(ctx context.Context, meetupURL string) (string, 
 			campfireEventID = campfireEventID[:i]
 		}
 	} else {
-		return "", errors.New("invalid event URL. Must start with 'https://niantic-social.nianticlabs.com/public/meetup/', 'https://cmpf.re/', 'https://campfire.nianticlabs.com/discover/meetup/' or 'https://campfire.scopely.com/discover/meetup/'")
+		return "", fmt.Errorf("%w %q. Must start with 'https://niantic-social.nianticlabs.com/public/meetup/', 'https://cmpf.re/', 'https://campfire.nianticlabs.com/discover/meetup/' or 'https://campfire.scopely.com/discover/meetup/'", ErrInvalidEventURL, meetupURL)
 	}
 
 	if campfireEventID == "" {
@@ -98,7 +102,7 @@ func (c *Client) GetEvents(ctx context.Context, eventIDs []string) (*Events, err
 
 func (c *Client) getEvents(ctx context.Context, eventIDs []string, try int) (*Events, error) {
 	if try >= c.cfg.MaxRetries {
-		return nil, fmt.Errorf("failed to fetch events after %d retries: %w", c.cfg.MaxRetries, ErrTooManyRequests)
+		return nil, fmt.Errorf("failed to fetch events after %d retries: %w", c.cfg.MaxRetries, ErrTooManyRetries)
 	}
 	buf := new(bytes.Buffer)
 	if err := json.NewEncoder(buf).Encode(Req{
@@ -126,6 +130,18 @@ func (c *Client) getEvents(ctx context.Context, eventIDs []string, try int) (*Ev
 
 	if rs.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(rs.Body)
+
+		if rs.StatusCode == http.StatusBadGateway {
+			if try+1 >= c.cfg.MaxRetries {
+				return nil, fmt.Errorf("failed to fetch events after %d tries: %w", try+1, ErrBadGateway)
+			}
+			slog.WarnContext(ctx, "Campfire returned 502 for events, retrying", slog.Int("attempt", try+1))
+			if err = sleepCtx(ctx, badGatewayWait); err != nil {
+				return nil, err
+			}
+			return c.getEvents(ctx, eventIDs, try+1)
+		}
+
 		slog.ErrorContext(ctx, "Failed to fetch events", slog.Int("status_code", rs.StatusCode), slog.String("response", string(data)))
 		return nil, fmt.Errorf("request failed with status code: %d", rs.StatusCode)
 	}

@@ -2,7 +2,9 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -67,4 +69,25 @@ func (d *Database) doCleanupSessions() {
 	if err := d.DeleteExpiredSessions(ctx); err != nil {
 		slog.Error("failed to cleanup expired sessions", slog.Any("err", err))
 	}
+}
+
+// inTx runs fn in a transaction and commits it only when fn returns nil.
+func (d *Database) inTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error {
+	tx, err := d.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) {
+			slog.ErrorContext(ctx, "Failed to rollback transaction", slog.Any("err", rbErr))
+		}
+	}()
+
+	if err = fn(tx); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	return nil
 }

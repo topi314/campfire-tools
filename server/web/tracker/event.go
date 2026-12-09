@@ -45,12 +45,12 @@ func (h *handler) ShowEvent(w http.ResponseWriter, r *http.Request) {
 
 	campfireEvent, err := h.fetchEvent(ctx, event)
 	if err != nil {
-		if errors.Is(err, campfire.ErrEventNotFound) {
+		if errors.Is(err, campfire.ErrEventNotFound) || errors.Is(err, campfire.ErrEventUnavailable) {
 			h.renderCheckIns(w, r, "", "Event not found")
 			return
 		}
 
-		slog.ErrorContext(ctx, "Failed to fetch event", slog.String("event", event), slog.String("err", err.Error()))
+		slog.Log(ctx, logLevelFor(err), "Failed to fetch event", slog.String("event", event), slog.String("err", err.Error()))
 		h.renderCheckIns(w, r, "", "Failed to fetch event details")
 		return
 	}
@@ -74,7 +74,7 @@ func (h *handler) GetEvent(w http.ResponseWriter, r *http.Request) {
 
 	event, err := h.fetchEvent(ctx, eventID)
 	if err != nil {
-		if errors.Is(err, campfire.ErrEventNotFound) {
+		if errors.Is(err, campfire.ErrEventNotFound) || errors.Is(err, campfire.ErrEventUnavailable) {
 			h.renderCheckIns(w, r, "", "Event not found")
 			return
 		}

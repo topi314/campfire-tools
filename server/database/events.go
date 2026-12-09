@@ -7,12 +7,33 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 )
 
 func (d *Database) InsertEvents(ctx context.Context, events []Event) error {
+	return d.inTx(ctx, func(tx *sqlx.Tx) error {
+		return insertEvents(ctx, tx, events)
+	})
+}
+
+// ImportEvent writes an event with its members and RSVPs in one transaction,
+// so an event is never stored as finished without the RSVPs that came with it.
+func (d *Database) ImportEvent(ctx context.Context, event Event, members []Member, rsvps []EventRSVP) error {
+	return d.inTx(ctx, func(tx *sqlx.Tx) error {
+		if err := insertMembers(ctx, tx, members); err != nil {
+			return err
+		}
+		if err := insertEvents(ctx, tx, []Event{event}); err != nil {
+			return err
+		}
+		return insertEventRSVPs(ctx, tx, rsvps)
+	})
+}
+
+func insertEvents(ctx context.Context, tx *sqlx.Tx, events []Event) error {
 	query := `
 		INSERT INTO events (
             event_id, event_name, event_details, event_address, event_location, event_creator_id, event_cover_photo_url, 
@@ -42,10 +63,11 @@ func (d *Database) InsertEvents(ctx context.Context, events []Event) error {
 			event_club_id = EXCLUDED.event_club_id,
 			event_imported_at = now(),
 			event_raw_json = EXCLUDED.event_raw_json,
-			event_last_auto_imported_at = now()
+			event_last_auto_imported_at = now(),
+			event_unavailable_at = NULL
 	`
 
-	if _, err := d.db.NamedExecContext(ctx, query, events); err != nil {
+	if _, err := tx.NamedExecContext(ctx, query, events); err != nil {
 		return fmt.Errorf("failed to update event: %w", err)
 	}
 
@@ -84,14 +106,9 @@ func (d *Database) GetEvent(ctx context.Context, eventID string) (*EventWithCrea
 	return &event, nil
 }
 
-func (d *Database) MarkEventFinished(ctx context.Context, eventID string) error {
-	if _, err := d.db.ExecContext(ctx, `
-		UPDATE events
-		SET event_finished = TRUE
-		WHERE event_id = $1
-		AND event_finished = FALSE
-	`, eventID); err != nil {
-		return fmt.Errorf("failed to mark event finished: %w", err)
+func (d *Database) MarkEventUnavailable(ctx context.Context, eventID string) error {
+	if _, err := d.db.ExecContext(ctx, `UPDATE events SET event_unavailable_at = now() WHERE event_id = $1`, eventID); err != nil {
+		return fmt.Errorf("failed to mark event unavailable: %w", err)
 	}
 	return nil
 }
@@ -412,7 +429,7 @@ func (d *Database) GetNextUpdateEvent(ctx context.Context) (*Event, error) {
 			SELECT events.*
 			FROM events
 			JOIN clubs ON event_club_id = club_id
-			WHERE event_finished = FALSE AND club_auto_event_import = TRUE AND event_last_auto_imported_at < now() - INTERVAL '1 hour'
+			WHERE event_finished = FALSE AND event_unavailable_at IS NULL AND club_unavailable_at IS NULL AND club_auto_event_import = TRUE AND event_last_auto_imported_at < now() - INTERVAL '1 hour'
 			ORDER BY event_last_auto_imported_at, event_end_time
 			LIMIT 1
 		`

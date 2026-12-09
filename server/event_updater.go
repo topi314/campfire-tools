@@ -39,7 +39,10 @@ func (s *Server) doUpdateNextEvent(ctx context.Context) error {
 
 	importErr := s.importEvent(ctx, event.ID)
 
-	if err = s.DB.UpdateEventLastAutoImported(ctx, event.ID); err != nil {
+	// The import may have used up ctx; the mark must still be written, or this event is picked again in 10s.
+	markCtx, cancel := bookkeepingContext(ctx)
+	defer cancel()
+	if err = s.DB.UpdateEventLastAutoImported(markCtx, event.ID); err != nil {
 		slog.ErrorContext(ctx, "Failed to update event last auto import", slog.String("event_id", event.ID), slog.Any("err", err))
 	}
 
@@ -52,6 +55,13 @@ func (s *Server) importEvent(ctx context.Context, eventID string) error {
 		if errors.Is(err, campfire.ErrEventNotFound) {
 			if err = s.DB.DeleteEvent(ctx, eventID); err != nil {
 				slog.ErrorContext(ctx, "Failed to delete not found event", slog.String("event_id", eventID), slog.Any("err", err))
+			}
+			return nil
+		}
+		if errors.Is(err, campfire.ErrEventUnavailable) {
+			slog.WarnContext(ctx, "Event no longer available on Campfire, stopping auto updates", slog.String("event_id", eventID))
+			if err = s.DB.MarkEventUnavailable(ctx, eventID); err != nil {
+				slog.ErrorContext(ctx, "Failed to mark event unavailable", slog.String("event_id", eventID), slog.Any("err", err))
 			}
 			return nil
 		}
@@ -71,4 +81,10 @@ func (s *Server) importEvent(ctx context.Context, eventID string) error {
 	)
 
 	return nil
+}
+
+// bookkeepingContext gives a short-lived context that outlives parent's deadline,
+// for writes that must happen even after the main work timed out.
+func bookkeepingContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
 }

@@ -295,3 +295,13 @@ func FindMember(id string, event Event) (Member, bool) {
 	}
 	return Member{}, false
 }
+
+// isEventPath reports whether a GraphQL error is about the top-level `event` field.
+func isEventPath(e Error) bool {
+	return len(e.Path) == 1 && fmt.Sprint(e.Path[0]) == "event"
+}
+
+// isClubPath reports whether a GraphQL error is about the top-level `club` field.
+func isClubPath(e Error) bool {
+	return len(e.Path) == 1 && fmt.Sprint(e.Path[0]) == "club"
+}

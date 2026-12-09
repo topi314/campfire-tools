@@ -2,11 +2,10 @@ package database
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
+
+	"github.com/jmoiron/sqlx"
 )
 
 const batchSize = 10_000
@@ -15,18 +14,12 @@ func (d *Database) InsertEventRSVPs(ctx context.Context, rsvps []EventRSVP) erro
 	if len(rsvps) == 0 {
 		return nil
 	}
+	return d.inTx(ctx, func(tx *sqlx.Tx) error {
+		return insertEventRSVPs(ctx, tx, rsvps)
+	})
+}
 
-	tx, err := d.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-
-	defer func() {
-		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-			slog.ErrorContext(ctx, "failed to rollback transaction", "error", err)
-		}
-	}()
-
+func insertEventRSVPs(ctx context.Context, tx *sqlx.Tx, rsvps []EventRSVP) error {
 	for chunk := range slices.Chunk(rsvps, batchSize) {
 		query := `
 			INSERT INTO event_rsvps (event_rsvp_event_id, event_rsvp_member_id, event_rsvp_status, event_rsvp_imported_at)
@@ -36,15 +29,9 @@ func (d *Database) InsertEventRSVPs(ctx context.Context, rsvps []EventRSVP) erro
 				event_rsvp_imported_at = now()
 			`
 
-		_, err = d.db.NamedExecContext(ctx, query, chunk)
-		if err != nil {
+		if _, err := tx.NamedExecContext(ctx, query, chunk); err != nil {
 			return fmt.Errorf("failed to insert event RSVPs: %w", err)
 		}
 	}
-
-	if err = tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return nil
 }
