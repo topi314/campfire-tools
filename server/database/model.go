@@ -21,6 +21,7 @@ type Club struct {
 	AutoEventImport              bool            `db:"club_auto_event_import"`
 	ClubVerificationChannelID    *string         `db:"club_verification_channel_id"`
 	LastAutoEventImportedAt      time.Time       `db:"club_last_auto_event_imported_at"`
+	UnavailableAt                *time.Time      `db:"club_unavailable_at"`
 }
 
 type Event struct {
@@ -43,6 +44,7 @@ type Event struct {
 	ImportedAt                   time.Time       `db:"event_imported_at"`
 	RawJSON                      json.RawMessage `db:"event_raw_json"`
 	LastAutoImportedAt           time.Time       `db:"event_last_auto_imported_at"`
+	UnavailableAt                *time.Time      `db:"event_unavailable_at"`
 }
 
 type Member struct {

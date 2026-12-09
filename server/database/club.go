@@ -80,7 +80,8 @@ func (d *Database) InsertClubs(ctx context.Context, clubs []Club) error {
 			club_created_by_community_ambassador = EXCLUDED.club_created_by_community_ambassador,
 			club_imported_at = now(),
 			club_raw_json = EXCLUDED.club_raw_json,
-			club_last_auto_event_imported_at = now()
+			club_last_auto_event_imported_at = now(),
+			club_unavailable_at = NULL
 	`
 
 	if _, err := d.db.NamedExecContext(ctx, query, clubs); err != nil {
@@ -123,7 +124,7 @@ func (d *Database) GetNextClubImport(ctx context.Context) (*Club, error) {
 	query := `
 		SELECT *
 		FROM clubs
-		WHERE club_auto_event_import = TRUE AND (club_last_auto_event_imported_at < now() - INTERVAL '1 hour')
+		WHERE club_auto_event_import = TRUE AND club_unavailable_at IS NULL AND (club_last_auto_event_imported_at < now() - INTERVAL '1 hour')
 		ORDER BY club_last_auto_event_imported_at
 		LIMIT 1
 	`
@@ -167,4 +168,27 @@ func (d *Database) GetRewardClubs(ctx context.Context) ([]Club, error) {
 	}
 
 	return clubs, nil
+}
+
+func (d *Database) MarkClubUnavailable(ctx context.Context, clubID string) error {
+	if _, err := d.db.ExecContext(ctx, `UPDATE clubs SET club_unavailable_at = now() WHERE club_id = $1`, clubID); err != nil {
+		return fmt.Errorf("failed to mark club unavailable: %w", err)
+	}
+	return nil
+}
+
+// InsertClubIfMissing stores a club only if it isn't stored yet. Unlike InsertClubs it leaves an
+// existing club (and its auto import schedule) untouched.
+func (d *Database) InsertClubIfMissing(ctx context.Context, club Club) error {
+	query := `
+		INSERT INTO clubs (club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_raw_json, club_last_auto_event_imported_at)
+		VALUES (:club_id, :club_name, :club_avatar_url, :club_creator_id, :club_created_by_community_ambassador, :club_raw_json, now())
+		ON CONFLICT (club_id) DO NOTHING
+	`
+
+	if _, err := d.db.NamedExecContext(ctx, query, club); err != nil {
+		return fmt.Errorf("failed to create club: %w", err)
+	}
+
+	return nil
 }

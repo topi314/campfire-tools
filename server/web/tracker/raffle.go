@@ -626,31 +626,25 @@ func (h *handler) fetchEvent(ctx context.Context, event string) (*campfire.Event
 		event = eventID
 	}
 
-	dbEvent, err := h.DB.GetEvent(ctx, event)
-	if err == nil && eventFinished(dbEvent.Event, time.Now()) {
-		if !dbEvent.Finished {
-			if markErr := h.DB.MarkEventFinished(ctx, dbEvent.Event.ID); markErr != nil {
-				slog.ErrorContext(ctx, "Failed to mark event finished", slog.String("event_id", dbEvent.Event.ID), slog.Any("err", markErr))
-			}
-		}
+	dbEvent, dbErr := h.DB.GetEvent(ctx, event)
+	if dbErr == nil && dbEvent.Finished {
 		return h.unmarshalEvent(ctx, *dbEvent)
 	}
 
+	// Not stored, or not finished yet: fetch from Campfire. For an event that has just ended this is
+	// its final import, which also marks it finished. Never mark it finished without that import.
 	fullEvent, err := h.Campfire.GetEvent(ctx, event)
 	if err != nil {
+		if dbErr == nil && !errors.Is(err, campfire.ErrEventNotFound) {
+			slog.WarnContext(ctx, "Failed to fetch event from Campfire, serving stored copy", slog.String("event_id", event), slog.Any("err", err))
+			return h.unmarshalEvent(ctx, *dbEvent)
+		}
 		return nil, err
 	}
 	if importErr := h.ProcessFullEventImport(ctx, *fullEvent); importErr != nil {
 		slog.ErrorContext(ctx, "Failed to update event in database", slog.String("event_id", event), slog.Any("err", importErr))
 	}
 	return fullEvent, nil
-}
-
-func eventFinished(event database.Event, now time.Time) bool {
-	if event.Finished {
-		return true
-	}
-	return !event.EndTime.IsZero() && !event.EndTime.After(now)
 }
 
 func (h *handler) unmarshalEvent(ctx context.Context, event database.EventWithCreator) (*campfire.Event, error) {
