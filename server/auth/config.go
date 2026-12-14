@@ -9,8 +9,9 @@ type Config struct {
 	ClientID     string   `toml:"client_id"`
 	ClientSecret string   `toml:"client_secret"`
 	GuildIDs     []string `toml:"guild_ids"`
-	Whitelist    []string `toml:"whitelist"`
-	Admins       []string `toml:"admins"`
+	// Deprecated: the whitelist is managed on the admin page. Entries here are imported into the database on startup.
+	Whitelist []string `toml:"whitelist"`
+	Admins    []string `toml:"admins"`
 }
 
 func (c Config) String() string {

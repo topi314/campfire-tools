@@ -144,7 +144,7 @@ func (h *handler) SaveSettings(w http.ResponseWriter, r *http.Request) {
 		h.renderSettings(w, r, session.DiscordUser, settings, false, "Could not save settings.")
 		return
 	}
-	syncViewerCookies(w, session.DiscordUser, settings)
+	syncViewerCookies(w, session.DiscordUser, session.Admin, settings)
 	http.Redirect(w, r, "/settings?saved=1", http.StatusSeeOther)
 }
 

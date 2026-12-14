@@ -1822,7 +1822,8 @@ h2 > img.ca-icon {
     overflow-x: auto;
 }
 
-.user-menu {
+.user-menu,
+.admin-menu {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1853,16 +1854,23 @@ h2 > img.ca-icon {
     display: none;
 }
 
-.user-menu svg {
+.admin-menu[hidden] {
+    display: none;
+}
+
+.user-menu svg,
+.admin-menu svg {
     width: 18px;
     height: 18px;
 }
 
-.user-menu[aria-current="page"] {
+.user-menu[aria-current="page"],
+.admin-menu[aria-current="page"] {
     border-color: var(--primary-color);
 }
 
-.user-menu:focus-visible {
+.user-menu:focus-visible,
+.admin-menu:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
 }

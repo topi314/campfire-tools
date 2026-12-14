@@ -9,10 +9,11 @@ import (
 
 const viewerCookieAge = 365 * 24 * time.Hour
 
-func syncViewerCookies(w http.ResponseWriter, user database.DiscordUser, settings database.UserSettings) {
+func syncViewerCookies(w http.ResponseWriter, user database.DiscordUser, admin bool, settings database.UserSettings) {
 	if user.ID == "" {
 		clearViewerCookie(w, "user_name")
 		clearViewerCookie(w, "user_avatar")
+		clearViewerCookie(w, "user_admin")
 		clearViewerCookie(w, "timezone")
 		clearViewerCookie(w, "hour_cycle")
 		clearViewerCookie(w, "theme")
@@ -24,6 +25,12 @@ func syncViewerCookies(w http.ResponseWriter, user database.DiscordUser, setting
 	}
 	setViewerCookie(w, "user_name", name)
 	setViewerCookie(w, "user_avatar", user.AvatarURL)
+	// user_admin only decides whether the header shows the admin link; admin pages check the session.
+	if admin {
+		setViewerCookie(w, "user_admin", "1")
+	} else {
+		clearViewerCookie(w, "user_admin")
+	}
 	setViewerCookie(w, "timezone", settings.Timezone)
 	setViewerCookie(w, "hour_cycle", settings.HourCycle)
 	if settings.Theme == "" {

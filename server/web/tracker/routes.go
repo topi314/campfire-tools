@@ -28,7 +28,8 @@ func Routes(srv *server.Server) http.Handler {
 
 	mux.HandleFunc("GET /admin", h.Admin)
 	mux.HandleFunc("POST /admin/tokens", h.AdminTokens)
-	mux.HandleFunc("POST /admin/backfill-event-categories", h.AdminBackfillEventCategories)
+	mux.HandleFunc("POST /admin/whitelist", h.AdminAddWhitelistedUser)
+	mux.HandleFunc("POST /admin/whitelist/remove", h.AdminRemoveWhitelistedUser)
 
 	mux.HandleFunc("GET /settings", h.Settings)
 	mux.HandleFunc("POST /settings", h.SaveSettings)

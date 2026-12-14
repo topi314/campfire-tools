@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,10 +18,10 @@ import (
 )
 
 type AdminVars struct {
-	Tokens                []models.Token
-	EventsWithoutCategory int
-	Success               string
-	Errors                []string
+	Tokens           []models.Token
+	WhitelistedUsers []database.WhitelistedUserWithDiscordUser
+	Success          string
+	Errors           []string
 }
 
 func (h *handler) Admin(w http.ResponseWriter, r *http.Request) {
@@ -47,17 +48,17 @@ func (h *handler) renderAdmin(w http.ResponseWriter, r *http.Request, errorMessa
 		tokenList = append(tokenList, models.NewToken(t))
 	}
 
-	uncategorized, err := h.DB.CountEventsWithoutCategory(ctx)
+	whitelistedUsers, err := h.DB.GetWhitelistedUsers(ctx)
 	if err != nil {
-		http.Error(w, "Failed to count uncategorized events: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Failed to fetch whitelisted users: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	if err = h.Templates().ExecuteTemplate(w, "admin.gohtml", AdminVars{
-		Tokens:                tokenList,
-		EventsWithoutCategory: uncategorized,
-		Success:               r.URL.Query().Get("success"),
-		Errors:                errorMessages,
+		Tokens:           tokenList,
+		WhitelistedUsers: whitelistedUsers,
+		Success:          r.URL.Query().Get("success"),
+		Errors:           errorMessages,
 	}); err != nil {
 		slog.ErrorContext(ctx, "Failed to render tracker template", slog.Any("err", err))
 	}
@@ -92,7 +93,7 @@ func (h *handler) AdminTokens(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 
-func (h *handler) AdminBackfillEventCategories(w http.ResponseWriter, r *http.Request) {
+func (h *handler) AdminAddWhitelistedUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	session := auth.GetSession(r)
 
@@ -101,14 +102,44 @@ func (h *handler) AdminBackfillEventCategories(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	updated, err := h.DB.BackfillEmptyEventCategories(ctx)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to backfill event categories", slog.Any("err", err))
-		h.renderAdmin(w, r, "Failed to backfill event categories: "+err.Error())
+	userID := strings.TrimSpace(r.FormValue("user_id"))
+	if _, err := strconv.ParseUint(userID, 10, 64); err != nil {
+		h.renderAdmin(w, r, "Invalid Discord user ID: "+userID)
+		return
+	}
+	note := strings.TrimSpace(r.FormValue("note"))
+
+	var addedBy *string
+	if session.UserID != "" {
+		addedBy = &session.UserID
+	}
+
+	if err := h.DB.AddWhitelistedUser(ctx, userID, note, addedBy); err != nil {
+		slog.ErrorContext(ctx, "Failed to add whitelisted user", slog.Any("err", err))
+		h.renderAdmin(w, r, "Failed to add whitelisted user: "+err.Error())
 		return
 	}
 
-	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s", url.QueryEscape(fmt.Sprintf("Updated %d events without a category.", updated))), http.StatusSeeOther)
+	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s#whitelist", url.QueryEscape("Whitelisted "+userID+".")), http.StatusSeeOther)
+}
+
+func (h *handler) AdminRemoveWhitelistedUser(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	session := auth.GetSession(r)
+
+	if !session.Admin {
+		h.NotFound(w, r)
+		return
+	}
+
+	userID := r.FormValue("user_id")
+	if err := h.DB.RemoveWhitelistedUser(ctx, userID); err != nil {
+		slog.ErrorContext(ctx, "Failed to remove whitelisted user", slog.Any("err", err))
+		h.renderAdmin(w, r, "Failed to remove whitelisted user: "+err.Error())
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s#whitelist", url.QueryEscape("Removed "+userID+" from the whitelist.")), http.StatusSeeOther)
 }
 
 func parseToken(token string) (*database.CampfireToken, error) {

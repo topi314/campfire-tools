@@ -9,17 +9,60 @@
         <p class="success-message">{{ .Success }}</p>
     {{ end }}
 
-    <div class="section">
+    <div id="whitelist" class="section">
         <div class="section-header">
-            <h2>Event Categories</h2>
+            <h2>User Whitelist ({{ len .WhitelistedUsers }})</h2>
         </div>
-        <p>
-            {{ .EventsWithoutCategory }} events still have no category set.
-        </p>
-        <form method="POST" action="/admin/backfill-event-categories">
-            <button type="submit" {{ if eq .EventsWithoutCategory 0 }}disabled{{ end }}>
-                Backfill Empty Categories
-            </button>
+        <p>Whitelisted Discord users can log in without being a member of one of the configured Discord servers.</p>
+        <div class="table-6">
+            <span></span>
+            <span>User</span>
+            <span>Discord ID</span>
+            <span>Note</span>
+            <span>Added</span>
+            <span></span>
+            {{ range $user := .WhitelistedUsers }}
+                <span>
+                    {{ if $user.AvatarURL }}
+                        <img src="{{ $user.AvatarURL }}" class="icon-32" alt="">
+                    {{ else }}
+                        <img src="/static/default_avatar.png" class="icon-32" alt="">
+                    {{ end }}
+                </span>
+                <span>
+                    {{ if $user.Username }}
+                        {{ $user.DisplayName }} <span class="no-wrap">(@{{ $user.Username }})</span>
+                    {{ else }}
+                        <i>Not logged in yet</i>
+                    {{ end }}
+                </span>
+                <span class="no-wrap">{{ $user.ID }}</span>
+                <span>{{ $user.Note }}</span>
+                <span class="no-wrap">
+                    {{ localTime $user.AddedAt "relative" }}
+                    {{ if $user.AddedByName }}by {{ $user.AddedByName }}{{ end }}
+                </span>
+                <span>
+                    <form action="/admin/whitelist/remove" method="POST">
+                        <input type="hidden" name="user_id" value="{{ $user.ID }}">
+                        <button type="submit" class="button danger">Remove</button>
+                    </form>
+                </span>
+            {{ else }}
+                <span class="table-empty">No whitelisted users yet.</span>
+            {{ end }}
+        </div>
+        <br/>
+        <form method="POST" action="/admin/whitelist">
+            <label for="whitelist-user-id" class="form-control">
+                Discord User ID
+                <input type="text" id="whitelist-user-id" name="user_id" placeholder="123456789012345678" inputmode="numeric" pattern="[0-9]+" required>
+            </label>
+            <label for="whitelist-note" class="form-control">
+                Note
+                <input type="text" id="whitelist-note" name="note" placeholder="Who is this? (optional)">
+            </label>
+            <button type="submit">Add</button>
         </form>
     </div>
 

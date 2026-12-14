@@ -132,6 +132,14 @@ func New(cfg Config) (*Server, error) {
 		Logo:          logoPNG,
 	}
 
+	if len(cfg.DiscordAuth.Whitelist) > 0 {
+		imported, err := db.SeedWhitelistedUsers(context.Background(), cfg.DiscordAuth.Whitelist)
+		if err != nil {
+			return nil, fmt.Errorf("failed to import config whitelist: %w", err)
+		}
+		slog.Warn("discord_auth.whitelist is deprecated, manage the whitelist on the admin page and remove it from the config", slog.Int64("imported", imported))
+	}
+
 	go s.cleanup()
 
 	return s, nil

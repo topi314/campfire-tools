@@ -272,3 +272,18 @@ type RewardSession struct {
 	ExpiresAt    time.Time `db:"reward_session_expires_at"`
 	RewardUserID string    `db:"reward_session_reward_user_id"`
 }
+
+type WhitelistedUser struct {
+	ID      string    `db:"whitelisted_user_id"`
+	Note    string    `db:"whitelisted_user_note"`
+	AddedBy *string   `db:"whitelisted_user_added_by"`
+	AddedAt time.Time `db:"whitelisted_user_added_at"`
+}
+
+type WhitelistedUserWithDiscordUser struct {
+	WhitelistedUser
+	Username    string `db:"whitelisted_user_username"`
+	DisplayName string `db:"whitelisted_user_display_name"`
+	AvatarURL   string `db:"whitelisted_user_avatar_url"`
+	AddedByName string `db:"whitelisted_user_added_by_name"`
+}

@@ -62,6 +62,9 @@ func (h *handler) auth(next http.Handler) http.Handler {
 			}
 		}
 
+		// Admins come from the config and are checked on every request, so changes apply without logging in again.
+		session.Admin = session.UserID != "" && slices.Contains(h.Cfg.DiscordAuth.Admins, session.UserID)
+
 		settings := database.UserSettings{}
 		if session.UserID != "" {
 			var err error
@@ -72,7 +75,7 @@ func (h *handler) auth(next http.Handler) http.Handler {
 			}
 		}
 		if !skipViewerCookies(r.URL.Path) {
-			syncViewerCookies(w, session.DiscordUser, settings)
+			syncViewerCookies(w, session.DiscordUser, session.Admin, settings)
 		}
 
 		r = r.WithContext(auth.SetSession(ctx, *session))
@@ -145,7 +148,16 @@ func (h *handler) LoginCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !slices.Contains(h.Cfg.DiscordAuth.Whitelist, user.ID.String()) {
+	admin := slices.Contains(h.Cfg.DiscordAuth.Admins, user.ID.String())
+
+	whitelisted, err := h.DB.IsUserWhitelisted(ctx, user.ID.String())
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to check user whitelist", slog.Any("error", err))
+		http.Error(w, "Failed to check user whitelist", http.StatusInternalServerError)
+		return
+	}
+
+	if !admin && !whitelisted {
 		var member bool
 		for _, guildID := range h.Cfg.DiscordAuth.GuildIDs {
 			ok, err := h.isDiscordGuildMember(ctx, token.AccessToken, guildID)
@@ -164,11 +176,6 @@ func (h *handler) LoginCallback(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "You are not whitelisted or a member of the required Discord guilds", http.StatusForbidden)
 			return
 		}
-	}
-
-	var admin bool
-	if slices.Contains(h.Cfg.DiscordAuth.Admins, user.ID.String()) {
-		admin = true
 	}
 
 	now := time.Now()

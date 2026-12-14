@@ -36,7 +36,7 @@
                 }
             })();
         </script>
-        <link rel="stylesheet" href="/static/style.css?v=11">
+        <link rel="stylesheet" href="/static/style.css?v=12">
         <link rel="icon" href="/static/favicon.png" type="image/png">
         <meta name="darkreader-lock">
         <meta name="color-scheme" content="light dark">
@@ -244,7 +244,22 @@
                 });
             }
 
+            function paintAdminMenu() {
+                const link = document.querySelector(".admin-menu");
+                if (!link) {
+                    return;
+                }
+                link.hidden = readCookie("user_admin") !== "1";
+                const onAdmin = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
+                if (onAdmin) {
+                    link.setAttribute("aria-current", "page");
+                } else {
+                    link.removeAttribute("aria-current");
+                }
+            }
+
             function paintUserMenu() {
+                paintAdminMenu();
                 const link = document.querySelector(".user-menu");
                 if (!link) {
                     return;
@@ -359,6 +374,11 @@
                 <a href="/event" hx-boost="true">Event</a>
                 <a href="/tracker" hx-boost="true">Tracker</a>
             </nav>
+            <a class="admin-menu" href="/admin" title="Admin" aria-label="Admin" hx-boost="true" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M12 2 4 5v6c0 5.05 3.41 9.76 8 11 4.59-1.24 8-5.95 8-11V5l-8-3Zm0 2.1 6.5 2.44V11c0 4.1-2.66 8-6.5 9.15C8.16 19 5.5 15.1 5.5 11V6.54L12 4.1Z"></path>
+                </svg>
+            </a>
             <a class="user-menu" href="/tracker/login?rd=%2Fsettings" aria-label="Log in" hx-boost="true">
                 <img alt="">
                 <svg class="user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
