@@ -43,7 +43,10 @@ func (s *Server) doImportNextEvent(ctx context.Context) error {
 
 	importErr := s.ImportActiveClubEvents(ctx, club.ID)
 
-	if err = s.DB.UpdateClubLastAutoEventImported(ctx, club.ID); err != nil {
+	// The import may have used up ctx; the mark must still be written, or this club is picked again in 10s.
+	markCtx, cancel := bookkeepingContext(ctx)
+	defer cancel()
+	if err = s.DB.UpdateClubLastAutoEventImported(markCtx, club.ID); err != nil {
 		slog.ErrorContext(ctx, "Failed to update club last auto event import", slog.String("club_id", club.ID), slog.Any("err", err))
 	}
 
@@ -53,6 +56,13 @@ func (s *Server) doImportNextEvent(ctx context.Context) error {
 func (s *Server) ImportActiveClubEvents(ctx context.Context, clubID string) error {
 	club, events, err := s.Campfire.GetFutureEvents(ctx, clubID, nil)
 	if err != nil {
+		if errors.Is(err, campfire.ErrClubNotFound) {
+			slog.WarnContext(ctx, "Club no longer exists on Campfire, stopping auto import", slog.String("club_id", clubID))
+			if err = s.DB.MarkClubUnavailable(ctx, clubID); err != nil {
+				return fmt.Errorf("failed to mark club unavailable: %w", err)
+			}
+			return nil
+		}
 		return err
 	}
 	if err = s.saveClub(ctx, club); err != nil {
@@ -131,19 +141,55 @@ func (s *Server) saveClub(ctx context.Context, club *campfire.Club) error {
 	return nil
 }
 
+// ensureClub stores a club that isn't stored yet, without touching an existing one
+// (saveClub would reset its auto import schedule on every event update).
+func (s *Server) ensureClub(ctx context.Context, club campfire.Club) error {
+	if err := s.DB.InsertMembers(ctx, []database.Member{{
+		ID:          club.Creator.ID,
+		Username:    club.Creator.Username,
+		DisplayName: club.Creator.DisplayName,
+		AvatarURL:   club.Creator.AvatarURL,
+		RawJSON:     club.Creator.Raw,
+	}}); err != nil {
+		return fmt.Errorf("failed to insert club creator: %w", err)
+	}
+
+	if err := s.DB.InsertClubIfMissing(ctx, database.Club{
+		ID:                           club.ID,
+		Name:                         club.Name,
+		AvatarURL:                    club.AvatarURL,
+		CreatorID:                    club.Creator.ID,
+		CreatedByCommunityAmbassador: club.CreatedByCommunityAmbassador,
+		RawJSON:                      club.Raw,
+	}); err != nil {
+		return fmt.Errorf("failed to insert club: %w", err)
+	}
+
+	return nil
+}
+
+// ProcessFullEventImport stores an event fetched with GetEvent. If Campfire paged its members,
+// the rest are fetched first, so the event is never stored (and marked finished) with only some of them.
 func (s *Server) ProcessFullEventImport(ctx context.Context, event campfire.Event) error {
-	return s.ProcessEventImport(ctx, event, eventMembers(event))
+	members := eventMembers(event)
+	if eventMembersIncomplete(event) {
+		var err error
+		members, _, err = s.Campfire.GetEventMembers(ctx, event.ID, nil)
+		if err != nil {
+			return fmt.Errorf("failed to fetch remaining event members: %w", err)
+		}
+	}
+	return s.ProcessEventImport(ctx, event, members)
 }
 
 func (s *Server) ProcessEventImport(ctx context.Context, event campfire.Event, members []campfire.Member) error {
-	if err := s.DB.InsertMembers(ctx, []database.Member{{
-		ID:          event.Creator.ID,
-		Username:    event.Creator.Username,
-		DisplayName: event.Creator.DisplayName,
-		AvatarURL:   event.Creator.AvatarURL,
-		RawJSON:     event.Creator.Raw,
-	}}); err != nil {
-		return fmt.Errorf("failed to insert creator member: %w", err)
+	// The event references its club, which may not be stored yet (e.g. an event opened on the raffle page).
+	if event.Club.ID != "" {
+		if err := s.ensureClub(ctx, event.Club); err != nil {
+			return err
+		}
+	} else if event.ClubID != "" {
+		return fmt.Errorf("event %s has club %s but Campfire returned no club details", event.ID, event.ClubID)
 	}
 
 	dbEvent := database.Event{
@@ -166,7 +212,7 @@ func (s *Server) ProcessEventImport(ctx context.Context, event campfire.Event, m
 		RawJSON:                      event.Raw,
 	}
 
-	allMembers := make([]database.Member, 0, len(members))
+	allMembers := make([]database.Member, 0, len(members)+1)
 	for _, member := range members {
 		allMembers = append(allMembers, database.Member{
 			ID:          member.ID,
@@ -174,6 +220,17 @@ func (s *Server) ProcessEventImport(ctx context.Context, event campfire.Event, m
 			DisplayName: member.DisplayName,
 			AvatarURL:   member.AvatarURL,
 			RawJSON:     member.Raw,
+		})
+	}
+	if !slices.ContainsFunc(allMembers, func(m database.Member) bool {
+		return m.ID == event.Creator.ID
+	}) {
+		allMembers = append(allMembers, database.Member{
+			ID:          event.Creator.ID,
+			Username:    event.Creator.Username,
+			DisplayName: event.Creator.DisplayName,
+			AvatarURL:   event.Creator.AvatarURL,
+			RawJSON:     event.Creator.Raw,
 		})
 	}
 
@@ -197,16 +254,9 @@ func (s *Server) ProcessEventImport(ctx context.Context, event campfire.Event, m
 		}
 	}
 
-	if err := s.DB.InsertMembers(ctx, allMembers); err != nil {
-		return err
-	}
-
-	if err := s.DB.InsertEvents(ctx, []database.Event{dbEvent}); err != nil {
-		return err
-	}
-
-	if err := s.DB.InsertEventRSVPs(ctx, rsvps); err != nil {
-		return err
+	// One transaction: the event is never stored as finished without its members and RSVPs.
+	if err := s.DB.ImportEvent(ctx, dbEvent, allMembers, rsvps); err != nil {
+		return fmt.Errorf("failed to import event: %w", err)
 	}
 
 	return nil

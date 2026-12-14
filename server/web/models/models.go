@@ -23,6 +23,7 @@ func NewClub(club database.ClubWithCreator) Club {
 		CreatedByCommunityAmbassador: campfire.ClubCreatedByCommunityAmbassadorFromRaw(club.Club.CreatedByCommunityAmbassador, club.Club.RawJSON),
 		AutoEventImport:              club.Club.AutoEventImport,
 		LastAutoEventImportedAt:      club.Club.LastAutoEventImportedAt,
+		UnavailableAt:                club.Club.UnavailableAt,
 		ImportedAt:                   club.Club.ImportedAt,
 		URL:                          fmt.Sprintf("/tracker/club/%s", club.Club.ID),
 	}
@@ -48,6 +49,8 @@ type Club struct {
 	CreatedByCommunityAmbassador bool
 	AutoEventImport              bool
 	LastAutoEventImportedAt      time.Time
+	// UnavailableAt is set when Campfire no longer returns the club; auto import skips it.
+	UnavailableAt                *time.Time
 	ImportedAt                   time.Time
 	URL                          string
 	Address                      string

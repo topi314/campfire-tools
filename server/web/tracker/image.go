@@ -1,10 +1,12 @@
 package tracker
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
@@ -36,13 +38,26 @@ func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set the appropriate content type based on the file extension
+	// Campfire stores its resized copies (?size=) without an image type, so they come back as
+	// application/octet-stream, which browsers download instead of showing. Detect the type then.
+	body := bufio.NewReader(rs.Body)
+	contentType := rs.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "image/") {
+		head, _ := body.Peek(512)
+		contentType = http.DetectContentType(head)
+	}
+
 	header := w.Header()
-	header.Set("Content-Type", rs.Header.Get("Content-Type"))
-	header.Set("Content-Length", rs.Header.Get("Content-Length"))
+	header.Set("Content-Type", contentType)
+	if contentLength := rs.Header.Get("Content-Length"); contentLength != "" {
+		header.Set("Content-Length", contentLength)
+	}
 	header.Set("Cache-Control", "public, max-age=31536000") // Cache for 1 year
 
-	if _, err = io.Copy(w, rs.Body); err != nil {
+	if _, err = io.Copy(w, body); err != nil {
+		if clientGone(err) {
+			return
+		}
 		slog.ErrorContext(ctx, "Failed to write image to response", slog.Any("err", err))
 		return
 	}

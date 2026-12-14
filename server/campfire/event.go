@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
-	"time"
 )
 
 //go:embed queries/event.graphql
@@ -56,7 +55,7 @@ func (c *Client) GetEvent(ctx context.Context, eventID string) (*Event, error) {
 
 func (c *Client) getEvent(ctx context.Context, eventID string, try int) (*Event, error) {
 	if try >= c.cfg.MaxRetries {
-		return nil, fmt.Errorf("failed to fetch full event after %d retries: %w", c.cfg.MaxRetries, ErrTooManyRequests)
+		return nil, fmt.Errorf("failed to fetch full event after %d retries: %w", c.cfg.MaxRetries, ErrTooManyRetries)
 	}
 
 	buf := new(bytes.Buffer)
@@ -86,17 +85,20 @@ func (c *Client) getEvent(ctx context.Context, eventID string, try int) (*Event,
 
 	if rs.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(rs.Body)
-		slog.ErrorContext(ctx, "Failed to fetch full event", slog.Int("status_code", rs.StatusCode), slog.String("response", string(data)))
 
+		// Campfire's load balancer answers 502 now and then; a retry almost always works.
 		if rs.StatusCode == http.StatusBadGateway {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(30 * time.Second):
+			if try+1 >= c.cfg.MaxRetries {
+				return nil, fmt.Errorf("failed to fetch full event after %d tries: %w", try+1, ErrBadGateway)
+			}
+			slog.WarnContext(ctx, "Campfire returned 502 for event, retrying", slog.String("event_id", eventID), slog.Int("attempt", try+1))
+			if err = sleepCtx(ctx, badGatewayWait); err != nil {
+				return nil, err
 			}
 			return c.getEvent(ctx, eventID, try+1)
 		}
 
+		slog.ErrorContext(ctx, "Failed to fetch full event", slog.String("event_id", eventID), slog.Int("status_code", rs.StatusCode), slog.String("response", string(data)))
 		return nil, fmt.Errorf("request failed with status code: %d", rs.StatusCode)
 	}
 
@@ -111,8 +113,9 @@ func (c *Client) getEvent(ctx context.Context, eventID string, try int) (*Event,
 	slog.DebugContext(ctx, "Fetched full event", slog.String("event_id", resp.Data.Event.ID), slog.String("response", logBuf.String()))
 
 	var (
-		errArgs []any
-		errs    error
+		errArgs  []any
+		errs     error
+		expected = true // only "event not found"/null-event errors, which callers handle
 	)
 	for _, e := range resp.Errors {
 		if e.Message == "row not found" && resp.Data.Event.ID != "" {
@@ -120,14 +123,22 @@ func (c *Client) getEvent(ctx context.Context, eventID string, try int) (*Event,
 			continue
 		}
 		errArgs = append(errArgs, slog.String("message", e.String()))
-		if e.Message == "event not found" {
+		switch {
+		case e.Message == "event not found":
 			errs = errors.Join(errs, fmt.Errorf("%w: %w", ErrEventNotFound, e))
-			continue
+		case e.Message == "must not be null" && resp.Data.Event.ID == "" && isEventPath(e):
+			errs = errors.Join(errs, fmt.Errorf("%w: %w", ErrEventUnavailable, e))
+		default:
+			expected = false
+			errs = errors.Join(errs, e)
 		}
-		errs = errors.Join(errs, e)
 	}
 	if errs != nil {
-		slog.ErrorContext(ctx, "GraphQL errors", append([]any{slog.String("event_id", eventID)}, errArgs...)...)
+		level := slog.LevelError
+		if expected {
+			level = slog.LevelWarn
+		}
+		slog.Log(ctx, level, "GraphQL errors", append([]any{slog.String("event_id", eventID)}, errArgs...)...)
 		return nil, fmt.Errorf("graphql errors: %w", errs)
 	}
 	return &resp.Data.Event, nil

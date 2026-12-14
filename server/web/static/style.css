@@ -743,6 +743,36 @@ form label {
     line-height: 1;
 }
 
+.club-status {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--club-status-color);
+}
+
+.club-status svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.club-status-manual {
+    --club-status-color: var(--text2-color);
+}
+
+.club-status-unavailable {
+    --club-status-color: var(--color-danger);
+}
+
+.club-unavailable .list-item-link > img,
+.club-unavailable .list-item-name,
+.club-unavailable .small-text {
+    opacity: 0.55;
+}
+
 .club-settings-details > summary {
     display: flex;
     align-items: center;

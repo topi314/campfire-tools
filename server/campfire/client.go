@@ -27,6 +27,11 @@ var (
 	ErrDeadlineExceeded = errors.New("deadline exceeded, please try again later")
 	ErrBadGateway       = errors.New("bad gateway, please try again later")
 	ErrEventNotFound    = errors.New("event not found")
+	// ErrEventUnavailable means Campfire returned a null event without saying it doesn't exist
+	// ("must not be null, Path: event"), e.g. because its club is gone.
+	ErrEventUnavailable = errors.New("event no longer available")
+	// ErrClubNotFound means Campfire no longer knows the club ("row not found").
+	ErrClubNotFound = errors.New("club not found")
 )
 
 type TokenFunc func(ctx context.Context) (string, error)
@@ -115,12 +120,20 @@ func (c *Client) do(ctx context.Context, token string, query string, vars any, r
 		var (
 			errs             []any
 			deadlineExceeded bool
+			clubNotFound     bool
 		)
 		for _, e := range resp.Errors {
 			if strings.Contains(e.Message, "DeadlineExceeded") {
 				deadlineExceeded = true
 			}
+			if isClubPath(e) && strings.Contains(e.Message, "row not found") {
+				clubNotFound = true
+			}
 			errs = append(errs, slog.String("message", e.String()))
+		}
+		if clubNotFound && len(resp.Errors) == 1 {
+			slog.WarnContext(ctx, "GraphQL errors", errs...)
+			return fmt.Errorf("%w: %s", ErrClubNotFound, resp.Errors[0].Message)
 		}
 		slog.ErrorContext(ctx, "GraphQL errors", errs...)
 		if deadlineExceeded {
@@ -133,4 +146,17 @@ func (c *Client) do(ctx context.Context, token string, query string, vars any, r
 	}
 
 	return nil
+}
+
+// badGatewayWait is how long to wait before retrying after Campfire answered 502.
+const badGatewayWait = 30 * time.Second
+
+// sleepCtx waits for d, or returns early with ctx's error.
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }
