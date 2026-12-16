@@ -47,6 +47,7 @@ export class Renderer {
         this.images = new Map();
         this.slides = [];
         this.seconds = 5;
+        this.transitionSpeed = 1;
         this.baseTheme = null;
         this.theme = null;
         this.design = DESIGNS.glow;
@@ -64,12 +65,14 @@ export class Renderer {
         this.layouts = LAYOUTS;
     }
 
-    setSlides(slides, theme, seconds) {
+    // setSlides sets what is drawn. seconds is how long a slide takes, transitionSpeed how fast one changes to the next.
+    setSlides(slides, theme, seconds, transitionSpeed = 1) {
         this.slides = slides;
         this.baseTheme = theme;
         this.theme = theme;
         this.design = DESIGNS[theme.design] || DESIGNS.glow;
         this.seconds = seconds;
+        this.transitionSpeed = transitionSpeed;
         this.last.key = "";
     }
 
@@ -97,8 +100,8 @@ export class Renderer {
             draw: this.design.transition || zoomTransition,
         };
         // Long ones run faster on short slides, so there is always half of the time left to read.
-        const speed = Math.min(1, this.seconds / 2 / found.time);
-        return {...found, time: found.time * speed, lead: found.lead * speed};
+        const factor = Math.min(1 / this.transitionSpeed, this.seconds / 2 / found.time);
+        return {...found, time: found.time * factor, lead: found.lead * factor};
     }
 
     // endOf returns the time inside a slide at its last moment.
@@ -277,7 +280,7 @@ export class Renderer {
             this.drawSlide(ctx, index, lt);
         }
         this.useTheme(index);
-        if (this.theme.progress && !this.design.progressInside) {
+        if (!this.design.progressInside) {
             ctx.save();
             (this.design.progress || storyProgress)(this, ctx, index, clamp01(local / this.seconds));
             ctx.restore();
@@ -330,7 +333,7 @@ export class Renderer {
         ctx.save();
         this.design.object?.(this, ctx, index, lt);
         ctx.restore();
-        if (this.theme.progress && this.design.progressInside) {
+        if (this.design.progressInside) {
             ctx.save();
             this.design.progress(this, ctx, index, clamp01((lt + this.transitionFor(index).lead) / this.seconds));
             ctx.restore();
@@ -516,10 +519,13 @@ export class Renderer {
     // spell puts text into the capitals the design and the font use.
     spell(str) {
         str = String(str ?? "");
-        if (fontOf(this.theme).caps === false) {
-            return str === str.toUpperCase() ? titleCase(str) : str;
+        const font = fontOf(this.theme);
+        if (font.caps === false) {
+            str = str === str.toUpperCase() ? titleCase(str) : str;
+        } else if (this.design.upper !== false) {
+            str = upper(str);
         }
-        return this.design.upper !== false ? upper(str) : str;
+        return font.sharpS ? str : str.replace(/ẞ/g, "SS");
     }
 
     textWidth(ctx, str, size) {

@@ -40,6 +40,8 @@ export function defaultProject() {
         // The language of the slides.
         language: browserLanguage(),
         seconds: 5,
+        // How fast one slide changes to the next, 1 is normal.
+        transitionSpeed: 1,
         order: [],
         enabled: {},
         anonymous: {flaky: false, noShows: false},
@@ -82,6 +84,7 @@ export function normalizeProject(project) {
     p.theme = normalizeTheme(p.theme);
     p.music = {...base.music, ...(p.music || {})};
     p.seconds = Math.min(Math.max(Number(p.seconds) || 5, 3), 10);
+    p.transitionSpeed = Math.min(Math.max(Number(p.transitionSpeed) || 1, 0.5), 2);
     return p;
 }
 

@@ -152,11 +152,12 @@ export const monthLetters = () => Array.from({length: 12}, (_, i) => {
     return /\d/.test(letter) || letter.length > 3 ? String(i + 1) : letter;
 });
 
-// upper turns text into capitals by the rules of the language, for example İ in Turkish.
-export const upper = (str) => str.toLocaleUpperCase(locale());
+// upper turns text into capitals by the rules of the language, for example İ in Turkish. ß becomes ẞ, because browsers
+// would make it SS.
+export const upper = (str) => str.replace(/ß/g, "ẞ").toLocaleUpperCase(locale());
 
 // caps is for names inside of titles, the slides only have titles in capitals in English.
-export const caps = (str) => (isEnglish() ? str.toUpperCase() : str);
+export const caps = (str) => (isEnglish() ? upper(str) : str);
 
 // These are written without spaces, so a line can break between any two words.
 const SPACELESS = /[฀-๿぀-ヿ㐀-鿿]/;

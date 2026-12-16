@@ -2512,9 +2512,21 @@ span.checklist-check.success {
     margin: 4px 0 0;
 }
 
-.wrapped-small-button {
-    margin: 0 0 8px;
-    padding: 5px 10px;
+.wrapped-slides-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.wrapped-slides-head .wrapped-hint {
+    margin: 0;
+}
+
+.wrapped-slides-head button {
+    flex: none;
+    margin: 0;
+    padding: 4px 10px;
     font-size: 13px;
 }
 
@@ -2646,6 +2658,11 @@ button[type="button"].wrapped-slide-name:not(.success):not(.danger):not(.warning
     flex-wrap: wrap;
     gap: 4px 16px;
     margin-top: 12px;
+}
+
+/* Most designs have no options. */
+.wrapped-toggles:empty {
+    display: none;
 }
 
 .wrapped-stage {
@@ -3478,7 +3495,7 @@ label.wrapped-volume {
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    margin: 10px 0;
+    margin: 8px 0;
 }
 
 .wrapped-view-head {

@@ -29,23 +29,19 @@
                             {{ end }}
                         </select>
                     </label>
-                    <label>
-                        Seconds per slide <output id="w-seconds-value">5</output>
-                        <input type="range" id="w-seconds" min="3" max="10" step="1" value="5">
-                    </label>
                 </details>
 
                 <details class="wrapped-panel" open>
                     <summary>Design</summary>
                     <div class="wrapped-buttons wrapped-random">
                         <button type="button" id="w-random">🎲 Surprise me</button>
-                        <button type="button" id="w-random-colors">🎨 New colors</button>
+                        <button type="button" id="w-random-colors">🎨 Random colors</button>
                         <button type="button" id="w-reset" title="Start over with the default look, music, slides and settings">Reset to default</button>
                         <button type="button" id="w-random-undo" disabled>↩ Undo</button>
                     </div>
                     <div class="wrapped-designs" id="w-designs" role="radiogroup" aria-label="Design"></div>
                     <label>
-                        Colors
+                        Color preset
                         <select id="w-preset"></select>
                     </label>
                     <label>
@@ -53,9 +49,18 @@
                         <select id="w-font"></select>
                     </label>
                     <label>
+                        Seconds per slide <output id="w-seconds-value">5</output>
+                        <input type="range" id="w-seconds" min="3" max="10" step="1" value="5">
+                    </label>
+                    <label>
                         Transitions
                         <select id="w-transition"></select>
                     </label>
+                    <label>
+                        Transition speed <output id="w-transition-speed-value">1×</output>
+                        <input type="range" id="w-transition-speed" min="0.5" max="2" step="0.1" value="1">
+                    </label>
+                    <p class="wrapped-hint">These come from the color preset. Change any of them to make your own.</p>
                     <div class="wrapped-colors" id="w-colors"></div>
                     <div class="wrapped-toggles" id="w-toggles"></div>
                 </details>
@@ -77,8 +82,10 @@
             <div class="wrapped-column">
                 <details class="wrapped-panel" open>
                     <summary>Slides</summary>
-                    <p class="wrapped-hint">Tick what to include. Drag or use the arrows to reorder. Click a slide to preview it.</p>
-                    <button type="button" id="w-reset-slides" class="wrapped-small-button" title="Back to the default selection and order. Your own slides and photos stay">Default slides</button>
+                    <div class="wrapped-slides-head">
+                        <p class="wrapped-hint">Tick what to include, drag to reorder, click to preview.</p>
+                        <button type="button" id="w-reset-slides" title="Back to the default selection and order. Your own slides and photos stay">Default slides</button>
+                    </div>
                     <div class="wrapped-only-ca">
                         <label class="wrapped-inline"><input type="checkbox" id="w-only-ca" checked> Only Community Ambassador events</label>
                         <span class="small-text" id="w-only-ca-info" role="status"></span>

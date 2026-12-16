@@ -37,7 +37,7 @@ export const DESIGN_INFO = {
             candy: palette("Candy", "#ffe9f1", "#ffffff", "#c2185b", "#6a3fb5", "#b3261e", "#3a1a2b", "#ff9ec7", "#b7a5ff"),
             mint: palette("Mint", "#e6f7ef", "#ffffff", "#0b6e5a", "#8a3b12", "#1f5fbf", "#12302a", "#8fe3c4", "#ffd9a0"),
         },
-        toggles: ["grain", "blobs", "progress"],
+        toggles: ["grain", "blobs"],
     },
     waves: {
         label: "Waves",
@@ -48,7 +48,7 @@ export const DESIGN_INFO = {
             meadow: palette("Meadow", "#0f2b21", "#173b2e", "#c8f08a", "#f4fbee", "#ffc95c", "#d0e4d4", "#1f8a5c", "#a6d64a"),
             foam: palette("Foam", "#f3f9fc", "#ffffff", "#0e5c8f", "#16384d", "#c2402a", "#3c5868", "#3d9bd6", "#8fe0d8"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     shapes: {
         label: "Shapes",
@@ -59,7 +59,7 @@ export const DESIGN_INFO = {
             night: palette("Night", "#14151f", "#22242f", "#ffd447", "#f5f5fa", "#ff6b5e", "#c9cbd8", "#3a6bff", "#19c4a3"),
             mint: palette("Mint", "#e8f5ee", "#ffffff", "#0f6650", "#1f332c", "#c2412a", "#455a51", "#178a6b", "#f5b93a"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     lavalamp: {
         label: "Lava lamp",
@@ -70,7 +70,7 @@ export const DESIGN_INFO = {
             galaxy: palette("Galaxy", "#120d33", "#1f184a", "#b9a8ff", "#f3f0ff", "#7df0ff", "#d4cff0", "#5a3be0", "#d146c8"),
             peach: palette("Peach", "#fff1e8", "#ffffff", "#a8325a", "#4a2833", "#b83a1e", "#6b4a52", "#ff9a7a", "#ffc9a8"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     neongrid: {
         label: "Neon grid",
@@ -81,7 +81,7 @@ export const DESIGN_INFO = {
             toxic: palette("Toxic", "#0a160c", "#132617", "#b8ff5e", "#f2fff0", "#fff06a", "#cbe0cc", "#1fa85a", "#7dff4d"),
             ember: palette("Ember", "#1c0a08", "#321511", "#ffb06a", "#fff3ec", "#ffe066", "#e8cfc6", "#e8391f", "#ff8a1f"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     pulse: {
         label: "Pulse lines",
@@ -92,7 +92,7 @@ export const DESIGN_INFO = {
             sunrise: palette("Sunrise", "#26101f", "#391b30", "#ffc38f", "#fff2ee", "#ffe27a", "#e6cdd6", "#e0457b", "#ff9d4d"),
             paper: palette("Paper", "#f5f2ea", "#ffffff", "#22304a", "#2c3340", "#c23a2a", "#4d535e", "#3f5f9a", "#c2703a"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     map: {
         label: "Adventure map",
@@ -103,7 +103,7 @@ export const DESIGN_INFO = {
             autumn: palette("Autumn", "#e0bf6c", "#fffaf0", "#6b3410", "#63391d", "#cf4418", "#5b4633", "#b5561f", "#7fb8c9"),
             winter: palette("Winter", "#dcebf2", "#ffffff", "#1d4268", "#2b5278", "#d63a50", "#3f5d75", "#3f7fc1", "#93cbe6"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     retro: {
         label: "Pixel adventure",
@@ -116,7 +116,7 @@ export const DESIGN_INFO = {
             amber: palette("Amber", "#c97f1c", "#ffd98a", "#2f1500", "#2f1500", "#2f1500", "#2f1500", "#7d4200", "#7d4200", {mono: true}),
             gray: palette("Pocket gray", "#a8a8a0", "#e8e8dc", "#20201c", "#20201c", "#20201c", "#20201c", "#686860", "#686860", {mono: true}),
         },
-        toggles: ["mono", "progress"],
+        toggles: ["mono"],
     },
     handheld: {
         label: "Handheld console",
@@ -128,7 +128,7 @@ export const DESIGN_INFO = {
             lime: palette("Lime", "#1d2b12", "#26371c", "#cdf08a", "#f4fce4", "#ffdc5c", "#d9e8c4", "#6ea832", "#f2793d"),
             arctic: palette("Arctic white", "#b9cbd8", "#ffffff", "#24517a", "#2c4257", "#c2452d", "#46586a", "#e4ebf0", "#4d8fd1"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     pokedex: {
         label: "Pokédex",
@@ -140,7 +140,7 @@ export const DESIGN_INFO = {
             sapphire: palette("Sapphire", "#e4ecf7", "#ffffff", "#1c4793", "#25324a", "#c2402a", "#455069", "#2a5fc0", "#4fc6d8"),
             violet: palette("Violet", "#efe8f6", "#ffffff", "#5f2d96", "#352a45", "#b8355f", "#564a66", "#7a43b8", "#4fc2e0"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     livedex: {
         label: "Living Pokédex",
@@ -151,7 +151,7 @@ export const DESIGN_INFO = {
             mint: palette("Mint", "#e7f7f0", "#ffffff", "#0f6650", "#23392f", "#b5472a", "#445850", "#178a6b", "#8fe86a"),
             berry: palette("Berry", "#fbeaf2", "#ffffff", "#9c2260", "#40263a", "#5f3fb8", "#63485a", "#d13a80", "#8f8bff"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     phone: {
         label: "Living phone",
@@ -163,7 +163,7 @@ export const DESIGN_INFO = {
             lime: palette("Lime case", "#f1f7e8", "#ffffff", "#33661a", "#2a3822", "#b0471c", "#4b5843", "#4a8f2a", "#f5c93a"),
             ocean: palette("Ocean case", "#10222f", "#1c3545", "#8fe3f5", "#eaf6fa", "#ffcf5a", "#c2d8e2", "#1f7fc0", "#3fd6b4"),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
     cards: {
         label: "Trading cards",
@@ -174,7 +174,7 @@ export const DESIGN_INFO = {
             rose: palette("Rose", "#7a2850", "#fff1f3", "#7a1f45", "#5a2a40", "#d13a6a", "#6b4656", "#f2a3bb", "#c9a24a"),
             forest: palette("Forest", "#1f4532", "#f6f3dc", "#23402c", "#33462f", "#b5541c", "#4b5a45", "#8fbf5a", "#d9b04a"),
         },
-        toggles: ["grain", "progress"],
+        toggles: ["grain"],
     },
     passport: {
         label: "Club passport",
@@ -185,7 +185,7 @@ export const DESIGN_INFO = {
             forest: palette("Forest", "#ece8cf", "#fffef2", "#2c5238", "#36493a", "#b5541c", "#4b5045", "#23472f", "#3a6ea5"),
             desert: palette("Desert", "#f2dfbd", "#fff9ea", "#7a431c", "#5e4128", "#c2402a", "#5e4c3a", "#8f4f22", "#2f7f86"),
         },
-        toggles: ["grain", "progress"],
+        toggles: ["grain"],
     },
     evolutions: {
         label: "Evolutions",
@@ -195,7 +195,7 @@ export const DESIGN_INFO = {
             all: {...ELEMENTS.normal, label: "All, one per slide", element: "all"},
             ...Object.fromEntries(Object.entries(ELEMENTS).map(([key, colors]) => [key, {...colors, element: key}])),
         },
-        toggles: ["progress"],
+        toggles: [],
     },
 };
 

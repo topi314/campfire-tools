@@ -5,9 +5,11 @@ import {languageInfo} from "./i18n.js";
 
 // Fonts are self-hosted in /static/fonts. When a file is missing the fallback stack is used. lacks are the languages
 // (letters in i18n.js) a font has no letters for, they are written in the font standIn, or in the wide one.
+// sharpS is set for fonts with the capital ẞ, the others write SS.
 export const FONTS = {
     wide: {
         label: "Wide (Unbounded)",
+        sharpS: true,
         family: "WrappedWide",
         url: "/static/fonts/Unbounded.ttf",
         fallback: "\"Arial Black\", \"Helvetica Neue\", Arial, sans-serif",
@@ -17,6 +19,7 @@ export const FONTS = {
     },
     condensed: {
         label: "Condensed (Anton)",
+        sharpS: true,
         lacks: ["ru"],
         standIn: "sporty",
         family: "WrappedCondensed",
@@ -64,6 +67,7 @@ export const FONTS = {
     },
     comic: {
         label: "Comic (Bangers)",
+        sharpS: true,
         lacks: ["ru"],
         family: "WrappedBangers",
         url: "/static/fonts/Bangers.ttf",
@@ -89,6 +93,7 @@ export const FONTS = {
     },
     script: {
         label: "Script (Pacifico)",
+        sharpS: true,
         family: "WrappedPacifico",
         url: "/static/fonts/Pacifico.ttf",
         fallback: "\"Segoe Script\", cursive",
@@ -115,6 +120,7 @@ export const FONTS = {
     },
     street: {
         label: "Street sign (Bungee)",
+        sharpS: true,
         lacks: ["ru"],
         family: "WrappedBungee",
         url: "/static/fonts/Bungee.ttf",
@@ -177,7 +183,6 @@ export const COLOR_KEYS = [
 export const TOGGLE_KEYS = [
     ["grain", "Film grain"],
     ["blobs", "Glow blobs"],
-    ["progress", "Progress bar"],
     ["mono", "Four-shade screen"],
 ];
 
@@ -194,7 +199,6 @@ export function presetTheme(design = DEFAULT_DESIGN, preset = "") {
         grain: true,
         blobs: true,
         transition: "mix",
-        progress: true,
         mono: false,
         element: "",
         ...colors,

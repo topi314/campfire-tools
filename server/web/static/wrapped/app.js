@@ -88,7 +88,7 @@ function update(change, {list = true} = {}) {
     }
     const place = currentPlace();
     project.order = catalog(data, project).map((s) => s.id);
-    renderer.setSlides(buildSlides(data, project), project.theme, project.seconds);
+    renderer.setSlides(buildSlides(data, project), project.theme, project.seconds, project.transitionSpeed);
     returnTo(place);
     loadLanguage(project.language).then((isNew) => {
         if (isNew) {
@@ -1476,6 +1476,14 @@ function bindControls() {
         window.location.href = url.toString();
     });
 
+    $("w-transition-speed").addEventListener("input", (e) => {
+        update((p) => {
+            p.transitionSpeed = Number(e.target.value);
+        }, {list: false});
+        renderTransitionSpeed();
+    });
+    $("w-transition-speed").addEventListener("change", showNextTransition);
+
     const seconds = $("w-seconds");
     seconds.value = project.seconds;
     $("w-seconds-value").textContent = project.seconds;
@@ -1545,10 +1553,7 @@ function bindControls() {
         update((p) => {
             p.theme.transition = e.target.value;
         }, {list: false});
-        // Show it on the next slide that doesn't have its own.
-        const current = renderer.slideAt(time).index;
-        const next = renderer.slides.findIndex((s, i) => i > current && !s.transition);
-        showTransition(next > 0 ? next : renderer.slides.findIndex((s, i) => i > 0 && !s.transition));
+        showNextTransition();
     });
     $("w-font").addEventListener("change", (e) => update((p) => {
         p.theme.font = e.target.value;
@@ -1607,11 +1612,24 @@ function bindControls() {
     });
 }
 
+// showNextTransition plays the transition into the next slide that doesn't have its own.
+function showNextTransition() {
+    const current = renderer.slideAt(time).index;
+    const next = renderer.slides.findIndex((s, i) => i > current && !s.transition);
+    showTransition(next > 0 ? next : renderer.slides.findIndex((s, i) => i > 0 && !s.transition));
+}
+
+function renderTransitionSpeed() {
+    $("w-transition-speed").value = project.transitionSpeed;
+    $("w-transition-speed-value").textContent = `${project.transitionSpeed}×`;
+}
+
 function refreshAll() {
     closeColorPicker();
     $("w-random-undo").disabled = rolledFrom.length === 0;
     $("w-club-name").value = project.clubName;
     $("w-language").value = project.language;
+    renderTransitionSpeed();
     $("w-seconds").value = project.seconds;
     $("w-seconds-value").textContent = project.seconds;
     renderTheme();

@@ -243,8 +243,8 @@ function statusBar(r, ctx, index, lt) {
     ctx.fillStyle = alpha(color, 0.5);
     roundRect(ctx, 962, y - 6, 5, 13, 2);
     ctx.fill();
-    const charge = th.progress ? clamp01((index + (lt + r.transitionFor(index).lead) / r.seconds) / r.slides.length) : 1;
-    ctx.fillStyle = th.progress ? GREEN : color;
+    const charge = clamp01((index + (lt + r.transitionFor(index).lead) / r.seconds) / r.slides.length);
+    ctx.fillStyle = GREEN;
     roundRect(ctx, 893, y - 11, Math.max(60 * charge, 9), 23, 7);
     ctx.fill();
 }
