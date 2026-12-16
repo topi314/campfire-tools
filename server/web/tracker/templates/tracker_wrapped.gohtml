@@ -1,0 +1,61 @@
+{{ template "head" "Tracker - Wrapped" }}
+<div class="container container-wide">
+    <div class="container-header">
+        {{ template "back_button" "/tracker" }}
+        <h1>Wrapped</h1>
+    </div>
+
+    <p>Turn a club's year into a video, or watch what others have made.</p>
+
+    <div class="section">
+        <h2>Make one for your club</h2>
+        {{ if .Clubs }}
+            <form id="wrapped-pick" class="wrapped-pick">
+                <label for="wrapped-club">Club</label>
+                <select id="wrapped-club" required>
+                    <option value="">Pick your club…</option>
+                    {{ range $club := .Clubs }}
+                        <option value="{{ $club.URL }}/wrapped">{{ if $club.Pinned }}📌 {{ end }}{{ $club.Name }}</option>
+                    {{ end }}
+                </select>
+                <button type="submit" class="button-primary">Open</button>
+            </form>
+        {{ else }}
+            <p class="empty">No clubs with events yet. <a href="/tracker/club/import">Import a club</a> first.</p>
+        {{ end }}
+    </div>
+
+    {{ if .Saved }}
+        <div class="section">
+            <h2>Gallery ({{ len .Saved }})</h2>
+            <ul class="wrapped-gallery">
+                {{ range $saved := .Saved }}
+                    <li>
+                        <button type="button" class="wrapped-gallery-card" data-watch data-club="{{ $saved.ClubID }}" data-year="{{ $saved.Year }}" data-name="{{ $saved.ClubName }}">
+                            <span class="wrapped-gallery-poster">
+                                {{ if $saved.PosterURL }}
+                                    <img src="{{ $saved.PosterURL }}" alt="" loading="lazy">
+                                {{ else }}
+                                    <img class="wrapped-gallery-avatar" src="{{ or $saved.AvatarURL "/static/default.png" }}" alt="">
+                                {{ end }}
+                                <span class="wrapped-gallery-play" aria-hidden="true">▶</span>
+                            </span>
+                            <span class="wrapped-gallery-name">{{ $saved.ClubName }}</span>
+                            <span class="small-text">{{ $saved.Year }}{{ if $saved.SavedBy }} · by {{ $saved.SavedBy }}{{ end }}</span>
+                        </button>
+                    </li>
+                {{ end }}
+            </ul>
+        </div>
+    {{ end }}
+</div>
+
+<dialog id="wv-dialog" class="wrapped-viewer" aria-labelledby="wv-title">
+    <div class="wrapped-viewer-head">
+        <h2 id="wv-title"></h2>
+        <button type="button" id="wv-close" aria-label="Close">×</button>
+    </div>
+    {{ template "wrapped_player" }}
+</dialog>
+<script type="module" src="/static/wrapped/viewer.js"></script>
+{{ template "tracker_footer" }}

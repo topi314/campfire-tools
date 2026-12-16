@@ -3,6 +3,7 @@ package tracker
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/topi314/campfire-tools/internal/middlewares"
 	"github.com/topi314/campfire-tools/server"
@@ -19,7 +20,7 @@ func Routes(srv *server.Server) http.Handler {
 		clubStatsCache: newClubStatsCache(),
 	}
 
-	fs := srv.Reloader.CacheMiddleware(http.FileServer(h.StaticFS))
+	fs := staticFiles(http.FileServer(h.StaticFS), srv.Reloader.CacheMiddleware)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", h.Index)
@@ -120,6 +121,16 @@ func Routes(srv *server.Server) http.Handler {
 	mux.HandleFunc("GET  /tracker/club/{club_id}/checklist", h.TrackerClubChecklist)
 	mux.HandleFunc("POST /tracker/club/{club_id}/checklist", h.CreateChecklist)
 
+	mux.HandleFunc("GET  /tracker/wrapped", h.TrackerWrapped)
+	mux.HandleFunc("GET  /tracker/club/{club_id}/wrapped", h.TrackerClubWrapped)
+	mux.HandleFunc("GET  /tracker/club/{club_id}/wrapped/member/{member_id}", h.TrackerClubWrappedMember)
+	mux.HandleFunc("GET  /tracker/club/{club_id}/wrapped/data", h.TrackerClubWrappedData)
+	mux.HandleFunc("GET  /tracker/club/{club_id}/wrapped/poster", h.TrackerClubWrappedPoster)
+	mux.HandleFunc("GET  /tracker/club/{club_id}/wrapped/saved", h.TrackerClubWrappedSaved)
+	mux.HandleFunc("PUT  /tracker/club/{club_id}/wrapped/saved", h.TrackerClubWrappedSave)
+	mux.HandleFunc("DELETE /tracker/club/{club_id}/wrapped/saved", h.TrackerClubWrappedDelete)
+	mux.HandleFunc("GET  /tracker/wrapped/music/{name}", h.TrackerWrappedMusic)
+
 	mux.HandleFunc("GET  /tracker/event/import", h.TrackerEventImport)
 	mux.HandleFunc("POST /tracker/event/import", h.TrackerEventDoImport)
 
@@ -144,6 +155,20 @@ func Routes(srv *server.Server) http.Handler {
 	mux.HandleFunc("/", h.NotFound)
 
 	return middlewares.CORS(h.auth(mux))
+}
+
+// staticFiles caches static files, except for the Wrapped scripts: they import each other without a version
+// in the URL, so browsers have to check for updates or they would mix old and new scripts.
+func staticFiles(files http.Handler, cache func(http.Handler) http.Handler) http.Handler {
+	cached := cache(files)
+	uncached := middlewares.NoCache(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/static/wrapped/") {
+			uncached.ServeHTTP(w, r)
+			return
+		}
+		cached.ServeHTTP(w, r)
+	})
 }
 
 func (h *handler) NotFound(w http.ResponseWriter, r *http.Request) {

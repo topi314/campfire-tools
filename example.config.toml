@@ -39,3 +39,7 @@ client_secret = "your_client_secret"
 [notifications]
 enabled = true
 webhook_url = "https://discord.com/api/webhooks/<ID>/<TOKEN>"
+
+[wrapped]
+# Folder with more audio files to offer next to the built-in music for club Wrapped videos. Only add tracks you have the rights to use.
+music_dir = ""

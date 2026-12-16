@@ -1,6 +1,7 @@
 package tracker
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -26,19 +27,32 @@ func (h *handler) renderTrackerClubs(w http.ResponseWriter, r *http.Request, err
 
 	sort := query.Get("sort")
 
-	clubs, err := h.DB.GetClubs(ctx, sort)
+	trackerClubs, err := h.userClubs(ctx, auth.GetSession(r).UserID, sort)
 	if err != nil {
+		slog.ErrorContext(ctx, "Failed to fetch clubs", slog.Any("err", err))
 		http.Error(w, "Failed to fetch clubs: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	session := auth.GetSession(r)
+	if err = h.Templates().ExecuteTemplate(w, "tracker_clubs.gohtml", TrackerClubsVars{
+		Sort:   sort,
+		Clubs:  trackerClubs,
+		Errors: errorMessages,
+	}); err != nil {
+		slog.ErrorContext(ctx, "Failed to render tracker template", slog.Any("err", err))
+	}
+}
 
-	pinnedClubs, err := h.DB.GetDiscordUserPinnedClubs(ctx, session.UserID)
+// userClubs returns all clubs in the given order, with the ones the user pinned first.
+func (h *handler) userClubs(ctx context.Context, userID string, sort string) ([]models.ClubWithEvents, error) {
+	clubs, err := h.DB.GetClubs(ctx, sort)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch pinned clubs for user", slog.String("user_id", session.UserID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch pinned clubs: "+err.Error(), http.StatusInternalServerError)
-		return
+		return nil, err
+	}
+
+	pinnedClubs, err := h.DB.GetDiscordUserPinnedClubs(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
 
 	trackerClubs := make([]models.ClubWithEvents, 0, len(clubs))
@@ -58,11 +72,5 @@ func (h *handler) renderTrackerClubs(w http.ResponseWriter, r *http.Request, err
 		trackerClubs = append(trackerClubs, models.NewClubWithEvents(club))
 	}
 
-	if err = h.Templates().ExecuteTemplate(w, "tracker_clubs.gohtml", TrackerClubsVars{
-		Sort:   sort,
-		Clubs:  trackerClubs,
-		Errors: errorMessages,
-	}); err != nil {
-		slog.ErrorContext(ctx, "Failed to render tracker template", slog.Any("err", err))
-	}
+	return trackerClubs, nil
 }

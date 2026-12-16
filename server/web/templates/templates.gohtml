@@ -236,6 +236,7 @@
         <a href="{{ .URL }}/raffle" {{ if eq .Active "raffle" }}aria-current="page"{{ end }}>Raffle</a>
         <a href="{{ .URL }}/checklist" {{ if eq .Active "checklist" }}aria-current="page"{{ end }}>Checklist</a>
         <a href="{{ .URL }}/export" {{ if eq .Active "export" }}aria-current="page"{{ end }}>Export</a>
+        <a href="{{ .URL }}/wrapped" hx-boost="false" {{ if eq .Active "wrapped" }}aria-current="page"{{ end }}>Wrapped</a>
     </nav>
 {{ end }}
 
