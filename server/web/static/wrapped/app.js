@@ -330,6 +330,20 @@ function showTransition(index) {
     stopAt = wasPlaying ? Infinity : index * project.seconds + Math.min(2.8, project.seconds * 0.8);
 }
 
+// playReveal plays both slides of the member of the year.
+function playReveal() {
+    const index = renderer.slides.findIndex((s) => s.kind === "teaser");
+    if (index < 0) {
+        return;
+    }
+    const wasPlaying = playing;
+    pause();
+    jumpedTo = -1;
+    time = index * project.seconds;
+    play();
+    stopAt = wasPlaying ? Infinity : (index + 2) * project.seconds - 0.1;
+}
+
 // seek shows a slide with its content fully in.
 function seek(index) {
     const wasPlaying = playing;
@@ -656,6 +670,7 @@ function renderMember() {
         button("Remove", () => pickMember("")),
     ] : []));
     $("w-member-message").value = project.member.message;
+    $("w-member-reveal").value = project.member.reveal;
     $("w-member-stats").replaceChildren(...MEMBER_STATS.map(([key, label]) => {
         const input = el("input", {type: "checkbox", checked: !project.member.hidden[key]});
         input.addEventListener("change", () => {
@@ -728,6 +743,12 @@ function bindMember() {
         p.member.message = e.target.value.trim();
     }, {list: false}));
     $("w-member-message").addEventListener("focus", showMember);
+    $("w-member-reveal").addEventListener("change", (e) => {
+        update((p) => {
+            p.member.reveal = e.target.value;
+        }, {list: false});
+        playReveal();
+    });
 }
 
 // Trainers who are left out, like second accounts. They count nowhere, so the server has to calculate again.

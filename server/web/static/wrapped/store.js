@@ -50,7 +50,8 @@ export function defaultProject() {
         // Transitions into single slides, by slide id. Without one the slide uses the video's transition.
         transitions: {},
         // Member of the year: the picked trainer, a personal message and the stats to leave out.
-        member: {id: "", message: "", hidden: {}},
+        // reveal is "spotlight" for the show with the lights, or "design" for the way of each design.
+        member: {id: "", message: "", hidden: {}, reveal: "spotlight"},
         // For weekdays and hours, so they are the same wherever somebody watches.
         timeZone: localTimeZone(),
         // Only events by Community Ambassadors count.
@@ -75,7 +76,9 @@ export function normalizeProject(project) {
         p.version = 2;
     }
     p.anonymous = {...base.anonymous, ...(p.anonymous || {})};
-    p.member = {...base.member, ...(p.member || {})};
+    // Members picked before there was the show keep the way of the design.
+    p.member = {...base.member, ...(p.member?.id ? {reveal: "design"} : {}), ...(p.member || {})};
+    p.member.reveal = p.member.reveal === "design" ? "design" : "spotlight";
     p.excluded = (Array.isArray(p.excluded) ? p.excluded : []).filter((m) => typeof m?.id === "string")
         .slice(0, MAX_EXCLUDED).map((m) => ({id: m.id, name: String(m.name || "Unknown")}));
     p.timeZone = isTimeZone(p.timeZone) ? p.timeZone : base.timeZone;

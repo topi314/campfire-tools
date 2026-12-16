@@ -404,9 +404,14 @@ export function buildSlides(data, project) {
                 slides.push({...base, kind: "stats", title: t("yearStats", {year: data.year}), clubName, rows});
                 break;
             }
-            case "member":
+            case "member": {
+                const stage = project.member.reveal === "spotlight";
+                const stats = MEMBER_STATS
+                    .filter(([key]) => !project.member.hidden[key])
+                    .map(([, , label, value]) => ({label: t(label), value: value(data.member, data)}))
+                    .filter((stat) => stat.value);
                 slides.push(
-                    {id: entry.id, kind: "teaser", title: t("memberOfYear"), transition: base.transition},
+                    {id: entry.id, kind: "teaser", title: t("memberOfYear"), transition: base.transition, stage, stats},
                     {
                         ...base,
                         kind: "member",
@@ -414,13 +419,12 @@ export function buildSlides(data, project) {
                         name: data.member.displayName,
                         avatar: data.member.avatarURL,
                         message: project.member.message,
-                        stats: MEMBER_STATS
-                            .filter(([key]) => !project.member.hidden[key])
-                            .map(([, , label, value]) => ({label: t(label), value: value(data.member, data)}))
-                            .filter((stat) => stat.value),
+                        stage,
+                        stats,
                     },
                 );
                 break;
+            }
             case "summary":
                 slides.push({...base, ...summarySlide(data, project), clubName});
                 break;

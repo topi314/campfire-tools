@@ -34,6 +34,7 @@ import {
     balanceLines, clamp01, countUp, cycle, easeInOut, easeOut, easeOutBack, ellipsize, H, heart, makeCanvas, makeGrain, roundRect, titleCase, W, wrap,
 } from "./draw.js";
 import {DESIGNS} from "./designs/index.js";
+import {drawStage, FLASH, LIGHTS_OUT} from "./stage.js";
 import {isMix, mixed, transition} from "./transitions.js";
 
 export {H, W};
@@ -87,18 +88,30 @@ export class Renderer {
         if (index === 0) {
             return COVER;
         }
-        let name = this.slides[index].transition || this.baseTheme.transition;
+        const {stage, kind, transition: own} = this.slides[index];
+        if (stage && kind === "member") {
+            return this.timed(FLASH);
+        }
+        if (stage && (!own || own === "design")) {
+            return this.timed(LIGHTS_OUT);
+        }
+        let name = own || this.baseTheme.transition;
         if (isMix(name)) {
             name = mixed(name, index);
         }
         if (name === "none") {
             return {time: 0, lead: 0};
         }
-        const found = transition(name) || {
+        // The ones of the designs need both slides to be in the design.
+        return this.timed(transition(name) || (this.slides[index - 1].stage ? {time: 0.55, lead: 0, draw: zoomTransition} : {
             time: this.design.transitionTime ?? 0.55,
             lead: this.design.transitionLead ?? 0,
             draw: this.design.transition || zoomTransition,
-        };
+        }));
+    }
+
+    // timed sets how long a transition takes at the speed of this video.
+    timed(found) {
         // Long ones run faster on short slides, so there is always half of the time left to read.
         const factor = Math.min(1 / this.transitionSpeed, this.seconds / 2 / found.time);
         return {...found, time: found.time * factor, lead: found.lead * factor};
@@ -280,7 +293,10 @@ export class Renderer {
             this.drawSlide(ctx, index, lt);
         }
         this.useTheme(index);
-        if (!this.design.progressInside) {
+        if (this.slides[index].stage) {
+            this.theme = {...this.theme, muted: "#ffffff"};
+            storyProgress(this, ctx, index, clamp01(local / this.seconds));
+        } else if (!this.design.progressInside) {
             ctx.save();
             (this.design.progress || storyProgress)(this, ctx, index, clamp01(local / this.seconds));
             ctx.restore();
@@ -297,6 +313,16 @@ export class Renderer {
     }
 
     drawSlide(ctx, index, lt) {
+        const slide = this.slides[index];
+        if (slide.stage) {
+            this.useTheme(index);
+            this.index = index;
+            drawStage(this, ctx, slide, lt, this.endOf(index));
+            if (index === this.slides.length - 1) {
+                this.drawCredit(ctx, lt);
+            }
+            return;
+        }
         this.drawBackground(ctx, index, lt);
         this.drawContent(ctx, index, lt);
     }

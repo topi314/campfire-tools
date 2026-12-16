@@ -6,6 +6,7 @@
 // table, they only move that thing.
 
 import {cursed} from "./cursed.js";
+import {playful} from "./playful.js";
 import {mix} from "./themes.js";
 import {clamp01, easeInOut, easeOut, easeOutBack, H, makeCanvas, rand, star, W} from "./draw.js";
 
@@ -44,7 +45,9 @@ function shade(ctx, color, x, y, w, h) {
 
 // play draws a transition. Designs with a scene keep it still when the transition moves the slides.
 function play(transition, r, ctx, index, lt, t) {
-    if (!transition.moves || !r.design.scene) {
+    // The show for the member of the year fills the whole picture, so there is no object to move.
+    const stage = r.slides[index].stage || r.slides[index - 1].stage;
+    if (!transition.moves || !r.design.scene || stage) {
         transition.draw(r, ctx, index, lt, t);
         return;
     }
@@ -474,6 +477,7 @@ export const TRANSITIONS = {
     },
 };
 
+Object.assign(TRANSITIONS, playful({slides, backdrop, colors, left: (r) => (solo ? r.design.box.x : 0)}));
 const silly = cursed({slides, backdrop, colors});
 const CURSED = Object.keys(silly).filter((key) => !silly[key].tame);
 // Single balls can be picked, the mixes already have one that changes.
