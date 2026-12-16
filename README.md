@@ -1,5 +1,7 @@
 # campfire-tools
 
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/topi3141)
+
 Campfire Tools is a collection of tools designed to help Community Ambassadors with various tasks related to community management, event organization, and engagement.
 
 ## Features
