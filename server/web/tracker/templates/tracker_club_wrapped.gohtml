@@ -7,6 +7,7 @@
             {{ .Name }}
             {{ template "community_ambassador_flag" .CreatedByCommunityAmbassador }}
         </h1>
+        <button type="button" class="header-side" id="w-tour">Take the tour</button>
     </div>
 
     {{ template "club_nav" dict "URL" .URL "Active" "wrapped" }}
@@ -180,6 +181,20 @@
 </div>
 
 <div class="wrapped-help-popup" id="w-help" popover></div>
+
+<div class="wrapped-tour" id="w-tour-card" popover="manual" role="dialog" aria-labelledby="w-tour-title" aria-describedby="w-tour-text">
+    <div class="wrapped-tour-head">
+        <span class="small-text" data-tour="count"></span>
+        <button type="button" data-tour="close" aria-label="End the tour" title="End the tour">×</button>
+    </div>
+    <h2 id="w-tour-title" data-tour="title" tabindex="-1"></h2>
+    <p id="w-tour-text" data-tour="text"></p>
+    <p class="wrapped-tour-done" data-tour="done" role="status"></p>
+    <div class="wrapped-tour-buttons">
+        <button type="button" data-tour="back">Back</button>
+        <button type="button" class="button-primary" data-tour="next">Next</button>
+    </div>
+</div>
 
 <div class="wrapped-mini-preview" id="w-mini" hidden>
     <canvas id="w-mini-canvas" width="405" height="720" aria-hidden="true"></canvas>

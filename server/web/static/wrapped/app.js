@@ -15,6 +15,7 @@ import {iconColors, iconTheme} from "./icon.js";
 import {contrast, randomColors, randomTheme, trackFor} from "./randomize.js";
 import {bindFormat, bindVolume, download, exportStatus, exportVideo, Music, videoName} from "./export.js";
 import {isMix, TRANSITION_CHOICES} from "./transitions.js";
+import {bindTour} from "./tour.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1646,6 +1647,7 @@ async function init() {
     refreshAll();
     renderSaved();
     seek(0);
+    bindTour($("w-tour"), $("w-tour-card"));
     await bindFormat($("w-format"), renderer.canvas);
     if (data.saved && !isNew && String(data.saved.version) !== remembered(SEEN)) {
         status("This is your own draft, not the saved version. You can load that one under Save and share.");
