@@ -541,6 +541,22 @@ func ImageURL(imageURL string, size int) string {
 	return imageURL
 }
 
+// liveImageHost has the pictures of Campfire's live events.
+const liveImageHost = "social.nianticlabs.com"
+
+// LiveImageURL returns where our server has a picture of a Campfire live event, or an empty string for any other picture.
+func LiveImageURL(imageURL string) string {
+	u, err := url.Parse(imageURL)
+	if err != nil || u.Host != liveImageHost {
+		return ""
+	}
+	name, ok := strings.CutPrefix(u.EscapedPath(), "/images/")
+	if !ok {
+		return ""
+	}
+	return "/images/live/" + name
+}
+
 func NewReward(reward database.Reward) Reward {
 	return Reward{
 		ID:            reward.ID,

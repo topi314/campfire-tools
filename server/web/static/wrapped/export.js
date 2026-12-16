@@ -100,10 +100,33 @@ export class Music {
         this.source = null;
         this.volume = 1;
         this.speakers = null;
+        // Browsers only allow sound after a press. Some, like Safari, want it to be turned on during the press itself,
+        // and the music may still be loading then.
+        for (const type of ["click", "touchend", "keydown"]) {
+            document.addEventListener(type, () => this.wake(), {capture: true, passive: true});
+        }
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && this.source) {
+                this.wake();
+            }
+        });
+    }
+
+    // wake turns the sound on, also after a call or another app took it away.
+    async wake() {
+        const ctx = this.audioContext();
+        if (ctx.state !== "running") {
+            // Not allowed yet. The next press tries again.
+            await ctx.resume().catch(() => {});
+        }
     }
 
     audioContext() {
         if (!this.ctx) {
+            // Without this an iPhone on silent doesn't play the music.
+            if (navigator.audioSession) {
+                navigator.audioSession.type = "playback";
+            }
             this.ctx = new AudioContext();
             this.speakers = this.ctx.createGain();
             this.speakers.connect(this.ctx.destination);
@@ -148,9 +171,6 @@ export class Music {
             return;
         }
         const ctx = this.audioContext();
-        if (ctx.state === "suspended") {
-            ctx.resume();
-        }
         const source = ctx.createBufferSource();
         source.buffer = this.buffer;
         source.loop = this.buffer.duration < duration;
@@ -170,6 +190,22 @@ export class Music {
         source.start(now, offset % this.buffer.duration);
         source.stop(now + remaining + 0.05);
         this.source = source;
+        if (ctx.state !== "running") {
+            // Its clock stands still until the sound is on, so the music has to catch up with the slides.
+            const asked = performance.now();
+            const catchUp = () => {
+                if (ctx.state !== "running") {
+                    return;
+                }
+                ctx.removeEventListener("statechange", catchUp);
+                const late = (performance.now() - asked) / 1000;
+                if (this.source === source && late > 0.1) {
+                    this.play(offset + late, duration, destination);
+                }
+            };
+            ctx.addEventListener("statechange", catchUp);
+            this.wake();
+        }
     }
 
     // render returns the music for a whole video as an AudioBuffer with 48 kHz, null without music.

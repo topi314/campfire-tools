@@ -88,6 +88,9 @@ function appFor(s) {
         case "stats":
         case "summary":
             return APPS.activity;
+        case "place":
+        case "podium":
+            return APPS.contacts;
         case "text":
             return APPS.messages;
         case "photo":
@@ -646,7 +649,7 @@ export default device({
             ctx.fill();
             r.text(ctx, "?", 0, 8, {size: 230, color: th.highlight, align: "center", baseline: "middle"});
             ctx.restore();
-            r.appear(ctx, lt, 0.7, () => r.text(ctx, titleCase(t("memberOfYear")), W / 2, 1070, {size: 122, color: th.title, align: "center", maxLines: 2}));
+            r.appear(ctx, lt, 0.7, () => r.text(ctx, titleCase(s.title), W / 2, 1070, {size: 122, color: th.title, align: "center", maxLines: 2}));
             r.appear(ctx, lt, 1.1, () => r.text(ctx, t("whoCouldItBe"), W / 2, 1350, {size: 52, color: th.text, align: "center"}));
 
             const answer = clamp01((lt - r.endOf(r.index) + 0.55) / 0.3);
@@ -683,7 +686,7 @@ export default device({
             ctx.translate(W / 2, y + size / 2);
             ctx.scale(pop, pop);
             ctx.fillStyle = th.highlight;
-            circle(ctx, 0, 0, size / 2 + 10);
+            r.outline(ctx, 0, 0, size / 2 + 10);
             ctx.fill();
             r.drawImage(ctx, s.photo || s.avatar, -size / 2, -size / 2, size, size, {circle: true});
             ctx.restore();

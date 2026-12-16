@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} în cifre",
     memberOfYear: "Membrul anului",
     memberOfYearIn: "Membrul anului {year}",
+    membersOfYear: "Membrii anului",
+    membersOfYearIn: "Membrii anului {year}",
     topTrainers: "Antrenori de top",
     // More titles
     flaky: "Cei mai nesiguri Antrenori",

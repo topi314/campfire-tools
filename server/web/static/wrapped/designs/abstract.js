@@ -33,10 +33,13 @@ function abstract({scenery, medal, round = 36, solid = 0.88, ...design}) {
     };
     // Text on a surface of its own, as wide as it needs to be.
     const plate = (r, ctx, str, y, opts) => {
+        if (!str) {
+            return y;
+        }
         const h = r.text(ctx, str, 0, 0, {...opts, dry: true});
         const w = Math.min(opts.maxWidth || r.width - 80, r.textWidth(ctx, str, opts.size)) + 90;
         surface(r, ctx, W / 2 - w / 2, y, w, h + 48);
-        r.text(ctx, str, W / 2, y + 26, {align: "center", maxWidth: r.width - 80, ...opts});
+        r.text(ctx, str, W / 2, y, {align: "center", maxWidth: r.width - 80, ...opts, within: h + 48});
         return y + h + 48;
     };
 
@@ -120,7 +123,7 @@ function abstract({scenery, medal, round = 36, solid = 0.88, ...design}) {
 
             teaser(r, ctx, s, lt) {
                 const th = r.theme;
-                r.appear(ctx, lt, 0.2, () => plate(r, ctx, t("andThe"), 540, {size: 64, color: th.muted}));
+                r.appear(ctx, lt, 0.2, () => plate(r, ctx, s.before, 540, {size: 64, color: th.muted}));
                 const pop = easeOutBack(clamp01((lt - 0.8) / 0.7));
                 const opts = {size: 140, color: th.title, align: "center", maxLines: 3, minSize: 80, maxWidth: r.width - 90};
                 const h = r.text(ctx, s.title, 0, 0, {...opts, dry: true});
@@ -130,7 +133,7 @@ function abstract({scenery, medal, round = 36, solid = 0.88, ...design}) {
                 surface(r, ctx, -r.width / 2, -h / 2 - 60, r.width, h + 110);
                 r.text(ctx, s.title, 0, -h / 2, opts);
                 ctx.restore();
-                r.appear(ctx, lt, 1.6, () => plate(r, ctx, t("is"), 930 + h / 2 + 130, {size: 90, color: th.muted}));
+                r.appear(ctx, lt, 1.6, () => plate(r, ctx, s.after, 930 + h / 2 + 130, {size: 90, color: th.muted}));
                 for (let i = 0; i < 3; i++) {
                     r.appear(ctx, lt, 2 + i * 0.3, () => {
                         ctx.fillStyle = [th.blobA, th.highlight, th.blobB][i];

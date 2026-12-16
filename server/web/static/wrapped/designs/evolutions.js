@@ -317,7 +317,7 @@ const SCENES = {
     },
 };
 
-function card(r, ctx, x, y, w, h, radius = 44) {
+export function card(r, ctx, x, y, w, h, radius = 44) {
     const th = r.theme;
     ctx.shadowColor = alpha(mix(th.background, "#000000", 0.6), 0.35);
     ctx.shadowBlur = 24;
@@ -339,9 +339,9 @@ function orbit(ctx, x, y, radius, size, lt, delay = 0) {
     });
 }
 
-function portrait(r, ctx, ref, x, y, radius) {
+export function portrait(r, ctx, ref, x, y, radius) {
     r.drawImage(ctx, ref, x - radius, y - radius, radius * 2, radius * 2, {circle: true, frame: false});
-    circle(ctx, x, y, radius);
+    r.outline(ctx, x, y, radius, ref);
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 14;
     ctx.stroke();
@@ -349,6 +349,7 @@ function portrait(r, ctx, ref, x, y, radius) {
 
 export default {
     pad: 68,
+    sign: true,
     top: 126,
     bottom: H - 90,
     upper: false,
@@ -441,7 +442,7 @@ export default {
         const h = r.text(ctx, str, 0, 0, {...text, dry: true});
         card(r, ctx, r.pad, y, r.width, h + 60, 70);
         gem(ctx, th.element || "normal", r.pad + 74, y + (h + 60) / 2, 50);
-        r.text(ctx, str, W / 2 + 44, y + 32, text);
+        r.text(ctx, str, W / 2 + 44, y, {...text, within: h + 60});
         return y + h + 60;
     },
 
@@ -540,12 +541,15 @@ export default {
             const th = r.theme;
             r.appear(ctx, lt, 0.2, () => {
                 card(r, ctx, r.pad, 260, r.width, 470, 80);
-                r.text(ctx, t("andThe"), W / 2, 310, {size: 62, color: th.muted, align: "center"});
-                r.text(ctx, titleCase(t("memberOfYear")), W / 2, 390, {size: 136, color: th.title, align: "center", maxLines: 2, maxWidth: r.width - 100});
+                r.text(ctx, s.before, W / 2, 310, {size: 62, color: th.muted, align: "center"});
+                r.text(ctx, titleCase(s.title), W / 2, 390, {size: 136, color: th.title, align: "center", maxLines: 2, maxWidth: r.width - 100});
             });
             r.appear(ctx, lt, 1.2, () => {
+                if (!s.after) {
+                    return;
+                }
                 card(r, ctx, W / 2 - 140, 770, 280, 120, 60);
-                r.text(ctx, t("is"), W / 2, 832, {size: 72, color: th.highlight, align: "center", baseline: "middle"});
+                r.text(ctx, s.after, W / 2, 832, {size: 72, color: th.highlight, align: "center", baseline: "middle"});
             });
             // A glowing egg of light that is about to evolve.
             const grow = easeOut(clamp01((lt - 1) / 3));
@@ -561,12 +565,13 @@ export default {
             orbit(ctx, W / 2, 1390, 350 - 60 * grow, 60, lt * 1.6, 0.6);
         },
 
-        member(r, ctx, s, lt) {
+        // around draws what circles around the picture.
+        member(r, ctx, s, lt, around = (x, y, radius, size, delay) => orbit(ctx, x, y, radius, size, lt, delay)) {
             const th = r.theme;
             confetti(ctx, ORDER.map((e) => ELEMENTS[e].background), lt);
             r.title(ctx, s.title, lt, 112, {size: 64});
             const p = easeOutBack(clamp01((lt - 0.1) / 0.7));
-            orbit(ctx, W / 2, 580, 268, 50, lt, 0.4);
+            around(W / 2, 580, 268, 50, 0.4);
             if (p > 0) {
                 portrait(r, ctx, s.photo || s.avatar, W / 2, 580, 190 * p);
             }

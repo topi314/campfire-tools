@@ -244,6 +244,9 @@ function card(r, ctx, x, y, w, h, radius = 34) {
 
 // sign draws text on a colored plate and returns the y below it.
 function sign(r, ctx, str, y, {size = 76, maxLines = 2, color = r.theme.blobA} = {}) {
+    if (!str) {
+        return y;
+    }
     const opts = {size, maxLines, align: "center", maxWidth: r.width - 100, color: inkOn(color), minSize: size * 0.6};
     const h = r.text(ctx, str, 0, 0, {...opts, dry: true});
     ctx.save();
@@ -256,7 +259,7 @@ function sign(r, ctx, str, y, {size = 76, maxLines = 2, color = r.theme.blobA} =
     ctx.lineWidth = 5;
     roundRect(ctx, r.pad + 12, y + 12, r.width - 24, h + 32, 30);
     ctx.stroke();
-    r.text(ctx, str, W / 2, y + 30, opts);
+    r.text(ctx, str, W / 2, y, {...opts, within: h + 56});
     return y + h + 56;
 }
 
@@ -272,7 +275,8 @@ function avatarPin(r, ctx, ref, x, y, size, lt, delay) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
     ctx.fill();
     pin(ctx, x, y + drop, size, r.theme.highlight, (cx, cy, radius) => {
-        const a = radius * 0.8;
+        // A square has to be smaller to fit into the round pin.
+        const a = radius * (r.shapeOf(ref) === "design" ? 0.8 : 0.68);
         r.drawImage(ctx, ref, cx - a, cy - a, a * 2, a * 2, {circle: true, frame: false});
     });
 }
@@ -282,6 +286,7 @@ export default {
     top: 120,
     bottom: H - 90,
     upper: false,
+    sign: true,
     rowGap: 20,
     rowPad: 30,
     valueRight: true,
@@ -418,12 +423,12 @@ export default {
         },
 
         teaser(r, ctx, s, lt) {
-            r.appear(ctx, lt, 0.2, () => sign(r, ctx, t("andThe"), 330, {size: 70}));
+            r.appear(ctx, lt, 0.2, () => sign(r, ctx, s.before, 330, {size: 70}));
             r.appear(ctx, lt, 0.8, () => {
                 card(r, ctx, r.pad, 520, r.width, 420, 60);
-                r.text(ctx, titleCase(t("memberOfYear")), W / 2, 590, {size: 150, color: r.theme.title, align: "center", maxLines: 2, maxWidth: r.width - 80});
+                r.text(ctx, titleCase(s.title), W / 2, 590, {size: 150, color: r.theme.title, align: "center", maxLines: 2, maxWidth: r.width - 80});
             });
-            r.appear(ctx, lt, 1.6, () => sign(r, ctx, t("is"), 990, {size: 70, color: r.theme.highlight}));
+            r.appear(ctx, lt, 1.6, () => sign(r, ctx, s.after, 990, {size: 70, color: r.theme.highlight}));
             const p = clamp01((lt - 2) / 0.6);
             if (p > 0) {
                 pin(ctx, W / 2, 1720 + (1 - easeOutBack(p)) * -700 - Math.abs(Math.sin(lt * 4)) * 30, 335, r.theme.highlight, (x, y, radius) => {

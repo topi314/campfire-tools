@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} in cijfers",
     memberOfYear: "Lid van het jaar",
     memberOfYearIn: "Lid van het jaar {year}",
+    membersOfYear: "Leden van het jaar",
+    membersOfYearIn: "Leden van het jaar {year}",
     topTrainers: "Toptrainers",
     // More titles
     flaky: "Onbetrouwbaarste Trainers",

@@ -5,6 +5,8 @@ services:
       - "8085:8085"
     volumes:
       - ./config.toml:/var/lib/config.toml
+      # Extra music for Wrapped videos, set music_dir = "/var/lib/music" in config.toml to use it
+      - ./music:/var/lib/music:ro
     networks:
       - db
   db:

@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} v číslech",
     memberOfYear: "Člen roku",
     memberOfYearIn: "Člen roku {year}",
+    membersOfYear: "Členové roku",
+    membersOfYearIn: "Členové roku {year}",
     topTrainers: "Nejlepší Trenéři",
     // More titles
     flaky: "Nejméně spolehliví Trenéři",

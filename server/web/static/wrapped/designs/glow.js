@@ -1,6 +1,5 @@
 // Glow: dark slides with drifting light blobs and big centered type.
 
-import {t} from "../i18n.js";
 import {alpha, luminance, mix} from "../themes.js";
 import {circle, clamp01, confetti, easeOutBack, H, roundRect, star, W} from "../draw.js";
 
@@ -75,14 +74,14 @@ export default {
 
         teaser(r, ctx, s, lt) {
             const th = r.theme;
-            r.appear(ctx, lt, 0.2, () => r.text(ctx, t("andThe"), W / 2, 560, {size: 80, color: th.muted, align: "center"}));
+            r.appear(ctx, lt, 0.2, () => r.text(ctx, s.before, W / 2, 560, {size: 80, color: th.muted, align: "center"}));
             const pop = easeOutBack(clamp01((lt - 0.8) / 0.7));
             ctx.save();
             ctx.translate(W / 2, 700);
             ctx.scale(pop, pop);
             r.text(ctx, s.title, 0, 0, {size: 150, color: th.title, align: "center", maxLines: 3, minSize: 90});
             ctx.restore();
-            r.appear(ctx, lt, 1.6, () => r.text(ctx, t("is"), W / 2, 1230, {size: 110, color: th.muted, align: "center"}));
+            r.appear(ctx, lt, 1.6, () => r.text(ctx, s.after, W / 2, 1230, {size: 110, color: th.muted, align: "center"}));
             for (let i = 0; i < 3; i++) {
                 r.appear(ctx, lt, 2 + i * 0.3, () => {
                     circle(ctx, W / 2 + (i - 1) * 100, 1450, 24 * (1 + 0.35 * Math.max(0, Math.sin(lt * 9 - i * 0.9))));

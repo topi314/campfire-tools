@@ -1,6 +1,6 @@
 // Random looks for Wrapped: design, colors, font and the music that goes with it. Slides are never touched.
 
-import {COLOR_KEYS, presetTheme, toRGB} from "./themes.js";
+import {chosenLook, COLOR_KEYS, presetTheme, toRGB} from "./themes.js";
 import {DESIGN_INFO} from "./designs/palettes.js";
 import {STANDARD_TRACK} from "./store.js";
 
@@ -20,6 +20,7 @@ const DESIGN_FONTS = {
     cards: ["rounded", "chunky", "comic", "sporty", "arcade"],
     passport: ["rounded", "brush", "script", "arcade"],
     evolutions: ["rounded", "chunky", "bubbly", "arcade"],
+    creatures: ["rounded", "chunky", "bubbly"],
     glow: ["wide", "condensed", "future", "comic", "sporty", "arcade"],
 };
 
@@ -53,6 +54,8 @@ export function randomTheme(current) {
     const design = pick(Object.keys(DESIGN_INFO).filter((key) => key !== current.design));
     const theme = presetTheme(design, pick(Object.keys(DESIGN_INFO[design].presets)));
     theme.font = pick(DESIGN_FONTS[design]);
+    const {pictures, logo} = chosenLook(current);
+    Object.assign(theme, {pictures, logo});
     // Half of the time a ready-made palette, otherwise one nobody has seen before.
     return Math.random() < 0.5 ? theme : randomColors(theme);
 }
@@ -61,9 +64,9 @@ export function randomTheme(current) {
 export function randomColors(theme) {
     const {presets} = DESIGN_INFO[theme.design];
     const others = Object.keys(presets).filter((key) => key !== theme.preset);
-    const base = {...presetTheme(theme.design, pick(others)), font: theme.font, transition: theme.transition};
+    const base = {...presetTheme(theme.design, pick(others)), font: theme.font, ...chosenLook(theme)};
     // The elements of the evolutions have fixed colors, a purple Flareon would make no sense.
-    if (theme.design === "evolutions") {
+    if (DESIGN_INFO[theme.design].elements) {
         return base;
     }
     for (let i = 0; i < 12; i++) {

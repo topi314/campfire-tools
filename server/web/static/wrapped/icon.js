@@ -1,6 +1,6 @@
 // Colors for Wrapped that match a club's icon.
 
-import {COLOR_KEYS, presetTheme} from "./themes.js";
+import {chosenLook, COLOR_KEYS, presetTheme} from "./themes.js";
 import {DESIGN_INFO, ELEMENTS} from "./designs/palettes.js";
 import {fromLCH, readable, toLCH} from "./randomize.js";
 
@@ -87,8 +87,8 @@ export function mainHues(pixels) {
 // iconTheme returns the current design in colors that match an icon. Font and transitions stay.
 export function iconTheme(theme, colors) {
     const {presets} = DESIGN_INFO[theme.design];
-    const keep = {font: theme.font, transition: theme.transition};
-    if (theme.design === "evolutions") {
+    const keep = {font: theme.font, ...chosenLook(theme)};
+    if (DESIGN_INFO[theme.design].elements) {
         // The element that is closest to the icon.
         const [element] = Object.entries(ELEMENTS)
             .filter(([key]) => key !== "normal" && key !== "dark")

@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} dalam Angka",
     memberOfYear: "Ahli Tahun Ini",
     memberOfYearIn: "Ahli Tahun {year}",
+    membersOfYear: "Ahli-Ahli Tahun Ini",
+    membersOfYearIn: "Ahli-Ahli Tahun {year}",
     topTrainers: "Jurulatih Teratas",
     // More titles
     flaky: "Jurulatih Paling Kerap Mungkir",

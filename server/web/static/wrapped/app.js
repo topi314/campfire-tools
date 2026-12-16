@@ -2,13 +2,13 @@
 
 import {bindHelp} from "./help.js";
 import {languageOptions, loadLanguage} from "./i18n.js";
-import {COLOR_KEYS, FONTS, loadFont, presetTheme, TOGGLE_KEYS} from "./themes.js";
+import {chosenLook, COLOR_KEYS, FONTS, loadFont, lookFor, presetTheme, TOGGLE_KEYS} from "./themes.js";
 import {DESIGN_INFO, swatchColors} from "./designs/palettes.js";
 import {buildSlides, catalog, CUSTOM_KINDS, listLine, MAX_LINES, MEMBER_STATS} from "./slides.js";
 import {Renderer} from "./render.js";
 import {
     addPhoto, cleanPhotos, dataURL, defaultProject, deletePhoto, exportProject, getMusic, getPhoto, hasProject, importProject,
-    loadProject, MAX_EXCLUDED, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
+    loadProject, MAX_EXCLUDED, MAX_MEMBERS, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
 } from "./store.js";
 import {closeColorPicker, openColorPicker} from "./colorpicker.js";
 import {iconColors, iconTheme} from "./icon.js";
@@ -330,9 +330,9 @@ function showTransition(index) {
     stopAt = wasPlaying ? Infinity : index * project.seconds + Math.min(2.8, project.seconds * 0.8);
 }
 
-// playReveal plays both slides of the member of the year.
+// playReveal plays all slides of the members of the year.
 function playReveal() {
-    const index = renderer.slides.findIndex((s) => s.kind === "teaser");
+    const index = renderer.slides.findIndex((s) => s.id === "member");
     if (index < 0) {
         return;
     }
@@ -341,7 +341,7 @@ function playReveal() {
     jumpedTo = -1;
     time = index * project.seconds;
     play();
-    stopAt = wasPlaying ? Infinity : (index + 2) * project.seconds - 0.1;
+    stopAt = wasPlaying ? Infinity : (renderer.slides.findLastIndex((s) => s.id === "member") + 1) * project.seconds - 0.1;
 }
 
 // seek shows a slide with its content fully in.
@@ -350,7 +350,9 @@ function seek(index) {
     pause();
     const count = renderer.slides.length;
     index = Math.max(0, Math.min(index, count - 1));
-    time = index * project.seconds + Math.min(3.4, project.seconds * 0.8);
+    // Members of the year are only announced at the end of their slides.
+    const complete = ["place", "podium"].includes(renderer.slides[index]?.kind) ? project.seconds - 0.1 : Math.min(3.4, project.seconds * 0.8);
+    time = index * project.seconds + complete;
     jumpedTo = index;
     renderPosition();
     requestDraw();
@@ -548,6 +550,7 @@ function move(id, delta) {
 // Member of the year
 
 const MEMBER_RESULTS = 8;
+const MEDALS = ["🥇", "🥈", "🥉"];
 const DEFAULT_AVATAR = "/static/default_avatar.png";
 
 const memberRank = (c) => 1 + data.candidates.findIndex((other) => other.checkIns === c.checkIns);
@@ -657,18 +660,25 @@ function memberSearch(id, {people, empty, onPick}) {
 }
 
 function renderMember() {
-    const id = project.member.id;
-    const picked = data.candidates.find((c) => c.id === id);
-    $("w-member-picker").hidden = !!picked;
-    $("w-member-picked").hidden = !picked;
-    $("w-member-picked").replaceChildren(...(picked ? [
-        ...personRow(picked),
-        button("Change", () => {
-            $("w-member-picker").hidden = false;
-            $("w-member").focus();
-        }),
-        button("Remove", () => pickMember("")),
-    ] : []));
+    const {ids} = project.member;
+    $("w-member-picker").hidden = ids.length >= MAX_MEMBERS;
+    $("w-member-label").textContent = ids.length ? `Add another trainer (up to ${MAX_MEMBERS})` : "Trainer";
+    $("w-member-picked").hidden = !ids.length;
+    $("w-member-picked").replaceChildren(...ids.map((id, place) => {
+        // Somebody who isn't in the numbers anymore can still be removed.
+        const picked = data.candidates.find((c) => c.id === id) || {name: "Not in these numbers", checkIns: 0};
+        const up = button("↑", () => setMembers(ids.map((other, i) => (i === place ? ids[place - 1] : i === place - 1 ? id : other))));
+        up.title = "One place up";
+        up.setAttribute("aria-label", `Move ${picked.name} one place up`);
+        const remove = button("Remove", () => setMembers(ids.filter((other) => other !== id)));
+        remove.setAttribute("aria-label", `Remove ${picked.name}`);
+        return el("li", {className: "wrapped-picked"}, [
+            ...(ids.length > 1 ? [el("span", {textContent: MEDALS[place], title: ["Gold", "Silver", "Bronze"][place]})] : []),
+            ...personRow(picked),
+            ...(place ? [up] : []),
+            remove,
+        ]);
+    }));
     $("w-member-message").value = project.member.message;
     $("w-member-reveal").value = project.member.reveal;
     $("w-member-stats").replaceChildren(...MEMBER_STATS.map(([key, label]) => {
@@ -683,34 +693,35 @@ function renderMember() {
     }));
 }
 
-// loadMember fetches the picked trainer's stats. Without a pick the slide stays unavailable.
-async function loadMember() {
-    const id = project.member.id;
+// loadMembers fetches the stats of the picked trainers. Without a pick the slide stays unavailable.
+async function loadMembers() {
+    const ids = [...project.member.ids];
     const statusEl = $("w-member-status");
-    data.member = null;
-    if (!id) {
+    data.members = [];
+    if (!ids.length) {
         statusEl.textContent = "";
         update(null);
         return;
     }
     statusEl.textContent = "Loading stats…";
-    try {
-        const response = await fetch(`/tracker/club/${encodeURIComponent(data.club.id)}/wrapped/member/${encodeURIComponent(id)}?year=${data.year}&only_ca=${data.onlyCA}`);
+    const results = await Promise.allSettled(ids.map(async (id) => {
+        const response = await fetch(memberURL(data.club.id, data, id));
         if (!response.ok) {
             throw new Error((await response.text()).trim());
         }
-        const member = await response.json();
-        if (project.member.id !== id) {
-            return; // Another trainer was picked in the meantime.
-        }
-        data.member = member;
-        statusEl.textContent = `${member.displayName} gets announced at the end of the video.`;
-    } catch (e) {
-        if (project.member.id !== id) {
-            return;
-        }
-        statusEl.textContent = "Couldn't load this trainer: " + e.message;
+        return response.json();
+    }));
+    if (ids.join() !== project.member.ids.join()) {
+        return; // Others were picked in the meantime.
     }
+    data.members = results.filter((result) => result.value).map((result) => result.value);
+    const failed = results.find((result) => result.reason);
+    const names = data.members.map((m) => m.displayName);
+    statusEl.textContent = failed
+        ? "Couldn't load a trainer: " + failed.reason.message
+        : names.length > 1
+            ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} share the podium at the end of the video.`
+            : `${names[0]} gets announced at the end of the video.`;
     update(null);
 }
 
@@ -721,23 +732,24 @@ function showMember() {
     }
 }
 
-async function pickMember(id) {
+// setMembers picks the members of the year, the winner first.
+async function setMembers(ids) {
     update((p) => {
-        p.member.id = id;
-        if (id) {
+        p.member.ids = ids.slice(0, MAX_MEMBERS);
+        if (ids.length) {
             p.enabled.member = true;
         }
     });
     renderMember();
-    await loadMember();
+    await loadMembers();
     showMember();
 }
 
 function bindMember() {
     memberSearch("w-member", {
-        people: () => data.candidates.filter((c) => c.checkIns > 0),
+        people: () => data.candidates.filter((c) => c.checkIns > 0 && !project.member.ids.includes(c.id)),
         empty: `No trainer with this name checked in during ${data.year}.`,
-        onPick: (c) => pickMember(c.id),
+        onPick: (c) => setMembers([...project.member.ids, c.id]),
     });
     $("w-member-message").addEventListener("input", (e) => update((p) => {
         p.member.message = e.target.value.trim();
@@ -787,7 +799,7 @@ async function loadData() {
     update(null);
     if (otherEvents) {
         // The stats of the member of the year come from the same events.
-        await loadMember();
+        await loadMembers();
     }
 }
 
@@ -818,17 +830,17 @@ async function setExcluded(excluded) {
         $("w-excluded-status").textContent = `You can leave out up to ${MAX_EXCLUDED} trainers.`;
         return;
     }
-    const isMember = excluded.some((m) => m.id === project.member.id);
+    const isMember = excluded.some((m) => project.member.ids.includes(m.id));
     update((p) => {
         p.excluded = excluded;
         if (isMember) {
-            p.member.id = "";
+            p.member.ids = p.member.ids.filter((id) => !excluded.some((m) => m.id === id));
         }
     });
     renderExcluded();
     if (isMember) {
         renderMember();
-        loadMember();
+        loadMembers();
     }
     // The status already tells when it failed.
     await loadData().catch(() => {});
@@ -1106,7 +1118,7 @@ function renderTheme() {
         const input = el("input", {type: "radio", name: "w-design", value: key, checked: key === theme.design});
         input.addEventListener("change", () => {
             update((p) => {
-                p.theme = {...presetTheme(key), transition: p.theme.transition};
+                p.theme = {...presetTheme(key), ...lookFor(key, p.theme)};
             }, {list: false});
             renderTheme();
         });
@@ -1131,6 +1143,8 @@ function renderTheme() {
     font.replaceChildren(...Object.entries(FONTS).map(([value, f]) => el("option", {value, textContent: f.label})));
     font.value = theme.font;
     font.closest("label").hidden = !!info.fixedFont;
+    $("w-pictures").value = theme.pictures;
+    $("w-logo").value = theme.logo;
 
     // Evolutions in all elements brings its own colors for every slide.
     $("w-colors").hidden = theme.element === "all";
@@ -1566,7 +1580,7 @@ function bindControls() {
     $("w-random-undo").addEventListener("click", undo);
     $("w-preset").addEventListener("change", (e) => {
         update((p) => {
-            p.theme = {...presetTheme(p.theme.design, e.target.value), font: p.theme.font, transition: p.theme.transition};
+            p.theme = {...presetTheme(p.theme.design, e.target.value), font: p.theme.font, ...chosenLook(p.theme)};
         }, {list: false});
         renderTheme();
     });
@@ -1575,6 +1589,18 @@ function bindControls() {
             p.theme.transition = e.target.value;
         }, {list: false});
         showNextTransition();
+    });
+    $("w-pictures").addEventListener("change", (e) => update((p) => {
+        p.theme.pictures = e.target.value;
+    }, {list: false}));
+    $("w-logo").addEventListener("change", (e) => {
+        update((p) => {
+            p.theme.logo = e.target.value;
+        }, {list: false});
+        const index = renderer.slides.findIndex((s) => s.kind === "intro");
+        if (index >= 0) {
+            seek(index);
+        }
     });
     $("w-font").addEventListener("change", (e) => update((p) => {
         p.theme.font = e.target.value;
@@ -1659,7 +1685,7 @@ function refreshAll() {
     renderExcluded();
     update(null);
     loadMusic();
-    loadMember();
+    loadMembers();
     loadData().catch(() => {});
 }
 

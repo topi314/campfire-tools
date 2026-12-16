@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} numeroina",
     memberOfYear: "Vuoden jäsen",
     memberOfYearIn: "Vuoden jäsen {year}",
+    membersOfYear: "Vuoden jäsenet",
+    membersOfYearIn: "Vuoden jäsenet {year}",
     topTrainers: "Huippukouluttajat",
     // More titles
     flaky: "Epäluotettavimmat Kouluttajat",

@@ -13,6 +13,8 @@ export default {
     yearStats: "Rakamlarla {year}",
     memberOfYear: "Yılın Üyesi",
     memberOfYearIn: "Yılın Üyesi {year}",
+    membersOfYear: "Yılın Üyeleri",
+    membersOfYearIn: "Yılın Üyeleri {year}",
     topTrainers: "En İyi Eğitmenler",
     // More titles
     flaky: "En Güvenilmez Eğitmenler",

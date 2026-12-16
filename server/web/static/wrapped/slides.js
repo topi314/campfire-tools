@@ -110,7 +110,7 @@ export function statSlides(data, project) {
         {
             id: "member",
             label: "Member of the year",
-            available: !!data.member,
+            available: data.members?.length > 0,
             note: "pick a trainer under Member of the year",
         },
         {id: "summary", label: "Summary of the year", available: data.totals.checkIns > 0},
@@ -212,7 +212,8 @@ function summarySlide(data, project) {
             {label: t("busiestMonth"), value: caps(monthName(busiestMonth(data).month - 1))},
         ],
         lists: lists.filter((list) => list.items.length),
-        member: shown.has("member") ? {name: data.member.displayName, avatar: data.member.avatarURL} : null,
+        memberTitle: t(data.members?.length > 1 ? "membersOfYear" : "memberOfYear"),
+        members: shown.has("member") ? data.members.map((m) => ({name: m.displayName, avatar: m.avatarURL})) : [],
     };
 }
 
@@ -405,19 +406,52 @@ export function buildSlides(data, project) {
                 break;
             }
             case "member": {
-                const stage = project.member.reveal === "spotlight";
-                const stats = MEMBER_STATS
-                    .filter(([key]) => !project.member.hidden[key])
-                    .map(([, , label, value]) => ({label: t(label), value: value(data.member, data)}))
-                    .filter((stat) => stat.value);
+                const {members} = data;
+                // The show for one member has its own stage, the one for more is in the design.
+                const stage = project.member.reveal === "spotlight" && (members.length > 1 ? "design" : "classic");
+                const [first] = members;
+                const picked = MEMBER_STATS.filter(([key]) => !project.member.hidden[key]);
+                const statsOf = (m) => picked.map(([, , label, value]) => ({label: t(label), value: value(m, data)})).filter((stat) => stat.value);
+                const stats = statsOf(first);
+                if (members.length > 1) {
+                    const title = t("membersOfYearIn", {year: data.year});
+                    // One after the other with the winner last, and then all of them on the podium.
+                    members.forEach((m, place) => slides.splice(slides.length - place, 0, {
+                        id: entry.id,
+                        kind: "place",
+                        title,
+                        place,
+                        name: m.displayName,
+                        avatar: (!place && photo) || m.avatarURL,
+                        transition: base.transition,
+                        stage,
+                        stats: statsOf(m),
+                    }));
+                    slides.push(
+                        {
+                            ...base,
+                            kind: "podium",
+                            title,
+                            members: members.map((m, i) => ({name: m.displayName, avatar: (!i && photo) || m.avatarURL})),
+                            message: project.member.message,
+                            stage,
+                            stats: picked.map(([, , label, value]) => ({label: t(label), values: members.map((m) => value(m, data))}))
+                                .filter((stat) => stat.values.some(Boolean)),
+                        },
+                    );
+                    break;
+                }
                 slides.push(
-                    {id: entry.id, kind: "teaser", title: t("memberOfYear"), transition: base.transition, stage, stats},
+                    {
+                        id: entry.id, kind: "teaser", title: t("memberOfYear"), before: t("andThe"), after: t("is"), sentence: t("memberIs"),
+                        transition: base.transition, stage, stats,
+                    },
                     {
                         ...base,
                         kind: "member",
                         title: t("memberOfYearIn", {year: data.year}),
-                        name: data.member.displayName,
-                        avatar: data.member.avatarURL,
+                        name: first.displayName,
+                        avatar: first.avatarURL,
                         message: project.member.message,
                         stage,
                         stats,

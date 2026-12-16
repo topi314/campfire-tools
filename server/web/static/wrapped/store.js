@@ -14,6 +14,9 @@ export const TOP_COUNTS = [3, 5, 10, 20, 30, 50];
 // MAX_EXCLUDED is how many trainers the server leaves out at most.
 export const MAX_EXCLUDED = 100;
 
+// MAX_MEMBERS is how many members of the year fit on the podium.
+export const MAX_MEMBERS = 3;
+
 // STANDARD_TRACK is the music a new project starts with.
 export const STANDARD_TRACK = "/static/music/morning-walk.mp3";
 
@@ -49,9 +52,9 @@ export function defaultProject() {
         headerPhotos: {},
         // Transitions into single slides, by slide id. Without one the slide uses the video's transition.
         transitions: {},
-        // Member of the year: the picked trainer, a personal message and the stats to leave out.
+        // Members of the year: the picked trainers with the winner first, a personal message and the stats to leave out.
         // reveal is "spotlight" for the show with the lights, or "design" for the way of each design.
-        member: {id: "", message: "", hidden: {}, reveal: "spotlight"},
+        member: {ids: [], message: "", hidden: {}, reveal: "spotlight"},
         // For weekdays and hours, so they are the same wherever somebody watches.
         timeZone: localTimeZone(),
         // Only events by Community Ambassadors count.
@@ -77,7 +80,10 @@ export function normalizeProject(project) {
     }
     p.anonymous = {...base.anonymous, ...(p.anonymous || {})};
     // Members picked before there was the show keep the way of the design.
-    p.member = {...base.member, ...(p.member?.id ? {reveal: "design"} : {}), ...(p.member || {})};
+    // There was only one of them at first.
+    const {id: only, ...member} = p.member || {};
+    p.member = {...base.member, ...(only ? {ids: [only], reveal: "design"} : {}), ...member};
+    p.member.ids = [...new Set(Array.isArray(p.member.ids) ? p.member.ids : [])].filter((id) => id && typeof id === "string").slice(0, MAX_MEMBERS);
     p.member.reveal = p.member.reveal === "design" ? "design" : "spotlight";
     p.excluded = (Array.isArray(p.excluded) ? p.excluded : []).filter((m) => typeof m?.id === "string")
         .slice(0, MAX_EXCLUDED).map((m) => ({id: m.id, name: String(m.name || "Unknown")}));
@@ -96,6 +102,11 @@ export function dataURL(clubID, year, project) {
     const query = new URLSearchParams({year, only_ca: project.onlyCA});
     project.excluded.forEach((m) => query.append("exclude", m.id));
     return `/tracker/club/${encodeURIComponent(clubID)}/wrapped/data?${query}`;
+}
+
+// memberURL returns where the numbers of a member of the year are. data are the numbers of the club.
+export function memberURL(clubID, data, id) {
+    return `/tracker/club/${encodeURIComponent(clubID)}/wrapped/member/${encodeURIComponent(id)}?year=${data.year}&only_ca=${data.onlyCA}`;
 }
 
 let dbPromise;

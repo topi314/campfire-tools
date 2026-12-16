@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} en cifras",
     memberOfYear: "Miembro del año",
     memberOfYearIn: "Miembro del año {year}",
+    membersOfYear: "Miembros del año",
+    membersOfYearIn: "Miembros del año {year}",
     topTrainers: "Mejores Entrenadores",
     // More titles
     flaky: "Entrenadores menos fiables",

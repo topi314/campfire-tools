@@ -13,6 +13,7 @@
 //   grain                 false never draws film grain
 //   credit                {y, size} of the sign-off on the last slide
 //   still                 the background never moves, so it is only painted once per slide
+//   pictures()            pictures of its own, which have to be loaded before an export
 //   transitionTime        seconds, transitionLead: seconds the new slide's content waits for it
 //   themeFor(theme, i)    colors for one slide
 //   background(r, ctx, i, lt), underlay(...), overlay(...), post(...)
@@ -21,6 +22,8 @@
 //                         the thing with its content and leave the scene where it is.
 //   box                   {x, y, w, h} of the thing, needed with scene
 //   clip(ctx)             keeps the content inside a shape
+//   screen                {x, y, w, h, r} where the spotlight show is, the whole picture without one
+//   sign                  true when titles have a surface of their own, the spotlight show then uses it too
 //   enter(r, ctx, p, t)   how content comes in, p from 0 to 1
 //   title, subtitle, row, rank, tile, bar, frame, panel, transition, progress
 //   progressInside        the progress is part of the scenery and moves with it in transitions
@@ -31,10 +34,12 @@
 import {direction, languageInfo, monthLetters, number, t, upper} from "./i18n.js";
 import {alpha, fontOf, fontStack, fontWeight, luminance} from "./themes.js";
 import {
-    balanceLines, clamp01, countUp, cycle, easeInOut, easeOut, easeOutBack, ellipsize, H, heart, makeCanvas, makeGrain, roundRect, titleCase, W, wrap,
+    balanceLines, circle, clamp01, confetti, countUp, cycle, easeInOut, easeOut, easeOutBack, ellipsize, H, heart, makeCanvas, makeGrain, roundRect, titleCase, W, wrap,
 } from "./draw.js";
+import {drawClassic} from "./classic.js";
 import {DESIGNS} from "./designs/index.js";
 import {drawStage, FLASH, LIGHTS_OUT} from "./stage.js";
+import {place, podium, podiumStart} from "./podium.js";
 import {isMix, mixed, transition} from "./transitions.js";
 
 export {H, W};
@@ -69,6 +74,7 @@ export class Renderer {
     // setSlides sets what is drawn. seconds is how long a slide takes, transitionSpeed how fast one changes to the next.
     setSlides(slides, theme, seconds, transitionSpeed = 1) {
         this.slides = slides;
+        this.logo = slides.find((s) => s.kind === "intro")?.avatar;
         this.baseTheme = theme;
         this.theme = theme;
         this.design = DESIGNS[theme.design] || DESIGNS.glow;
@@ -89,10 +95,12 @@ export class Renderer {
             return COVER;
         }
         const {stage, kind, transition: own} = this.slides[index];
-        if (stage && kind === "member") {
+        if (stage && ["member", "podium"].includes(kind)) {
             return this.timed(FLASH);
         }
-        if (stage && (!own || own === "design")) {
+        // Between two places the stage gets dark again, also when the show has another way to start.
+        const next = kind === "place" && this.slides[index - 1].kind === "place";
+        if (stage && (next || !own || own === "design")) {
             return this.timed(LIGHTS_OUT);
         }
         let name = own || this.baseTheme.transition;
@@ -103,10 +111,11 @@ export class Renderer {
             return {time: 0, lead: 0};
         }
         // The ones of the designs need both slides to be in the design.
-        return this.timed(transition(name) || (this.slides[index - 1].stage ? {time: 0.55, lead: 0, draw: zoomTransition} : {
+        return this.timed(transition(name) || (this.slides[index - 1].stage === "classic" ? {time: 0.55, lead: 0, draw: zoomTransition} : {
             time: this.design.transitionTime ?? 0.55,
             lead: this.design.transitionLead ?? 0,
             draw: this.design.transition || zoomTransition,
+            evolves: this.design.evolves,
         }));
     }
 
@@ -169,9 +178,10 @@ export class Renderer {
 
     // imageRefs returns every image reference the slides use, so they can be loaded before an export.
     imageRefs() {
-        const refs = new Set();
+        const refs = new Set(this.design.pictures?.());
+        this.slides.forEach((_, i) => this.transitionFor(i).pictures?.(i).forEach((ref) => refs.add(ref)));
         for (const s of this.slides) {
-            [s.photo, s.hero, s.avatar, ...(s.photos || []), ...(s.items || []).map((i) => i.image)]
+            [s.photo, s.hero, s.avatar, ...(s.photos || []), ...(s.members || []).map((m) => m.avatar), ...(s.items || []).map((i) => i.image)]
                 .filter(Boolean)
                 .forEach((r) => refs.add(r));
         }
@@ -219,24 +229,56 @@ export class Renderer {
         return entry.ok ? entry.img : null;
     }
 
+    // shapeOf returns the shape of a round picture, the club's logo has its own.
+    shapeOf(ref) {
+        return (ref && ref === this.logo ? this.theme.logo : this.theme.pictures) || "design";
+    }
+
+    // outline is the edge of a round picture: a circle, or something else when the theme wants that.
+    outline(ctx, x, y, radius, ref) {
+        const shape = this.shapeOf(ref);
+        const corner = (size) => (this.design.radius === 0 ? 0 : size);
+        if (shape === "whole") {
+            // As wide and high as the logo is.
+            const img = this.image(ref);
+            const scale = img ? (radius * 2) / Math.max(img.naturalWidth, img.naturalHeight) : 0;
+            const [w, h] = img ? [img.naturalWidth * scale, img.naturalHeight * scale] : [radius * 2, radius * 2];
+            roundRect(ctx, x - w / 2, y - h / 2, w, h, corner(radius * 0.08));
+        } else if (shape === "square") {
+            roundRect(ctx, x - radius, y - radius, radius * 2, radius * 2, corner(radius * 0.5));
+        } else {
+            circle(ctx, x, y, radius);
+        }
+    }
+
     drawImage(ctx, ref, x, y, w, h, {radius = 28, circle = false, frame = true} = {}) {
         const img = this.image(ref);
         const shape = () => {
             if (circle) {
-                ctx.beginPath();
-                ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+                this.outline(ctx, x + w / 2, y + h / 2, Math.min(w, h) / 2, ref);
             } else {
                 roundRect(ctx, x, y, w, h, this.design.radius ?? radius);
             }
         };
-        ctx.save();
-        shape();
-        ctx.clip();
-        if (img) {
-            const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        // paint draws it so that it fills the space, or so that all of it fits in.
+        const paint = (fit) => {
+            const scale = fit(w / img.naturalWidth, h / img.naturalHeight);
             const dw = img.naturalWidth * scale;
             const dh = img.naturalHeight * scale;
             ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        };
+        ctx.save();
+        shape();
+        ctx.clip();
+        if (img && ref === this.logo && this.theme.logo === "whole") {
+            if (!circle) {
+                // For what is left over at the sides.
+                ctx.fillStyle = this.theme.panel;
+                ctx.fillRect(x, y, w, h);
+            }
+            paint(Math.min);
+        } else if (img) {
+            paint(Math.max);
         } else {
             ctx.fillStyle = alpha(this.theme.muted, 0.12);
             ctx.fillRect(x, y, w, h);
@@ -293,7 +335,9 @@ export class Renderer {
             this.drawSlide(ctx, index, lt);
         }
         this.useTheme(index);
-        if (this.slides[index].stage) {
+        const {stage} = this.slides[index];
+        if (stage === "classic" || (stage && !this.design.progress)) {
+            // It is dark on the stage.
             this.theme = {...this.theme, muted: "#ffffff"};
             storyProgress(this, ctx, index, clamp01(local / this.seconds));
         } else if (!this.design.progressInside) {
@@ -314,10 +358,10 @@ export class Renderer {
 
     drawSlide(ctx, index, lt) {
         const slide = this.slides[index];
-        if (slide.stage) {
+        if (slide.stage === "classic") {
             this.useTheme(index);
             this.index = index;
-            drawStage(this, ctx, slide, lt, this.endOf(index));
+            drawClassic(this, ctx, slide, lt, this.endOf(index));
             if (index === this.slides.length - 1) {
                 this.drawCredit(ctx, lt);
             }
@@ -407,7 +451,7 @@ export class Renderer {
         ctx.restore();
         ctx.save();
         this.design.clip?.(ctx);
-        const draw = this.design.slides?.[s.kind] || LAYOUTS[s.kind];
+        const draw = s.stage ? drawStage : this.design.slides?.[s.kind] || LAYOUTS[s.kind];
         draw(this, ctx, s, lt);
         ctx.restore();
         this.typed = Infinity;
@@ -431,7 +475,9 @@ export class Renderer {
         const {y, size} = {y: H - 36, size: 28, ...this.design.credit};
         const color = "#ffffff";
         const before = "Made with";
-        const after = "by topi";
+        // Who drew the guests of the transitions is named too. Designs with their own pictures do that themselves.
+        const artist = this.design.pictures ? "" : this.slides.map((_, i) => this.transitionFor(i).artist).find(Boolean);
+        const after = "by topi" + (artist ? ` · Art by ${artist}` : "");
         const gap = size * 1.7;
         const left = this.textWidth(ctx, before, size);
         const width = left + gap + this.textWidth(ctx, after, size);
@@ -485,9 +531,10 @@ export class Renderer {
         this.typed = Infinity;
     }
 
-    // text draws (optionally wrapped) text that shrinks to fit and returns the y below it. dry only measures.
+    // text draws (optionally wrapped) text that shrinks to fit and returns the y below it. dry only measures. within is the
+    // height of a surface that starts at y, the letters are put in its middle.
     text(ctx, str, x, y, {
-        size = 60, color, align = "left", maxWidth = this.width, maxLines = 1, lineHeight = 1.08, minSize, baseline = "top", balance = align === "center", dry = false,
+        size = 60, color, align = "left", maxWidth = this.width, maxLines = 1, lineHeight = 1.08, minSize, baseline = "top", balance = align === "center", dry = false, within = 0,
     } = {}) {
         str = this.spell(str);
         // Pixel fonts only look right in multiples of their grid, or in three quarters of it when there is no more room.
@@ -517,11 +564,19 @@ export class Renderer {
         const tall = !grid && languageInfo().tall && /[\u0300-\u1fff]/.test(str);
         const lh = s * font.scale * (tall ? 1.18 : 1) * (grid ? lineHeight + 0.2 : lineHeight) * (font.lineHeight || 1);
         // Fonts sit at different heights on their line, the shift puts them all at the same one.
-        const shift = s * ((baseline === "middle" ? font.middle : font.top) || 0);
+        let shift = s * ((baseline === "middle" ? font.middle : font.top) || 0);
+        if (within) {
+            // Measured, because every font has another space above its letters. Capitals count, so letters that reach
+            // below the line don't push the others up. Scripts without capitals count as they are.
+            ctx.textBaseline = "alphabetic";
+            const ink = ctx.measureText(/[a-z\u00c0-\u052f\d]/i.test(str) ? (/^\d/.test(str) ? "0" : "H") : str);
+            const up = ink.actualBoundingBoxAscent;
+            shift = (within - (lines.length - 1) * lh + up - ink.actualBoundingBoxDescent) / 2;
+        }
         if (!dry) {
             ctx.fillStyle = color || this.theme.muted;
             ctx.textAlign = "left";
-            ctx.textBaseline = baseline;
+            ctx.textBaseline = within ? "alphabetic" : baseline;
             let left = this.typed;
             lines.forEach((line, i) => {
                 const width = ctx.measureText(line).width;
@@ -814,6 +869,8 @@ function composite(r, ctx, buffer, scale, rotate, opacity, blur) {
     ctx.restore();
 }
 
+const plainSurface = (r, ctx) => (x, y, w, h) => (r.design.panel ? r.panel(ctx, x, y, w, h) : plainTile(r, ctx, {x, y, w, h}));
+
 // Slide layouts every design can use. intro, teaser and member come from the designs.
 
 export const LAYOUTS = {
@@ -966,9 +1023,9 @@ export const LAYOUTS = {
         y = r.subtitle(ctx, s.clubName, lt, y) + 34;
         y = r.photo(ctx, s, lt, y, 260);
         const room = r.bottom - y;
-        const surface = (x, top, w, h) => (r.design.panel ? r.panel(ctx, x, top, w, h) : plainTile(r, ctx, {x, y: top, w, h}));
+        const surface = plainSurface(r, ctx);
 
-        const memberH = s.member ? Math.min(room * 0.16, 210) : 0;
+        const memberH = s.members.length ? Math.min(room * 0.16, 210) : 0;
         const tileH = Math.min(room * 0.15, 190);
         r.tiles(ctx, s.stats, y, lt, {delay: 0.2, maxHeight: tileH});
         y += 2 * tileH + 2 * gap;
@@ -1003,18 +1060,48 @@ export const LAYOUTS = {
             y += listH + gap;
         }
 
-        if (s.member) {
+        if (s.members.length > 1) {
+            r.appear(ctx, lt, 1.1, () => {
+                surface(r.pad, y, r.width, memberH);
+                r.text(ctx, s.memberTitle, W / 2, y + memberH * 0.2, {size: Math.min(34, memberH * 0.18), color: th.highlight, align: "center", baseline: "middle", maxWidth: r.width - 48});
+                const each = (r.width - 40) / s.members.length;
+                s.members.forEach((member, i) => {
+                    const size = Math.min(memberH * 0.46, each * 0.32);
+                    const x = r.pad + 20 + i * each;
+                    const cy = y + memberH * 0.63;
+                    r.drawImage(ctx, member.avatar, x + 8, cy - size / 2, size, size, {circle: true});
+                    const opts = {size: Math.min(40, memberH * 0.2), color: th.title, maxWidth: each - size - 34, maxLines: 2, minSize: 18, lineHeight: 1};
+                    const h = r.text(ctx, member.name, 0, 0, {...opts, dry: true});
+                    r.text(ctx, member.name, x + size + 24, cy - h / 2, {...opts, within: h});
+                });
+            });
+        } else if (s.members.length) {
+            const [member] = s.members;
             r.appear(ctx, lt, 1.1, () => {
                 surface(r.pad, y, r.width, memberH);
                 const size = memberH * 0.72;
                 const x = r.pad + (memberH - size) / 2 + 6;
-                r.drawImage(ctx, s.member.avatar, x, y + (memberH - size) / 2, size, size, {circle: true});
+                r.drawImage(ctx, member.avatar, x, y + (memberH - size) / 2, size, size, {circle: true});
                 const left = x + size + 28;
                 const maxWidth = r.pad + r.width - left - 24;
-                r.text(ctx, t("memberOfYear"), left, y + memberH * 0.3, {size: Math.min(34, memberH * 0.19), color: th.highlight, baseline: "middle", maxWidth});
-                r.text(ctx, s.member.name, left, y + memberH * 0.64, {size: Math.min(76, memberH * 0.4), color: th.title, baseline: "middle", maxWidth, minSize: 30});
+                r.text(ctx, s.memberTitle, left, y + memberH * 0.3, {size: Math.min(34, memberH * 0.19), color: th.highlight, baseline: "middle", maxWidth});
+                r.text(ctx, member.name, left, y + memberH * 0.64, {size: Math.min(76, memberH * 0.4), color: th.title, baseline: "middle", maxWidth, minSize: 30});
             });
         }
+    },
+
+    // One of two or three members of the year: first the numbers, then who it is.
+    place(r, ctx, s, lt) {
+        const y = r.title(ctx, s.title, lt, r.top, {size: 72, maxLines: 2});
+        place(r, ctx, s, lt, {top: y + 20, bottom: r.bottom, left: r.pad, width: r.width, surface: plainSurface(r, ctx)});
+    },
+
+    // All of them together.
+    podium(r, ctx, s, lt) {
+        const th = r.theme;
+        confetti(ctx, [th.title, th.text, th.highlight, th.blobA, th.blobB], lt - podiumStart(0, s.members.length), r.design.radius === 0 ? 16 : 0);
+        const y = r.title(ctx, s.title, lt, r.top, {size: 72, maxLines: 2});
+        podium(r, ctx, s, lt, {top: y + 24, bottom: r.bottom, left: r.pad, width: r.width, surface: plainSurface(r, ctx)});
     },
 
     text(r, ctx, s, lt) {

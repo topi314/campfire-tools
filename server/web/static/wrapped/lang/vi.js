@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} qua các con số",
     memberOfYear: "Thành viên của năm",
     memberOfYearIn: "Thành viên của năm {year}",
+    membersOfYear: "Các thành viên của năm",
+    membersOfYearIn: "Các thành viên của năm {year}",
     topTrainers: "Huấn luyện viên hàng đầu",
     // More titles
     flaky: "Hay lỡ hẹn nhất",

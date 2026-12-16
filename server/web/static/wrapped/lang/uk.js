@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} у цифрах",
     memberOfYear: "Учасник року",
     memberOfYearIn: "Учасник року {year}",
+    membersOfYear: "Учасники року",
+    membersOfYearIn: "Учасники року {year}",
     topTrainers: "Найкращі Тренери",
     // More titles
     flaky: "Найненадійніші Тренери",

@@ -336,7 +336,7 @@ export default {
                 ctx.lineWidth = 8;
                 ctx.stroke();
                 r.drawImage(ctx, s.photo || s.avatar, W / 2 - 270, 560, 540, 540, {circle: true, frame: false});
-                circle(ctx, W / 2, 830, 272);
+                r.outline(ctx, W / 2, 830, 272, s.photo || s.avatar);
                 ctx.lineWidth = 10;
                 ctx.stroke();
             });
@@ -369,7 +369,7 @@ export default {
                 wavy(ctx, r.pad + 440, y + 108, 400, alpha(th.title, 0.5));
                 r.text(ctx, "? ? ?", r.pad + 450, y + 42, {size: 56, color: th.title});
             }));
-            r.appear(ctx, lt, 1.4, () => r.text(ctx, t("memberIs"), W / 2, 1000, {
+            r.appear(ctx, lt, 1.4, () => r.text(ctx, s.sentence, W / 2, 1000, {
                 size: 92, color: th.title, align: "center", maxLines: 3, maxWidth: r.width - 100,
             }));
             stampMark(r, ctx, W / 2, 1530, 130 + 6 * Math.sin(lt * 5), th.highlight, -0.1, {opacity: clamp01(lt - 1.6) * 0.8});

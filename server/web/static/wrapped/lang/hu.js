@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} számokban",
     memberOfYear: "Az év tagja",
     memberOfYearIn: "Az év tagja {year}",
+    membersOfYear: "Az év tagjai",
+    membersOfYearIn: "Az év tagjai {year}",
     topTrainers: "Legjobb Edzők",
     // More titles
     flaky: "Legmegbízhatatlanabb Edzők",

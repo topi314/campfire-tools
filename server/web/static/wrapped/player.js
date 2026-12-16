@@ -5,7 +5,7 @@ import {bindFormat, bindVolume, download, exportStatus, exportVideo, Music, vide
 import {LANGUAGES, languageOptions, loadLanguage} from "./i18n.js";
 import {Renderer} from "./render.js";
 import {buildSlides} from "./slides.js";
-import {dataURL, unpackProject} from "./store.js";
+import {dataURL, memberURL, unpackProject} from "./store.js";
 import {loadFont} from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -93,10 +93,8 @@ export async function load({club, year, name}, {autoplay = true} = {}) {
         const unpacked = await unpackProject(await fetchJSON(`${base}/saved?year=${year}`));
         const {project} = unpacked;
         const data = await fetchJSON(dataURL(club, year, project));
-        if (project.member.id) {
-            // Without the stats the announcement is left out, like in the editor.
-            data.member = await fetchJSON(`${base}/member/${encodeURIComponent(project.member.id)}?year=${year}&only_ca=${data.onlyCA}`).catch(() => null);
-        }
+        // Without their stats members are left out of the announcement, like in the editor.
+        data.members = (await Promise.all(project.member.ids.map((id) => fetchJSON(memberURL(club, data, id)).catch(() => null)))).filter(Boolean);
         project.language = chosenLanguage() || project.language;
         await loadLanguage(project.language);
         const next = new Renderer(canvas, {resolveImage: (ref) => (ref.startsWith("photo-") ? photos.get(ref) || null : ref), onImageLoad: requestDraw});

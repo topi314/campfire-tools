@@ -2958,6 +2958,12 @@ label.button.wrapped-file-button:hover {
     border-radius: 8px;
 }
 
+.wrapped-podium {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .wrapped-picked button {
     padding: 5px 10px;
     font-size: 13px;

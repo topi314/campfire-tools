@@ -13,6 +13,17 @@ Campfire Tools is a collection of tools designed to help Community Ambassadors w
 
 A docker compose file is provided for local development and testing. To run locally use the command `docker compose up -d --build` and view the site at `localhost:8085`
 
+### Wrapped music
+
+The compose file mounts the `music` folder to `/var/lib/music`. To offer its audio files next to the built-in music in the Wrapped editor, set this in `config.toml` and restart once:
+
+```toml
+[wrapped]
+music_dir = "/var/lib/music"
+```
+
+After that, files can be added or removed without a restart. The file name without its extension is shown as the track name. Only add tracks you have the rights to use.
+
 ## License
 
 This project is licensed under the [Apache License 2.0](LICENSE).

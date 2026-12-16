@@ -162,19 +162,24 @@ async function encodeSound(sound, onProgress, signal) {
     }
 }
 
+// bare removes the header some encoders put in front of every AAC frame. MP4 files have it in one place for all of them.
+function bare(bytes) {
+    const header = bytes.length > 9 && bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0;
+    return header ? bytes.subarray(bytes[1] & 1 ? 7 : 9) : bytes;
+}
+
 async function encodeWithBrowser(sound, config, onProgress) {
     const frames = [];
-    let description = null;
     let failed = null;
     const encoder = new AudioEncoder({
         output(chunk, info) {
-            const d = info?.decoderConfig?.description;
-            if (d) {
-                description ||= new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0));
+            const made = info?.decoderConfig;
+            if (made && (made.sampleRate !== RATE || made.numberOfChannels !== 2)) {
+                failed = new Error("The browser's AAC encoder changed the format");
             }
             const bytes = new Uint8Array(chunk.byteLength);
             chunk.copyTo(bytes);
-            frames.push(bytes);
+            frames.push(bare(bytes));
         },
         error(e) {
             failed = e;
@@ -207,7 +212,9 @@ async function encodeWithBrowser(sound, config, onProgress) {
     }
     // Encoders start with some silence. They don't say how much, but it is what is left over in the frames.
     const extra = frames.length * FRAME - sound.length;
-    return {frames, config: description || audioConfig, length: sound.length, priming: extra >= 2048 ? 2048 : extra >= FRAME ? FRAME : 0};
+    // The browser also describes the stream, but Safari's description is wrong and makes the file silent
+    // (https://bugs.webkit.org/show_bug.cgi?id=302253). It is always the same for this format, so ours is used.
+    return {frames, config: audioConfig, length: sound.length, priming: extra >= 2048 ? 2048 : extra >= FRAME ? FRAME : 0};
 }
 
 // The container

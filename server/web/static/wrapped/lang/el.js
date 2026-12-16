@@ -12,6 +12,8 @@ export default {
     yearStats: "Το {year} σε αριθμούς",
     memberOfYear: "Μέλος της χρονιάς",
     memberOfYearIn: "Μέλος της χρονιάς {year}",
+    membersOfYear: "Μέλη της χρονιάς",
+    membersOfYearIn: "Μέλη της χρονιάς {year}",
     topTrainers: "Κορυφαίοι Εκπαιδευτές",
     // More titles
     flaky: "Οι πιο ασυνεπείς Εκπαιδευτές",

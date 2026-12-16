@@ -4,20 +4,38 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
 func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
 	imageID := r.PathValue("image_id")
 
 	remoteImageURL := fmt.Sprintf("https://niantic-social-api.nianticlabs.com/images/%s", imageID)
 	if query := r.URL.RawQuery; query != "" {
 		remoteImageURL += "?" + query
 	}
+
+	h.proxyImage(w, r, remoteImageURL)
+}
+
+// LiveImage returns a picture of a Campfire live event. They come from our server, because a browser doesn't export
+// videos with pictures from others.
+func (h *handler) LiveImage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !fs.ValidPath(name) {
+		h.NotFound(w, r)
+		return
+	}
+	remote := url.URL{Scheme: "https", Host: "social.nianticlabs.com", Path: "/images/" + name}
+	h.proxyImage(w, r, remote.String())
+}
+
+func (h *handler) proxyImage(w http.ResponseWriter, r *http.Request, remoteImageURL string) {
+	ctx := r.Context()
 
 	rq, err := http.NewRequestWithContext(ctx, http.MethodGet, remoteImageURL, nil)
 	if err != nil {

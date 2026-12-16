@@ -13,6 +13,8 @@ export default {
     yearStats: "สถิติปี {year}",
     memberOfYear: "สมาชิกแห่งปี",
     memberOfYearIn: "สมาชิกแห่งปี {year}",
+    membersOfYear: "เหล่าสมาชิกแห่งปี",
+    membersOfYearIn: "เหล่าสมาชิกแห่งปี {year}",
     topTrainers: "เทรนเนอร์อันดับต้น",
     // More titles
     flaky: "เทรนเนอร์ที่เบี้ยวบ่อยสุด",

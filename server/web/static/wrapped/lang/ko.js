@@ -13,6 +13,8 @@ export default {
     yearStats: "{year}년 기록",
     memberOfYear: "올해의 멤버",
     memberOfYearIn: "{year}년 올해의 멤버",
+    membersOfYear: "올해의 멤버들",
+    membersOfYearIn: "{year}년 올해의 멤버들",
     topTrainers: "톱 트레이너",
     // More titles
     flaky: "가장 자주 안 온 트레이너",

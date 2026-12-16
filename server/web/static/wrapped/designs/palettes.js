@@ -5,7 +5,7 @@ function palette(label, background, panel, title, text, highlight, muted, blobA,
     return {label, background, panel, title, text, highlight, muted, blobA, blobB, ...extra};
 }
 
-// ELEMENTS are the stages of the evolutions design.
+// ELEMENTS are the stages of the evolutions designs. elements is set for those.
 export const ELEMENTS = {
     normal: palette("Normal (Eevee)", "#d9a066", "#fffaf2", "#6b3f1d", "#5a3a22", "#b8612a", "#5f4a3a", "#b97a41", "#f6e3c5"),
     fire: palette("Fire (Flareon)", "#f0642f", "#fff6ee", "#a82a10", "#6b2a18", "#d93a12", "#6b4436", "#ff9a2e", "#ffd45c"),
@@ -190,6 +190,7 @@ export const DESIGN_INFO = {
     evolutions: {
         label: "Evolutions",
         font: "rounded",
+        elements: true,
         presets: {
             // The slides go through all elements, so there are no single colors to change.
             all: {...ELEMENTS.normal, label: "All, one per slide", element: "all"},
@@ -198,6 +199,9 @@ export const DESIGN_INFO = {
         toggles: [],
     },
 };
+
+// The same with a drawn creature on every slide.
+DESIGN_INFO.creatures = {...DESIGN_INFO.evolutions, label: "Eevee & friends", transition: "design"};
 
 export const DEFAULT_DESIGN = "glow";
 

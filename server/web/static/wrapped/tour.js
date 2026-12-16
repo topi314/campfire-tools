@@ -44,7 +44,7 @@ const STEPS = [
     {
         target: "#w-member-picker, #w-member-picked",
         title: "Honor a trainer",
-        text: "Search for a trainer and pick them as member of the year. They get their own slides with their numbers.",
+        text: "Search for a trainer and pick them as member of the year. They get their own slides with their numbers. With two or three trainers there is a podium.",
         try: {shown: "#w-member-picked"},
         done: "You can add a personal message for them below.",
     },

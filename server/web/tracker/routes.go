@@ -146,6 +146,7 @@ func Routes(srv *server.Server) http.Handler {
 	mux.Handle("GET  /api/clubs/{club_id}/stats", middlewares.CacheWithMaxAge(86400)(http.HandlerFunc(h.APIClubStats)))
 
 	mux.HandleFunc("GET /images/{image_id}", h.Image)
+	mux.HandleFunc("GET /images/live/{name...}", h.LiveImage)
 
 	mux.Handle("GET  /static/", fs)
 	mux.Handle("HEAD /static/", fs)

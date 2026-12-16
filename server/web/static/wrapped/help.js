@@ -24,7 +24,7 @@ const HELP = {
     topTrainers: "The trainers with the most check-ins. You can pick how many are shown, with ten on each slide.",
     flaky: "Trainers who most often said they would come and then didn't check in, in percent. Needs at least five RSVPs. This can hurt feelings, so think twice or show it anonymously.",
     noShows: "Trainers with the most RSVPs without a check-in, as a number. This can hurt feelings, so think twice or show it anonymously.",
-    member: "Announces one trainer you pick under Member of the year, with their numbers and your message. Takes two slides.",
+    member: "Announces who you pick under Member of the year, with their numbers and your message. Takes two slides. With two or three trainers each one gets a slide that shows the numbers first and then who it is, and the podium comes last.",
     summary: "The whole year on one picture to share. Trainers are only named here when their own slide is on.",
 };
 

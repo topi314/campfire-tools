@@ -63,6 +63,7 @@ export default {
     top: 112,
     bottom: H - 84,
     radius: 0,
+    sign: true,
     straight: true,
     rowGap: 20,
     rowPad: 40,
@@ -150,7 +151,7 @@ export default {
         const opts = {size: 64, maxLines: 3, align: "center", maxWidth: r.width - 96, color: r.theme.title, lineHeight: 1.1};
         const h = r.text(ctx, str, 0, 0, {...opts, dry: true});
         box(r, ctx, r.pad, y, r.width, h + 68);
-        r.text(ctx, str, W / 2, y + 40, opts);
+        r.text(ctx, str, W / 2, y, {...opts, within: h + 68});
         return y + h + 68;
     },
 
@@ -275,7 +276,7 @@ export default {
             }
             r.appear(ctx, lt, 0.8, () => {
                 box(r, ctx, r.pad, 1180, r.width, 400);
-                r.text(ctx, t("memberIs"), r.pad + 56, 1244, {size: 64, color: th.text, maxWidth: r.width - 112, maxLines: 4, lineHeight: 1.3});
+                r.text(ctx, s.sentence, r.pad + 56, 1244, {size: 64, color: th.text, maxWidth: r.width - 112, maxLines: 4, lineHeight: 1.3});
             });
             if (lt > 2.2 && Math.sin(lt * 8) > 0) {
                 rect(ctx, W - r.pad - 88, 1516, 32, 12, th.highlight);

@@ -1,39 +1,67 @@
-// The spotlight show for the member of the year. Every stat turns on a spotlight in another color, then the stage is
-// flooded with light, and the member stands in all of them. It fills the whole picture, whatever the design is.
+// The spotlight show for two or three members of the year. One after the other is announced: every number turns on a
+// spotlight in another color, and all of them meet when it is revealed who it is. Then they share the podium. A single
+// member has the show in classic.js.
 //
-// Slides with stage set are drawn here instead of by the design.
+// The show takes place in the design: its scenery gets dark, the lights have its colors and the numbers are on its cards.
+// Designs with a screen show it there. Everything is drawn 1080 wide and then made to fit, see viewOf.
 
-import {circle, clamp01, confetti, countUp, easeInOut, easeOut, easeOutBack, H, lerp, roundRect, titleCase, W} from "./draw.js";
-import {alpha, fontOf, mix} from "./themes.js";
+import {circle, clamp01, confetti, easeInOut, easeOut, H, lerp, roundRect, titleCase, W} from "./draw.js";
+import {place, podium, podiumStart, podiumX, portraitOf, revealAt, statAt} from "./podium.js";
+import {alpha, luminance, mix} from "./themes.js";
 
-const LIGHTS = ["#ff5d5d", "#ffd23f", "#4de38a", "#4fc3ff", "#b98cff", "#ff8ad1"];
-const GOLD = "#ffd76a";
-const LAMP_Y = 96;
-// Where the member stands, first as a shadow and then in the light.
-const SHADOW = {x: W / 2, y: 1640};
-const STAR = {x: W / 2, y: 680, r: 250};
+export const LAMP_Y = 96;
+const NIGHT = "#05060f";
 
-const lampX = (i, n) => W / 2 + (i - (n - 1) / 2) * Math.min(190, 900 / Math.max(n - 1, 1));
+// CLASSIC is where things are in the show for a single member, see viewOf.
+export const CLASSIC = {x: 0, y: 0, scale: 1, shadow: {x: W / 2, y: 1640}, star: {x: W / 2, y: 680, r: 250}};
+
+// viewOf returns where the stage is: its scale, its corner and how high it is in its own measure.
+function viewOf(r) {
+    const {screen} = r.design;
+    const x = screen?.x ?? 0;
+    const width = screen?.w ?? W;
+    // Below what the design shows at the top.
+    const y = screen ? Math.max(screen.y, r.top - 110) : 26;
+    const bottom = screen ? screen.y + screen.h : H;
+    const scale = Math.min(width / W, (bottom - y) / 1440);
+    const h = (bottom - y) / scale;
+    // On a low stage everything moves together.
+    const low = h < 1750;
+    return {
+        scale, h, low, y, x: x + (width - W * scale) / 2,
+        // Where the light comes from that leads to the podium.
+        shadow: {x: W / 2, y: low ? 440 : 520},
+        star: {x: W / 2, y: low ? 440 : 520},
+    };
+}
+
+export const lampX = (i, n) => W / 2 + (i - (n - 1) / 2) * Math.min(190, 900 / Math.max(n - 1, 1));
 // A show without stats still has lights.
-const lampCount = (s) => Math.max(s.stats.length, 4);
-const light = (i) => LIGHTS[i % LIGHTS.length];
+export const lampCount = (s) => Math.max(s.stats.length, 4);
 
-function backdrop(ctx) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "#0a0c1c");
-    g.addColorStop(0.75, "#12142b");
-    g.addColorStop(1, "#1d1a3a");
-    ctx.fillStyle = g;
+// lightsOf returns the colors of a design, bright enough to shine.
+function lightsOf({highlight, blobA, blobB}) {
+    return [highlight, blobA, blobB, mix(highlight, blobB, 0.5), mix(blobA, "#ffffff", 0.4)].map((color) => {
+        const dark = 0.55 - luminance(color);
+        return dark > 0 ? mix(color, "#ffffff", Math.min(dark * 1.2, 0.6)) : color;
+    });
+}
+
+// dim turns the lights of the design off.
+function dim(r, ctx, view) {
+    // Bright designs need more of it, or they only get gray.
+    const bright = luminance(r.theme.background) > 0.5;
+    ctx.fillStyle = alpha(mix(r.theme.background, NIGHT, 0.82), bright ? 0.88 : 0.8);
     ctx.fillRect(0, 0, W, H);
     // The floor of the stage.
-    ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
     ctx.beginPath();
-    ctx.ellipse(W / 2, H + 60, 820, 260, 0, 0, Math.PI * 2);
+    ctx.ellipse(W / 2, view.y + view.h * view.scale + 40, 820 * view.scale, 240 * view.scale, 0, 0, Math.PI * 2);
     ctx.fill();
 }
 
 // beam shines from a lamp to a place. power goes from 0 to 1.
-function beam(ctx, x0, y0, x1, y1, width, color, power) {
+export function beam(ctx, x0, y0, x1, y1, width, color, power) {
     if (power <= 0) {
         return;
     }
@@ -60,9 +88,9 @@ function beam(ctx, x0, y0, x1, y1, width, color, power) {
     ctx.restore();
 }
 
-function lamps(ctx, aims) {
+export function lamps(ctx, aims) {
     ctx.fillStyle = "#2a2d47";
-    ctx.fillRect(0, LAMP_Y - 34, W, 12);
+    ctx.fillRect(-W, LAMP_Y - 34, 3 * W, 12);
     for (const {x, tx, ty, color, power} of aims) {
         ctx.save();
         ctx.translate(x, LAMP_Y);
@@ -80,10 +108,10 @@ function lamps(ctx, aims) {
 }
 
 // A lamp is a bit too bright for a moment when it turns on.
-const turnOn = (time) => (time <= 0 ? 0 : 1 + 0.5 * Math.max(0, 1 - time / 0.35));
+export const turnOn = (time) => (time <= 0 ? 0 : 1 + 0.5 * Math.max(0, 1 - time / 0.35));
 
 // outlined draws text that has to be readable in front of the lights.
-function outlined(ctx, draw) {
+export function outlined(ctx, draw) {
     ctx.save();
     ctx.shadowColor = "rgba(4, 5, 14, 0.95)";
     ctx.shadowBlur = 34;
@@ -93,154 +121,111 @@ function outlined(ctx, draw) {
 }
 
 // The title is in capitals in English, which only some designs want.
-const titleOf = (r, str) => (r.design.upper === false ? titleCase(str) : str);
+export const titleOf = (r, str) => (r.design.upper === false ? titleCase(str) : str);
 
-// shadow is the member nobody knows yet.
-function shadow(r, ctx, lt, lit) {
-    const {x, y} = SHADOW;
-    ctx.save();
-    ctx.fillStyle = "#04050b";
-    ctx.strokeStyle = alpha("#ffffff", 0.12 + 0.4 * lit);
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(x, H + 20, 250, 190, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.stroke();
-    circle(ctx, x, y - 40, 128);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-    r.text(ctx, "?", x, y - 30, {size: 150 * (1 + 0.05 * Math.sin(lt * 6)), color: alpha(GOLD, 0.35 + 0.65 * lit), align: "center", baseline: "middle"});
+// heading writes the title and returns the y below it. Designs that put titles on a sign keep it.
+function heading(r, ctx, str, lt, size) {
+    const y = 152;
+    if (r.design.sign) {
+        return r.title(ctx, str, lt, y, {size});
+    }
+    const opts = {size, color: "#ffffff", align: "center", maxWidth: 940, maxLines: 2, minSize: 44};
+    r.appear(ctx, lt, 0.05, () => outlined(ctx, () => r.text(ctx, titleOf(r, str), W / 2, y, opts)));
+    return r.text(ctx, titleOf(r, str), 0, y, {...opts, dry: true});
 }
 
-function teaser(r, ctx, s, lt, end) {
-    const n = s.stats.length;
-    const lights = lampCount(s);
-    // All stats are on before the lights swing to the member.
-    const step = Math.min(0.8, Math.max(end - 1.9, 0.6) / lights);
-    const start = (i) => 0.9 + i * step;
-    const swing = easeInOut(clamp01((lt - end + 0.7) / 0.6));
-    const columns = n > 1 ? 2 : 1;
-    const cards = s.stats.map((stat, i) => {
-        const last = i === n - 1 && n % 2 === 1;
-        return {...stat, x: last || columns === 1 ? W / 2 : W / 2 + (i % 2 ? 232 : -232), y: 800 + Math.floor(i / 2) * 222};
-    });
+// card is a surface of the design. It isn't see-through, because it is dark behind it, and shines in the color of a light.
+function card(r, ctx, x, y, w, h, color) {
+    ctx.save();
+    ctx.fillStyle = r.theme.panel;
+    if (color) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 46;
+    }
+    roundRect(ctx, x + 3, y + 3, w - 6, h - 6, r.design.radius ?? 14);
+    ctx.fill();
+    ctx.restore();
+    r.panel(ctx, x, y, w, h);
+}
 
+// contender shows one of the members. Every number turns on a spotlight, and all of them meet when it is revealed who it is.
+function contender(r, ctx, s, lt, end, view) {
+    const colors = lightsOf(r.theme);
+    const lights = lampCount(s);
+    const [left, width] = [70, W - 140];
+    // The title is in front of the lights, but the picture is below it.
+    ctx.save();
+    ctx.globalAlpha = 0;
+    const top = heading(r, ctx, s.title, lt, 76) + 20;
+    ctx.restore();
+    const bottom = view.h - 80;
+    const {y, radius} = portraitOf(top, bottom);
+    const reveal = revealAt(end);
+    const known = lt >= reveal;
+    const swing = easeInOut(clamp01((lt - reveal + 0.5) / 0.5));
     const aims = Array.from({length: lights}, (_, i) => {
-        const to = cards[i] || {x: lerp(W / 2, lampX(i, lights), 1.25), y: H - 60};
-        const sway = Math.sin(lt * 1.3 + i * 1.7) * 14;
+        const x = lampX(i, lights);
+        const sway = Math.sin(lt * 1.3 + i * 1.7) * 16;
+        const on = turnOn(lt - statAt(i, lights, end));
         return {
-            x: lampX(i, lights), color: light(i), power: turnOn(lt - start(i)),
-            tx: lerp(to.x + sway, SHADOW.x, swing), ty: lerp(to.y, SHADOW.y, swing),
+            x, color: colors[i % colors.length], power: known ? Math.max(on, 0.9) : on * 0.8,
+            tx: lerp(lerp(W / 2, x, 1.15) + sway, W / 2 + sway, swing), ty: lerp(view.h * 0.72, y, swing),
         };
     });
-    aims.forEach((a) => beam(ctx, a.x, LAMP_Y, a.tx, a.ty, 190, a.color, a.power));
+    aims.forEach((a) => beam(ctx, a.x, LAMP_Y, a.tx, a.ty, lerp(150, radius * 1.15, swing), a.color, a.power));
     lamps(ctx, aims);
-    shadow(r, ctx, lt, aims.filter((a) => a.power > 0).length / lights);
-
-    let bottom = 0;
-    r.appear(ctx, lt, 0.05, () => outlined(ctx, () => {
-        bottom = r.text(ctx, titleOf(r, s.title), W / 2, 170, {size: 100, color: "#ffffff", align: "center", maxWidth: 940, maxLines: 2, minSize: 54});
-    }));
-    for (let i = 0; i < 4; i++) {
-        const p = easeOutBack(clamp01((lt - 0.35 - i * 0.12) / 0.4));
-        if (p > 0) {
-            ctx.save();
-            ctx.translate(W / 2 + (i - 1.5) * 140, Math.min(Math.max(530, bottom + 112), 600) + Math.sin(lt * 3 + i * 0.8) * 12);
-            ctx.scale(p, p);
-            outlined(ctx, () => r.text(ctx, "?", 0, 0, {size: 180, color: GOLD, align: "center", baseline: "middle"}));
-            ctx.restore();
-        }
-    }
-    cards.forEach((card, i) => {
-        const p = easeOutBack(clamp01((lt - start(i)) / 0.4));
-        if (p <= 0) {
-            return;
-        }
-        ctx.save();
-        ctx.translate(card.x, card.y);
-        ctx.scale(p, p);
-        tile(r, ctx, card, light(i), -215, -96, 430, 192, lt - start(i));
-        ctx.restore();
+    heading(r, ctx, s.title, lt, 76);
+    place(r, ctx, {...s, stats: s.stats.map((stat) => ({...stat, label: titleOf(r, stat.label)}))}, lt, {
+        top, bottom, left, width, surface: (x, at, w, h) => card(r, ctx, x, at, w, h),
     });
 }
 
-function tile(r, ctx, stat, color, x, y, w, h, elapsed) {
-    ctx.fillStyle = "rgba(8, 10, 24, 0.72)";
-    roundRect(ctx, x, y, w, h, 22);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    const text = {align: "center", baseline: "middle", maxWidth: w - 36, minSize: 18};
-    r.text(ctx, countUp(stat.value, elapsed), x + w / 2, y + h * 0.4, {...text, size: h * 0.42, color: "#ffffff"});
-    const label = titleOf(r, stat.label);
-    const long = r.isTooLong(ctx, label, 22, text.maxWidth);
-    const opts = {...text, baseline: "top", size: Math.min(36, h * 0.19) * (long ? 0.8 : 1), color: mix(color, "#ffffff", 0.35), maxLines: long ? 2 : 1, lineHeight: 1};
-    const labelH = r.text(ctx, label, 0, 0, {...opts, dry: true});
-    r.text(ctx, label, x + w / 2, y + h * 0.79 - labelH / 2, opts);
-}
-
-function reveal(r, ctx, s, lt) {
-    const n = lampCount(s);
-    const aims = Array.from({length: n}, (_, i) => ({
-        x: lampX(i, n), color: light(i), power: 0.85 + 0.15 * Math.sin(lt * 2 + i),
-        tx: STAR.x + Math.sin(lt * 1.1 + i * 2) * 22, ty: STAR.y + Math.cos(lt * 0.9 + i) * 16,
-    }));
-    aims.forEach((a) => beam(ctx, a.x, LAMP_Y, a.tx, a.ty, STAR.r * 1.2, a.color, a.power));
+// winners shows two or three members on a podium, each one in lights of their own.
+function winners(r, ctx, s, lt, view) {
+    const n = s.members.length;
+    const [left, width] = [70, W - 140];
+    const places = podiumX(n, left, width);
+    const fromLeft = [...places.keys()].sort((a, b) => places[a] - places[b]);
+    const colors = lightsOf(r.theme);
+    const aims = Array.from({length: 2 * n}, (_, i) => {
+        const place = fromLeft[Math.floor(i / 2)];
+        return {
+            x: lampX(i, 2 * n), color: colors[i % colors.length], power: turnOn(lt - podiumStart(place, n)) * 0.85,
+            tx: places[place] + Math.sin(lt * 1.1 + i * 2) * 14, ty: (view.low ? 440 : 520) + place * 60,
+        };
+    });
+    aims.forEach((a) => beam(ctx, a.x, LAMP_Y, a.tx, a.ty, 170, a.color, a.power));
     lamps(ctx, aims);
-    confetti(ctx, LIGHTS, lt);
-
-    const p = easeOutBack(clamp01((lt + 0.3) / 0.7));
-    if (p > 0) {
-        ctx.save();
-        ctx.translate(STAR.x, STAR.y);
-        ctx.scale(p, p);
-        ctx.shadowColor = "#ffffff";
-        ctx.shadowBlur = 70;
-        ctx.fillStyle = GOLD;
-        circle(ctx, 0, 0, STAR.r + 14);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        r.drawImage(ctx, s.photo || s.avatar, -STAR.r, -STAR.r, STAR.r * 2, STAR.r * 2, {circle: true, frame: false});
-        ctx.restore();
-    }
-
-    const text = {align: "center", maxWidth: 940};
-    r.appear(ctx, lt, 0.2, () => outlined(ctx, () => {
-        r.text(ctx, titleOf(r, s.title), W / 2, 190, {...text, size: 76, color: "#ffffff", maxLines: 2, minSize: 44});
-    }));
-    let y = STAR.y + STAR.r + 50;
-    r.appear(ctx, lt, 0.4, () => {
-        y = r.text(ctx, s.name, W / 2, y, {...text, size: 132, color: "#ffffff", minSize: 46}) + 14;
-    });
-    if (s.message) {
-        r.appear(ctx, lt, 0.7, () => {
-            y = r.text(ctx, s.message, W / 2, y, {...text, size: 44, color: "#dfe3f5", maxLines: 4, minSize: 28, lineHeight: 1.16}) + 10;
-        });
-    }
-    // Pixel letters are too wide for three columns.
-    const columns = fontOf(r.theme).grid ? 2 : 3;
-    const w = columns === 2 ? 450 : 300;
-    const rows = Math.ceil(s.stats.length / columns);
-    const gap = 20;
-    const bottom = 1830;
-    const h = Math.min(190, (bottom - y - 30 - gap * (rows - 1)) / Math.max(rows, 1));
-    const top = Math.max(y + 30, Math.min(y + 80, bottom - rows * h - (rows - 1) * gap));
-    s.stats.forEach((stat, i) => {
-        const row = Math.floor(i / columns);
-        const inRow = Math.min(columns, s.stats.length - row * columns);
-        const x = W / 2 + (i % columns - (inRow - 1) / 2) * (w + gap) - w / 2;
-        r.appear(ctx, lt, 1 + i * 0.1, () => tile(r, ctx, stat, light(i), x, top + row * (h + gap), w, h, Infinity));
+    confetti(ctx, colors, lt - podiumStart(0, n), r.design.radius === 0 ? 16 : 0);
+    const y = heading(r, ctx, s.title, lt, 76);
+    podium(r, ctx, {...s, stats: s.stats.map((stat) => ({...stat, label: titleOf(r, stat.label)}))}, lt, {
+        top: y + 30, bottom: view.h - 80, left, width, surface: (x, top, w, h) => card(r, ctx, x, top, w, h),
     });
 }
 
-// drawStage paints a slide of the show.
-export function drawStage(r, ctx, s, lt, end) {
+// drawStage paints a slide of the show on top of the design.
+export function drawStage(r, ctx, s, lt) {
+    const view = viewOf(r);
     ctx.save();
-    backdrop(ctx);
-    (s.kind === "teaser" ? teaser : reveal)(r, ctx, s, lt, end);
+    inside(r, ctx);
+    dim(r, ctx, view);
+    ctx.translate(view.x, view.y);
+    ctx.scale(view.scale, view.scale);
+    if (s.kind === "place") {
+        contender(r, ctx, s, lt, r.endOf(r.index), view);
+    } else {
+        winners(r, ctx, s, lt, view);
+    }
     ctx.restore();
+}
+
+// inside keeps light on the screen of designs that have one. The classic show is larger than that.
+function inside(r, ctx, stage) {
+    const {screen} = r.design;
+    if (screen && stage !== "classic") {
+        roundRect(ctx, screen.x, screen.y, screen.w, screen.h, screen.r);
+        ctx.clip();
+    }
 }
 
 // LIGHTS_OUT leads to the show: a last light gets smaller on the old slide until the stage is dark.
@@ -248,12 +233,14 @@ export const LIGHTS_OUT = {
     time: 0.9,
     lead: 0.6,
     draw(r, ctx, index, lt, t) {
+        const last = r.lastFrame(index - 1);
         r.drawSlide(ctx, index, lt);
         const p = easeInOut(clamp01(t / 0.75));
         ctx.save();
+        inside(r, ctx, r.slides[index].stage);
         circle(ctx, W / 2, H / 2, 1150 * (1 - p));
         ctx.clip();
-        ctx.drawImage(r.lastFrame(index - 1), 0, 0);
+        ctx.drawImage(last, 0, 0);
         ctx.restore();
     },
 };
@@ -269,13 +256,18 @@ export const FLASH = {
         } else {
             r.drawSlide(ctx, index, lt);
         }
-        const from = t < 0.5 ? SHADOW : STAR;
-        const reach = 300 + 2300 * bright;
-        const g = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, reach);
+        const {stage} = r.slides[index];
+        const view = stage === "classic" ? CLASSIC : viewOf(r);
+        const from = t < 0.5 ? view.shadow : view.star;
+        const [x, y] = [view.x + from.x * view.scale, view.y + from.y * view.scale];
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 300 + 2300 * bright);
         g.addColorStop(0, `rgba(255, 255, 255, ${bright})`);
         g.addColorStop(0.55, `rgba(255, 250, 230, ${bright})`);
         g.addColorStop(1, `rgba(255, 244, 205, ${bright * bright})`);
+        ctx.save();
+        inside(r, ctx, stage);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
+        ctx.restore();
     },
 };

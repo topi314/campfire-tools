@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} sa Numero",
     memberOfYear: "Miyembro ng Taon",
     memberOfYearIn: "Miyembro ng Taon {year}",
+    membersOfYear: "Mga Miyembro ng Taon",
+    membersOfYearIn: "Mga Miyembro ng Taon {year}",
     topTrainers: "Mga Nangungunang Trainer",
     // More titles
     flaky: "Mga Trainer na Madalas Hindi Sumipot",

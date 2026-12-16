@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} के आँकड़े",
     memberOfYear: "साल के सदस्य",
     memberOfYearIn: "साल {year} के सदस्य",
+    membersOfYear: "साल के सर्वश्रेष्ठ सदस्य",
+    membersOfYearIn: "साल {year} के सर्वश्रेष्ठ सदस्य",
     topTrainers: "टॉप ट्रेनर",
     // More titles
     flaky: "सबसे कम भरोसेमंद ट्रेनर",

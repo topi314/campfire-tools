@@ -6,6 +6,7 @@
 // table, they only move that thing.
 
 import {cursed} from "./cursed.js";
+import {guests} from "./guests.js";
 import {playful} from "./playful.js";
 import {mix} from "./themes.js";
 import {clamp01, easeInOut, easeOut, easeOutBack, H, makeCanvas, rand, star, W} from "./draw.js";
@@ -45,9 +46,9 @@ function shade(ctx, color, x, y, w, h) {
 
 // play draws a transition. Designs with a scene keep it still when the transition moves the slides.
 function play(transition, r, ctx, index, lt, t) {
-    // The show for the member of the year fills the whole picture, so there is no object to move.
-    const stage = r.slides[index].stage || r.slides[index - 1].stage;
-    if (!transition.moves || !r.design.scene || stage) {
+    // The show for a single member fills the whole picture, so there is no object to move.
+    const classic = [index, index - 1].some((i) => r.slides[i].stage === "classic");
+    if (!transition.moves || !r.design.scene || classic) {
         transition.draw(r, ctx, index, lt, t);
         return;
     }
@@ -477,18 +478,21 @@ export const TRANSITIONS = {
     },
 };
 
-Object.assign(TRANSITIONS, playful({slides, backdrop, colors, left: (r) => (solo ? r.design.box.x : 0)}));
-const silly = cursed({slides, backdrop, colors});
-const CURSED = Object.keys(silly).filter((key) => !silly[key].tame);
-// Single balls can be picked, the mixes already have one that changes.
+const tools = {slides, backdrop, colors, left: (r) => (solo ? r.design.box.x : 0)};
+const visitors = guests(tools);
+Object.assign(TRANSITIONS, playful(tools), visitors);
+const silly = cursed(tools);
+const CURSED = [...Object.keys(silly).filter((key) => !silly[key].tame), "hexe"];
+// Single balls and creatures can be picked, the mixes already have one that changes.
+const ONE_CREATURE = Object.keys(visitors).filter((key) => visitors[key].single);
 const ONE_BALL = Object.keys(silly).filter((key) => silly[key].ball);
 Object.assign(TRANSITIONS, silly);
-const NORMAL = Object.keys(TRANSITIONS).filter((key) => !CURSED.includes(key) && !ONE_BALL.includes(key));
+const NORMAL = Object.keys(TRANSITIONS).filter((key) => !CURSED.includes(key) && ![...ONE_BALL, ...ONE_CREATURE].includes(key));
 
 // transition returns a transition by its name, undefined when there is none.
 export function transition(name) {
     const found = TRANSITIONS[name];
-    return found && {time: found.time, lead: found.lead, draw: (...args) => play(found, ...args)};
+    return found && {time: found.time, lead: found.lead, pictures: found.pictures, artist: found.artist, draw: (...args) => play(found, ...args)};
 }
 
 const choice = (key) => [key, TRANSITIONS[key].label];
@@ -498,6 +502,7 @@ export const TRANSITION_CHOICES = [
     ["", [["mix", "Normal mix"], ["cursed", "Cursed mix"], ["surprise", "Surprise mix (all)"], ["design", "Matching the design"], ["none", "None"]]],
     ["Normal", NORMAL.map(choice)],
     ["Gotcha with one ball", ONE_BALL.map(choice)],
+    ["Pulled by one creature", ONE_CREATURE.map(choice)],
     ["Cursed", CURSED.map(choice)],
 ];
 

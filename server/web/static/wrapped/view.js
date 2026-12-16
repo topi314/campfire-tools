@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const page = $("wrapped-view");
 
 // Slides that only make sense in the video.
-const ONLY_VIDEO = ["intro", "text", "photo", "teaser", "summary"];
+const ONLY_VIDEO = ["intro", "text", "photo", "teaser", "place", "summary"];
 // The general numbers come first, the rest has the order of the video.
 const FIRST = ["stats", "growth"];
 
@@ -59,6 +59,15 @@ const CONTENT = {
     },
     newbies: (s) => [pairs([[s.numberLabel, number(s.number) + (s.suffix || "")]]), ...(s.sub ? [small(s.sub)] : []), ...(s.items.length ? [list(s.items)] : [])],
     ranked: (s) => [...(s.subtitle ? [small(s.subtitle)] : []), list(s.items, s.ranks !== false)],
+    podium: (s) => [
+        ...(s.message ? [el("p", {textContent: s.message})] : []),
+        ...s.members.flatMap((member, place) => [
+            el("div", {className: "wrapped-stat-member"}, [
+                el("span", {textContent: ["🥇", "🥈", "🥉"][place]}), el("img", {src: member.avatar, alt: ""}), el("strong", {textContent: member.name}),
+            ]),
+            pairs(s.stats.filter((stat) => stat.values[place]).map((stat) => [stat.label, stat.values[place]])),
+        ]),
+    ],
     member: (s) => [
         el("div", {className: "wrapped-stat-member"}, [el("img", {src: s.avatar, alt: ""}), el("strong", {textContent: s.name})]),
         ...(s.message ? [el("p", {textContent: s.message})] : []),

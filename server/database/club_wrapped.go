@@ -10,9 +10,11 @@ import (
 
 // WrappedEvent is one club event in a Wrapped year with its RSVP counts.
 type WrappedEvent struct {
-	ID                    string    `db:"event_id"`
-	Name                  string    `db:"event_name"`
-	CoverPhotoURL         string    `db:"event_cover_photo_url"`
+	ID            string `db:"event_id"`
+	Name          string `db:"event_name"`
+	CoverPhotoURL string `db:"event_cover_photo_url"`
+	// LivePhotoURL is the picture Campfire has for the live event, the same for all events of a type.
+	LivePhotoURL          string    `db:"live_photo_url"`
 	Time                  time.Time `db:"event_time"`
 	EndTime               time.Time `db:"event_end_time"`
 	CampfireLiveEventName string    `db:"event_campfire_live_event_name"`
@@ -50,6 +52,7 @@ func (d *Database) GetClubWrappedEvents(ctx context.Context, clubID string, from
 			e.event_id,
 			e.event_name,
 			e.event_cover_photo_url,
+			COALESCE(e.event_raw_json->'campfireLiveEvent'->>'modalHeadingImageUrl', '') AS live_photo_url,
 			e.event_time,
 			e.event_end_time,
 			e.event_campfire_live_event_name,

@@ -42,6 +42,8 @@ const REACTIONS = {
     photo: ["happy", "sayPhoto"],
     teaser: ["scan", "sayTeaser"],
     member: ["happy", "sayMember"],
+    place: ["scan", "sayTeaser"],
+    podium: ["happy", "sayMember"],
 };
 
 const reaction = (r, index) => REACTIONS[r.slides[index].kind] || ["normal", "sayRanked"];
@@ -150,6 +152,7 @@ export function device({screen, scene, body, live, slides = {}, ...design}) {
         grain: false,
         circles: false,
         progressInside: true,
+        screen,
         heroHeight: 250,
 
         ...(scene && {scene: keep(scene)}),
@@ -255,9 +258,9 @@ export function device({screen, scene, body, live, slides = {}, ...design}) {
                     ctx.fillRect(x, line - 4, size, 8);
                     ctx.restore();
                 });
-                r.appear(ctx, lt, 0.7, () => r.text(ctx, t("andThe"), W / 2, y + size + 50, {size: 56, color: th.muted, align: "center"}));
-                r.appear(ctx, lt, 1, () => r.text(ctx, titleCase(t("memberOfYear")), W / 2, y + size + 130, {size: 116, color: th.title, align: "center", maxLines: 2}));
-                r.appear(ctx, lt, 1.6, () => r.text(ctx, t("is"), W / 2, y + size + 390, {size: 76, color: th.highlight, align: "center"}));
+                r.appear(ctx, lt, 0.7, () => r.text(ctx, s.before, W / 2, y + size + 50, {size: 56, color: th.muted, align: "center"}));
+                r.appear(ctx, lt, 1, () => r.text(ctx, titleCase(s.title), W / 2, y + size + 130, {size: 116, color: th.title, align: "center", maxLines: 2}));
+                r.appear(ctx, lt, 1.6, () => r.text(ctx, s.after, W / 2, y + size + 390, {size: 76, color: th.highlight, align: "center"}));
             },
 
             member(r, ctx, s, lt) {

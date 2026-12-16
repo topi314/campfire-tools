@@ -4,7 +4,7 @@
 import {circle, clamp01, cycle, easeIn, easeInOut, easeOut, easeOutBack, H, heart, lerp, rand, roundRect, star, W} from "./draw.js";
 
 // The fox comes in another element every time. spark draws what it leaves behind, about size high.
-const FOXES = [
+export const FOXES = [
     {
         body: "#f0743a", dark: "#b5441c", light: "#ffe6c4", glow: "#ffb52e",
         spark(ctx, size) {

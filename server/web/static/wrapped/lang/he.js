@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} במספרים",
     memberOfYear: "חבר השנה",
     memberOfYearIn: "חבר השנה {year}",
+    membersOfYear: "חברי השנה",
+    membersOfYearIn: "חברי השנה {year}",
     topTrainers: "המאמנים המובילים",
     // More titles
     flaky: "המאמנים הכי פחות אמינים",

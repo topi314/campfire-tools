@@ -198,7 +198,12 @@ export function presetTheme(design = DEFAULT_DESIGN, preset = "") {
         font: info.font,
         grain: true,
         blobs: true,
-        transition: "mix",
+        // Most start with the mix, some have one that belongs to them.
+        transition: info.transition || "mix",
+        // The shape of round pictures: "design" keeps them round, "square" makes rounded squares.
+        pictures: "design",
+        // The shape of the club's logo: also "whole", which never cuts anything off.
+        logo: "design",
         mono: false,
         element: "",
         ...colors,
@@ -215,6 +220,16 @@ export function normalizeTheme(theme) {
         normalized.font = DESIGN_INFO[theme.design].font;
     }
     return normalized;
+}
+
+// chosenLook returns what somebody chose on their own and stays when the design or the colors change.
+export const chosenLook = ({transition, pictures = "design", logo = "design"}) => ({transition, pictures, logo});
+
+// lookFor returns what stays when another design is picked. The transition only does when it was somebody's choice.
+export function lookFor(design, theme) {
+    const {transition} = presetTheme(theme.design);
+    const {transition: next} = presetTheme(design);
+    return {...chosenLook(theme), transition: theme.transition === transition ? next : theme.transition};
 }
 
 function fontFor(key) {

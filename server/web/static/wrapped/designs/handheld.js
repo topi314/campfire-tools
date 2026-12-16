@@ -195,6 +195,7 @@ export default {
     transitionLead: 0.4,
 
     box: BODY,
+    screen: SCREEN,
     scene: drawScene,
 
     object(r, ctx, index, lt) {
@@ -365,9 +366,9 @@ export default {
 
         teaser(r, ctx, s, lt) {
             const th = r.theme;
-            r.appear(ctx, lt, 0.2, () => r.text(ctx, t("andThe"), W / 2, 360, {size: 64, color: th.muted, align: "center"}));
-            r.appear(ctx, lt, 0.8, () => r.text(ctx, titleCase(t("memberOfYear")), W / 2, 460, {size: 140, color: th.title, align: "center", maxLines: 2}));
-            r.appear(ctx, lt, 1.5, () => r.text(ctx, t("is"), W / 2, 800, {size: 84, color: th.highlight, align: "center"}));
+            r.appear(ctx, lt, 0.2, () => r.text(ctx, s.before, W / 2, 360, {size: 64, color: th.muted, align: "center"}));
+            r.appear(ctx, lt, 0.8, () => r.text(ctx, titleCase(s.title), W / 2, 460, {size: 140, color: th.title, align: "center", maxLines: 2}));
+            r.appear(ctx, lt, 1.5, () => r.text(ctx, s.after, W / 2, 800, {size: 84, color: th.highlight, align: "center"}));
             r.appear(ctx, lt, 1.7, () => {
                 panel(r, ctx, r.pad + 60, 1010, r.width - 120, 84, 42);
                 const load = easeInOut(clamp01((lt - 1.8) / Math.max(r.endOf(r.index) - 2.2, 0.8)));

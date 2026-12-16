@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} 年数据",
     memberOfYear: "年度成员",
     memberOfYearIn: "{year} 年度成员",
+    membersOfYear: "年度成员们",
+    membersOfYearIn: "{year} 年度成员们",
     topTrainers: "顶尖训练家",
     // More titles
     flaky: "最常爽约的训练家",

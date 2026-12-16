@@ -13,6 +13,8 @@ export default {
     yearStats: "{year} STATS",
     memberOfYear: "MEMBER OF THE YEAR",
     memberOfYearIn: "MEMBER OF THE YEAR {year}",
+    membersOfYear: "MEMBERS OF THE YEAR",
+    membersOfYearIn: "MEMBERS OF THE YEAR {year}",
     topTrainers: "TOP TRAINERS",
     // More titles
     flaky: "FLAKIEST TRAINERS",

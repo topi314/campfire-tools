@@ -52,7 +52,7 @@ const typeColor = (r) => TYPES[typeOf(r)][0];
 const asName = (str) => (str === str.toUpperCase() ? titleCase(str) : str);
 
 function isHolo(r) {
-    return ["member", "intro"].includes(r.slides[r.index].kind);
+    return ["member", "place", "podium", "intro"].includes(r.slides[r.index].kind);
 }
 
 function rainbow(ctx, offset, opacity) {
@@ -291,6 +291,7 @@ export default {
     transitionLead: 0.6,
     still: true,
     box: CARD,
+    screen: {x: CARD.x + 22, y: CARD.y + 22, w: CARD.w - 44, h: CARD.h - 44, r: 34},
 
     scene(r, ctx) {
         const th = r.theme;
@@ -361,7 +362,7 @@ export default {
     title(r, ctx, str, y) {
         const th = r.theme;
         const s = r.slides[r.index];
-        const stage = s.kind === "intro" ? t("basic") : s.kind === "member" ? t("legendary") : t("stage", {n: 1 + (r.index % 2)});
+        const stage = s.kind === "intro" ? t("basic") : ["member", "place", "podium"].includes(s.kind) ? t("legendary") : t("stage", {n: 1 + (r.index % 2)});
         const w = r.textWidth(ctx, stage, 27) + 40;
         ctx.fillStyle = metal(ctx, r.pad, y, w, 38);
         roundRect(ctx, r.pad, y, w, 38, 10);
@@ -516,9 +517,9 @@ export default {
                 windowFrame(r, ctx, r.pad, y, r.width, art);
             });
             y += art + 50;
-            r.appear(ctx, lt, 0.8, () => r.text(ctx, t("andThe"), W / 2, y, {size: 56, color: th.muted, align: "center"}));
-            r.appear(ctx, lt, 1.1, () => r.text(ctx, titleCase(t("memberOfYear")), W / 2, y + 70, {size: 112, color: th.highlight, align: "center", maxLines: 2, lineHeight: 1}));
-            r.appear(ctx, lt, 1.8, () => r.text(ctx, t("is"), W / 2, y + 310, {size: 76, color: th.muted, align: "center"}));
+            r.appear(ctx, lt, 0.8, () => r.text(ctx, s.before, W / 2, y, {size: 56, color: th.muted, align: "center"}));
+            r.appear(ctx, lt, 1.1, () => r.text(ctx, titleCase(s.title), W / 2, y + 70, {size: 112, color: th.highlight, align: "center", maxLines: 2, lineHeight: 1}));
+            r.appear(ctx, lt, 1.8, () => r.text(ctx, s.after, W / 2, y + 310, {size: 76, color: th.muted, align: "center"}));
         },
 
         member(r, ctx, s, lt) {

@@ -49,6 +49,21 @@
                         <select id="w-font"></select>
                     </label>
                     <label>
+                        Club logo
+                        <select id="w-logo">
+                            <option value="design">Matching the design</option>
+                            <option value="square">Rounded square</option>
+                            <option value="whole">Whole logo, nothing cut off</option>
+                        </select>
+                    </label>
+                    <label>
+                        Avatars
+                        <select id="w-pictures">
+                            <option value="design">Matching the design</option>
+                            <option value="square">Rounded squares</option>
+                        </select>
+                    </label>
+                    <label>
                         Seconds per slide <output id="w-seconds-value">5</output>
                         <input type="range" id="w-seconds" min="3" max="10" step="1" value="5">
                     </label>
@@ -101,9 +116,9 @@
 
                 <details class="wrapped-panel" open>
                     <summary>Member of the year</summary>
-                    <div class="wrapped-picked" id="w-member-picked" hidden></div>
+                    <ol class="wrapped-podium" id="w-member-picked" aria-label="Picked trainers" hidden></ol>
                     <div class="wrapped-picker" id="w-member-picker">
-                        <label for="w-member">Trainer</label>
+                        <label for="w-member" id="w-member-label">Trainer</label>
                         <input type="search" id="w-member" placeholder="Display name or username" autocomplete="off" spellcheck="false"
                                role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="w-member-list">
                         <ul class="wrapped-results" id="w-member-list" role="listbox" aria-label="Trainers" hidden></ul>

@@ -14,8 +14,9 @@
                 <label for="wrapped-club">Club</label>
                 <select id="wrapped-club" required>
                     <option value="">Pick your club…</option>
-                    {{ range $club := .Clubs }}
-                        <option value="{{ $club.URL }}/wrapped">{{ if $club.Pinned }}📌 {{ end }}{{ $club.Name }}</option>
+                    {{/* Pinned clubs come first. */}}
+                    {{ range $i, $club := .Clubs }}
+                        <option value="{{ $club.URL }}/wrapped"{{ if and $club.Pinned (eq $i 0) }} selected{{ end }}>{{ if $club.Pinned }}📌 {{ end }}{{ $club.Name }}</option>
                     {{ end }}
                 </select>
                 <button type="submit" class="button-primary">Open</button>

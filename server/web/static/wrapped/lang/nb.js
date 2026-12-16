@@ -12,6 +12,8 @@ export default {
     yearStats: "{year} i tall",
     memberOfYear: "Årets medlem",
     memberOfYearIn: "Årets medlem {year}",
+    membersOfYear: "Årets medlemmer",
+    membersOfYearIn: "Årets medlemmer {year}",
     topTrainers: "Topptrenere",
     // More titles
     flaky: "Minst pålitelige Trenere",

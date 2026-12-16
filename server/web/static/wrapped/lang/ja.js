@@ -13,6 +13,8 @@ export default {
     yearStats: "{year}年の記録",
     memberOfYear: "年間最優秀メンバー",
     memberOfYearIn: "{year}年 年間最優秀メンバー",
+    membersOfYear: "年間最優秀メンバーたち",
+    membersOfYearIn: "{year}年 年間最優秀メンバーたち",
     topTrainers: "トップトレーナー",
     // More titles
     flaky: "ドタキャンが多いトレーナー",

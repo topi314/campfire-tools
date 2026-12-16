@@ -78,6 +78,21 @@ func TestBuildWrapped(t *testing.T) {
 
 	data := buildWrapped(2026, from, to, events, members)
 
+	// Only the GO Fest Finale is a big event, other meets with that word in their name stay normal ones.
+	for _, tt := range []struct {
+		name, liveEvent, want string
+	}{
+		{"Community Days 2026 Finale", "Community Day - Day 2", ""},
+		{"Community Days 2026 Finale", "", ""},
+		{"Road to Mega Finale", "Mega Ascension - Wednesday", ""},
+		{"Our big meet", "GO Fest 2026: Mega Finale - Day 1", "Finale"},
+		{"Festival Pokémon GO 2026 : MÉGA-FINALE", "", "Finale"},
+	} {
+		if got := wrappedBigEvent(newWrappedEvent(event("x", tt.name, tt.liveEvent, "", at(time.September, 5), 1))); got != tt.want {
+			t.Errorf("wrappedBigEvent(%q, %q) = %q, want %q", tt.name, tt.liveEvent, got, tt.want)
+		}
+	}
+
 	if data.Totals.Events != 9 || data.Totals.CheckIns != 712 {
 		t.Errorf("totals = %+v, want 9 events and 712 check-ins", data.Totals)
 	}
@@ -219,6 +234,33 @@ func TestWrappedMusicFolder(t *testing.T) {
 		if got := get("/tracker/wrapped/music/" + name); got != "not found" {
 			t.Errorf("GET %s = %q, want not found", name, got)
 		}
+	}
+}
+
+func TestWrappedCovers(t *testing.T) {
+	const raidHour = "https://social.nianticlabs.com/images/live_event/Raid%20Hour%402x.png"
+	for _, tt := range []struct {
+		cover, live, want string
+	}{
+		{"https://example.com/images/abc", raidHour, "/images/abc?size=640"},
+		{"", raidHour, "/images/live/live_event/Raid%20Hour%402x.png"},
+		{"", "https://example.com/images/live_event/other.png", wrappedNoCover},
+		{"", "", wrappedNoCover},
+	} {
+		if got := wrappedCoverURL(database.WrappedEvent{CoverPhotoURL: tt.cover, LivePhotoURL: tt.live}); got != tt.want {
+			t.Errorf("wrappedCoverURL(%q, %q) = %q, want %q", tt.cover, tt.live, got, tt.want)
+		}
+	}
+
+	// A general picture only stays when no meet has its own.
+	big := wrappedBigEvents([]WrappedEvent{
+		{Category: "GO Tour", CheckIns: 90, CoverURL: "general"},
+		{Category: "GO Tour", CheckIns: 20, CoverURL: "small", ownCover: true},
+		{Category: "GO Tour", CheckIns: 50, CoverURL: "large", ownCover: true},
+		{Category: "GO Fest", CheckIns: 50, CoverURL: "general"},
+	})
+	if len(big) != 2 || big[0].CoverURL != "large" || big[1].CoverURL != "general" {
+		t.Errorf("big events = %+v, want the cover of the largest GO Tour meet with one and the general one for GO Fest", big)
 	}
 }
 
