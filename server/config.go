@@ -68,10 +68,11 @@ type Config struct {
 	DiscordAuth                auth.Config         `toml:"discord_auth"`
 	CampfireAuth               cauth.Config        `toml:"campfire_auth"`
 	Notifications              NotificationsConfig `toml:"notifications"`
+	Wrapped                    WrappedConfig       `toml:"wrapped"`
 }
 
 func (c Config) String() string {
-	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s",
+	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s\nWrapped: %s",
 		c.Dev,
 		c.WarnUnknownEventCategories,
 		c.Log,
@@ -81,6 +82,7 @@ func (c Config) String() string {
 		c.DiscordAuth,
 		c.CampfireAuth,
 		c.Notifications,
+		c.Wrapped,
 	)
 }
 
@@ -131,4 +133,13 @@ func (c NotificationsConfig) String() string {
 		c.Enabled,
 		c.WebhookURL,
 	)
+}
+
+type WrappedConfig struct {
+	// MusicDir is a folder of audio files offered next to the built-in tracks for Wrapped videos. Empty adds none.
+	MusicDir string `toml:"music_dir"`
+}
+
+func (c WrappedConfig) String() string {
+	return fmt.Sprintf("\n MusicDir: %s", c.MusicDir)
 }
