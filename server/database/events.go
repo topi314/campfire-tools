@@ -369,13 +369,12 @@ func (d *Database) getOutdatedEventCategories(ctx context.Context) ([]outdatedEv
 	query := `
 		SELECT event_category, event_campfire_live_event_name, COUNT(*) AS events
 		FROM events
-		WHERE event_category IN ($1, $2)
-		AND event_campfire_live_event_name <> ''
+		WHERE event_campfire_live_event_name <> ''
 		GROUP BY event_category, event_campfire_live_event_name
 	`
 
 	var stored []outdatedEventCategory
-	if err := d.db.SelectContext(ctx, &stored, query, eventcategory.NoEvent, eventcategory.Other); err != nil {
+	if err := d.db.SelectContext(ctx, &stored, query); err != nil {
 		return nil, fmt.Errorf("failed to get outdated event categories: %w", err)
 	}
 	return slices.DeleteFunc(stored, func(o outdatedEventCategory) bool {

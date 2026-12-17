@@ -9,8 +9,6 @@ const (
 	Other   = "Other"
 	NoEvent = "No Event"
 	PvP     = "PvP"
-
-	GOFestFinale = "GO Fest Finale"
 )
 
 var All = map[string][]string{
@@ -24,7 +22,7 @@ var All = map[string][]string{
 	"Max Battle":        {"Max Battle Weekend", "Max Battle Day", "Max Weekend", "Gigantamax", "GMAX"},
 	"GO Tour":           {"GO Tour"},
 	"GO Fest":           {"GO Fest"},
-	GOFestFinale:        {"Finale"},
+	"GO Fest Finale":    {"Finale"},
 	"GO Wild Area":      {"GOWA", "GO Wild Area"},
 	"Friendship Friday": {"Friendship Friday"},
 	PvP:                 {"GO Battle", "Play! Pokémon", "Championship", "Worlds Watch Party"},
@@ -32,7 +30,7 @@ var All = map[string][]string{
 
 var Ordered = []string{
 	"GO Wild Area",
-	GOFestFinale,
+	"GO Fest Finale",
 	"GO Fest",
 	"GO Tour",
 	"Community Day",
@@ -48,13 +46,13 @@ var Ordered = []string{
 }
 
 // alsoNeeds is a word the name of an event needs on top of a pattern, so the leadup days before the Finale aren't one.
-var alsoNeeds = map[string]string{GOFestFinale: "GO Fest"}
+var alsoNeeds = map[string]string{"GO Fest Finale": "GO Fest"}
 
 // addedLater are the categories that came after events were already stored as Other.
 var addedLater = []string{PvP}
 
 // splitFrom are the categories that came out of another one, events stored with that one move over.
-var splitFrom = map[string]string{GOFestFinale: "GO Fest"}
+var splitFrom = map[string]string{"GO Fest Finale": "GO Fest"}
 
 var DigitalCodeExcluded = []string{
 	"Friendship Friday",
@@ -88,12 +86,13 @@ func FromName(eventName string) string {
 	return Other
 }
 
-// Correct returns the category a stored event should have by now. Only those nobody picked change: NoEvent, because the
-// live event may have been linked after the import, Other, when its category didn't exist at that time, and the one a
-// category was split from.
-func Correct(category string, eventName string) string {
-	current := FromName(eventName)
-	if category == "" || category == NoEvent || (category == Other && slices.Contains(addedLater, current)) || (category != "" && splitFrom[current] == category) {
+// Correct returns the category a stored event should have by now, by the name of its Campfire live event. Every GO Fest
+// Finale meet gets its category, even when somebody picked another one. Of the others only those nobody picked change:
+// NoEvent, because the live event may have been linked after the import, Other, when its category didn't exist at that
+// time, and the one a category was split from.
+func Correct(category string, liveEventName string) string {
+	current := FromName(liveEventName)
+	if current == "GO Fest Finale" || category == "" || category == NoEvent || (category == Other && slices.Contains(addedLater, current)) || splitFrom[current] == category {
 		return current
 	}
 	return category

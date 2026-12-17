@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
 )
@@ -62,7 +61,7 @@ func TestBuildWrapped(t *testing.T) {
 		event("cd2", "Zorua Community Day", "Community Day: Zorua", "", at(time.February, 7), 70),
 		event("fest", "GO Fest Global", "Pokémon GO Fest 2026", "", at(time.July, 5), 193),
 		event("fest2", "GO Fest Sunday", "Pokémon GO Fest 2026", "", at(time.July, 6), 120),
-		event("finale", "GO Fest Max Finale", "GO Fest 2026: Mega Finale - Day 1", "GO Fest", at(time.August, 2), 150),
+		event("finale", "GO Fest Max Finale", "GO Fest 2026: Mega Finale - Day 1", "GO Fest Finale", at(time.August, 2), 150),
 		event("walk1", "Park walk", "", "", at(time.March, 1), 10),
 		event("walk2", "Park Walk", "", "", at(time.April, 1), 20),
 		event("empty", "Rainy raid hour", "Raid Hour", "", at(time.May, 6), 0),
@@ -86,14 +85,17 @@ func TestBuildWrapped(t *testing.T) {
 		{"Community Days 2026 Finale", "Community Day - Day 2", ""},
 		{"Community Days 2026 Finale", "", ""},
 		{"Road to Mega Finale", "Mega Ascension - Wednesday", ""},
-		{"Our big meet", "GO Fest 2026: Mega Finale - Day 1", "Finale"},
-		{"Festival Pokémon GO 2026 : MÉGA-FINALE", "", "Finale"},
+		{"Our big meet", "GO Fest 2026: Mega Finale - Day 1", "GO Fest Finale"},
 		{"Raids before the Finale", "Max Finale Leadup - Day 3", ""},
-		{"Max Finale Lead-up Day 2", "", ""},
 	} {
 		if got := wrappedBigEvent(newWrappedEvent(event("x", tt.name, tt.liveEvent, "", at(time.September, 5), 1))); got != tt.want {
 			t.Errorf("wrappedBigEvent(%q, %q) = %q, want %q", tt.name, tt.liveEvent, got, tt.want)
 		}
+	}
+
+	// The stored category counts, the button on the admin page corrects it.
+	if got := wrappedBigEvent(newWrappedEvent(event("x", "Our big meet", "GO Fest 2026: Mega Finale - Day 1", "Raid Day", at(time.September, 5), 1))); got != "" {
+		t.Errorf("wrappedBigEvent of a Raid Day = %q, want none", got)
 	}
 
 	if data.Totals.Events != 9 || data.Totals.CheckIns != 712 {
@@ -107,8 +109,8 @@ func TestBuildWrapped(t *testing.T) {
 	}
 
 	// The big events are summed up on their own and don't take places from the other meets.
-	// The Finale is stored with GO Fest, from before it was a category of its own.
-	if top := data.CategoryTop[eventcategory.GOFestFinale]; len(top) != 1 || top[0].ID != "finale" {
+	// The Finale is the meets of its category.
+	if top := data.CategoryTop["GO Fest Finale"]; len(top) != 1 || top[0].ID != "finale" {
 		t.Errorf("GO Fest Finale = %+v, want the finale", top)
 	}
 	if len(data.BigEvents) != 2 || data.BigEvents[0].Name != "GO Fest" || data.BigEvents[0].CheckIns != 313 || data.BigEvents[0].Meets != 2 {
@@ -120,7 +122,7 @@ func TestBuildWrapped(t *testing.T) {
 	if data.BigEvents[0].CoverURL != "/images/fest?size=640" {
 		t.Errorf("GO Fest picture = %q, want the one of its biggest meet", data.BigEvents[0].CoverURL)
 	}
-	if data.BigEvents[1].Name != "Finale" || data.BigEvents[1].CheckIns != 150 {
+	if data.BigEvents[1].Name != "GO Fest Finale" || data.BigEvents[1].CheckIns != 150 {
 		t.Errorf("second big event = %+v, want the Finale with 150 check-ins", data.BigEvents[1])
 	}
 	if len(data.TopEvents) != 5 || data.TopEvents[0].ID != "oneoff" || data.TopEvents[1].ID != "cd2" {

@@ -40,13 +40,7 @@ const (
 
 // wrappedBigEventCategories are the big ticketed events of a year. They have their own slide and are left out of the
 // biggest and best attended meets, because they would top them every year.
-var wrappedBigEventCategories = []string{"GO Tour", "GO Fest", "GO Wild Area"}
-
-// wrappedFinale is the fourth one. Meets without a Campfire live event are only recognized by their name.
-const wrappedFinale = "Finale"
-
-// wrappedFinaleWords tell the GO Fest Finale from other finales when only the name a host gave the meet is known.
-var wrappedFinaleWords = []string{"fest", "mega", "méga", "max"}
+var wrappedBigEventCategories = []string{"GO Tour", "GO Fest", "GO Fest Finale", "GO Wild Area"}
 
 // wrappedNoCover is what Campfire shows for events without a picture and a live event.
 const wrappedNoCover = "/images/live/live_event/All%20Meetups%402x.png"
@@ -83,7 +77,7 @@ type WrappedData struct {
 	Totals     WrappedTotals  `json:"totals"`
 	PrevTotals *WrappedTotals `json:"prevTotals"`
 	Growth     WrappedGrowth  `json:"growth"`
-	// BigEvents are the totals of GO Tour, GO Fest, the Finale and GO Wild Area. TopEvents leaves them out.
+	// BigEvents are the totals of GO Tour, GO Fest, GO Fest Finale and GO Wild Area. TopEvents leaves them out.
 	BigEvents   []WrappedBigEvent         `json:"bigEvents"`
 	TopEvents   []WrappedEvent            `json:"topEvents"`
 	BestMeets   []WrappedMeet             `json:"bestMeets"`
@@ -523,9 +517,12 @@ func isNewTrainer(member database.WrappedMember, from time.Time, to time.Time) b
 	return member.FirstCheckIn != nil && !member.FirstCheckIn.Before(from) && member.FirstCheckIn.Before(to)
 }
 
-// wrappedEventCategory is the category of a meet, also when it is stored with an old one.
+// wrappedEventCategory is the category a meet is stored with. Only meets from before there were categories get one here.
 func wrappedEventCategory(event database.WrappedEvent) string {
-	return eventcategory.Correct(event.Category, event.CampfireLiveEventName)
+	if event.Category != "" {
+		return event.Category
+	}
+	return eventcategory.FromName(event.CampfireLiveEventName)
 }
 
 // wrappedCoverURL returns the picture of an event. Without one it is what Campfire shows for this type of event.
@@ -594,24 +591,10 @@ func topWrappedTrainers(trainers []WrappedTrainer, n int, keep func(WrappedTrain
 
 // wrappedBigEvent returns which of the big events of a year a meet belongs to, or an empty string.
 func wrappedBigEvent(event WrappedEvent) string {
-	if isWrappedFinale(event) {
-		return wrappedFinale
-	}
 	if slices.Contains(wrappedBigEventCategories, event.Category) {
 		return event.Category
 	}
 	return ""
-}
-
-// isWrappedFinale reports whether a meet belongs to the GO Fest Finale. Hosts also call other meets a finale, like the
-// last Community Day of the year, so their name only counts without a Campfire live event. The days before it aren't it.
-func isWrappedFinale(event WrappedEvent) bool {
-	if event.liveEventName != "" {
-		return eventcategory.FromName(event.liveEventName) == eventcategory.GOFestFinale
-	}
-	name := strings.ToLower(event.Name)
-	return strings.Contains(name, strings.ToLower(wrappedFinale)) && !strings.Contains(strings.ReplaceAll(name, "-", ""), "leadup") &&
-		slices.ContainsFunc(wrappedFinaleWords, func(word string) bool { return strings.Contains(name, word) })
 }
 
 // wrappedBigEvents sums up the meets of every big event, in the order they took place.
