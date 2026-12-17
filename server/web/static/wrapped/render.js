@@ -15,7 +15,7 @@
 //   still                 the background never moves, so it is only painted once per slide
 //   pictures()            pictures of its own, which have to be loaded before an export
 //   transitionTime        seconds, transitionLead: seconds the new slide's content waits for it
-//   themeFor(theme, i)    colors for one slide
+//   themeFor(theme, i, s) colors for one slide
 //   background(r, ctx, i, lt), underlay(...), overlay(...), post(...)
 //   scene(r, ctx, i, lt)  for designs with a thing in front of a background, instead of background: what is behind
 //   object(...)           that thing without its content, if it isn't all in underlay. Most transitions only move
@@ -199,7 +199,7 @@ export class Renderer {
         const refs = new Set(this.design.pictures?.());
         this.slides.forEach((_, i) => this.transitionFor(i).pictures?.(i).forEach((ref) => refs.add(ref)));
         for (const s of this.slides) {
-            [s.photo, s.hero, s.avatar, ...(s.photos || []), ...(s.members || []).map((m) => m.avatar), ...(s.items || []).map((i) => i.image)]
+            [s.photo, s.background, s.hero, s.avatar, ...(s.photos || []), ...(s.members || []).map((m) => m.avatar), ...(s.items || []).map((i) => i.image)]
                 .filter(Boolean)
                 .forEach((r) => refs.add(r));
         }
@@ -371,7 +371,7 @@ export class Renderer {
     }
 
     useTheme(index) {
-        this.theme = this.design.themeFor ? this.design.themeFor(this.baseTheme, index) : this.baseTheme;
+        this.theme = this.design.themeFor ? this.design.themeFor(this.baseTheme, index, this.slides[index]) : this.baseTheme;
     }
 
     drawSlide(ctx, index, lt) {
@@ -400,6 +400,7 @@ export class Renderer {
         ctx.fillStyle = this.theme.background;
         ctx.fillRect(0, 0, W, H);
         this.design.scene(this, ctx, index, lt);
+        this.drawBackdrop(ctx, index);
         ctx.restore();
     }
 
@@ -439,7 +440,8 @@ export class Renderer {
 
     // stillBackground paints a background that never moves once and keeps the last two, for transitions.
     stillBackground(index) {
-        const key = index + JSON.stringify(this.theme) + this.slides.length + this.slides[index].kind;
+        const key = index + JSON.stringify(this.theme) + this.slides.length + this.slides[index].kind + this.slides[index].background
+            + !!this.image(this.slides[index].background);
         let entry = this.stills.find((s) => s.key === key);
         if (!entry) {
             entry = this.stills.length < 2 ? {canvas: makeCanvas()} : this.stills.shift();
@@ -456,8 +458,25 @@ export class Renderer {
         ctx.fillRect(0, 0, W, H);
         this.design.background?.(this, ctx, index, lt);
         this.design.scene?.(this, ctx, index, lt);
+        this.drawBackdrop(ctx, index);
         ctx.restore();
         this.paintObject(ctx, index, lt);
+    }
+
+    // drawBackdrop paints the own background photo of a slide over the one of the design, darker below for the white text.
+    drawBackdrop(ctx, index) {
+        const img = this.image(this.slides[index].background);
+        if (!img) {
+            return;
+        }
+        const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+        const [w, h] = [img.naturalWidth * scale, img.naturalHeight * scale];
+        ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+        const shade = ctx.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, "rgba(0, 0, 0, 0.2)");
+        shade.addColorStop(1, "rgba(0, 0, 0, 0.6)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, W, H);
     }
 
     drawContent(ctx, index, lt) {
@@ -1120,18 +1139,21 @@ export const LAYOUTS = {
         podium(r, ctx, s, lt, {top: y + 24, bottom: r.bottom, left: r.pad, width: r.width, surface: plainSurface(r, ctx)});
     },
 
-    fireworks(r, ctx, s, lt) {
+    // A design can give the fireworks colors of its own.
+    fireworks(r, ctx, s, lt, colors = [r.theme.highlight, r.theme.title, r.theme.blobA, r.theme.blobB]) {
         const th = r.theme;
-        fireworks(ctx, {x: r.pad, y: r.top, w: r.width, h: r.bottom - r.top, time: lt, colors: [th.highlight, th.title, th.blobA, th.blobB], seed: r.index});
+        fireworks(ctx, {x: r.pad, y: r.top, w: r.width, h: r.bottom - r.top, time: lt, colors, seed: r.index});
         const y = r.photo(ctx, s, lt, r.top, 420);
-        const big = {size: 124, color: th.title, align: "center", maxLines: 3};
-        const small = {size: 64, color: th.muted, align: "center", maxLines: 5, lineHeight: 1.18};
+        // On an own photo the colors of the design can't be read, white can.
+        const own = !!r.image(s.background);
+        const big = {size: 124, color: own ? "#ffffff" : th.title, align: "center", maxLines: 3};
+        const small = {size: 64, color: own ? "#f2f2f2" : th.muted, align: "center", maxLines: 5, lineHeight: 1.18};
         const titleH = r.text(ctx, s.title, W / 2, 0, {...big, dry: true});
         const messageH = s.message ? r.text(ctx, s.message, W / 2, 0, {...small, dry: true}) + 50 : 0;
         // The fireworks go off above the text.
         const top = y + Math.max(0, (r.bottom - y - titleH - messageH) * (s.photo ? 0.4 : 0.66));
         const glow = () => {
-            ctx.shadowColor = alpha(th.background, 0.9);
+            ctx.shadowColor = own ? "rgba(0, 0, 0, 0.85)" : alpha(th.background, 0.9);
             ctx.shadowBlur = 30;
         };
         r.appear(ctx, lt, 0.3, () => {

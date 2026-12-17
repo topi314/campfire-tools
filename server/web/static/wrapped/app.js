@@ -8,7 +8,7 @@ import {buildSlides, catalog, CUSTOM_KINDS, listLine, MAX_LINES, MEMBER_STATS, s
 import {Renderer} from "./render.js";
 import {
     addPhoto, cleanPhotos, dataURL, defaultProject, deletePhoto, exportProject, getMusic, getPhoto, hasProject, importProject,
-    loadProject, MAX_EXCLUDED, MAX_FAREWELL, MAX_MEMBERS, MAX_TITLE, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
+    loadProject, MAX_EXCLUDED, MAX_FAREWELL, MAX_MEMBERS, MAX_TITLE, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS, withPlaces,
 } from "./store.js";
 import {closeColorPicker, openColorPicker} from "./colorpicker.js";
 import {iconColors, iconTheme} from "./icon.js";
@@ -518,6 +518,28 @@ function slideItem(entry, i, count) {
             }));
         }
     }
+    if (entry.id === "fireworks") {
+        const background = project.backgrounds[entry.id];
+        if (background) {
+            const url = photoURLs.get(background);
+            if (url) {
+                actions.append(el("img", {src: url, className: "wrapped-mini", alt: ""}));
+            }
+            actions.append(button("Remove background", async () => {
+                update((p) => {
+                    delete p.backgrounds[entry.id];
+                });
+                await removePhotos([background]);
+            }));
+        } else {
+            actions.append(fileButton("Own background", false, async (files) => {
+                const id = await addPhoto(files[0]);
+                update((p) => {
+                    p.backgrounds[entry.id] = id;
+                });
+            }));
+        }
+    }
     if (entry.id === "topTrainers" && entry.available) {
         const select = el("select", {className: "wrapped-transition", title: "How many trainers to show, ten per slide"},
             TOP_COUNTS.map((n) => el("option", {value: n, textContent: "Top " + n})));
@@ -749,35 +771,36 @@ function memberSearch(id, {people, empty, onPick}) {
 }
 
 function renderMember() {
-    const {ids, tied} = project.member;
-    const ranks = [];
-    ids.forEach((id, i) => ranks.push(i && tied.includes(id) ? ranks[i - 1] : i));
+    const {ids, places} = project.member;
     $("w-member-picker").hidden = ids.length >= MAX_MEMBERS;
     $("w-member-label").textContent = ids.length ? `Add another trainer (up to ${MAX_MEMBERS})` : "Trainer";
     $("w-member-picked").hidden = !ids.length;
     $("w-member-picked").replaceChildren(...ids.map((id, place) => {
         // Somebody who isn't in the numbers anymore can still be removed.
         const picked = data.candidates.find((c) => c.id === id) || {name: "Not in these numbers", checkIns: 0};
-        const up = button("↑", () => setMembers(ids.map((other, i) => (i === place ? ids[place - 1] : i === place - 1 ? id : other))));
+        // Moving up trades the places, so that it also works between two different ones.
+        const above = ids[place - 1];
+        const up = button("↑", () => setMembers(ids.map((other, i) => (i === place ? above : i === place - 1 ? id : other)),
+            {...places, [id]: places[above], [above]: places[id]}));
         up.title = "One place up";
         up.setAttribute("aria-label", `Move ${picked.name} one place up`);
         const remove = button("Remove", () => setMembers(ids.filter((other) => other !== id)));
         remove.setAttribute("aria-label", `Remove ${picked.name}`);
-        // A tie: the same place as the one above.
-        const same = el("input", {type: "checkbox", checked: tied.includes(id)});
-        same.addEventListener("change", () => {
+        // Several can share a place.
+        const rank = el("select", {className: "wrapped-transition"}, ["1st", "2nd", "3rd"].map((label, i) => el("option", {value: i, textContent: `${MEDALS[i]} ${label}`})));
+        rank.value = places[id];
+        rank.setAttribute("aria-label", `Place of ${picked.name}`);
+        rank.addEventListener("change", () => {
             update((p) => {
-                p.member.tied = same.checked ? [...p.member.tied, id] : p.member.tied.filter((other) => other !== id);
+                [p.member.ids, p.member.places] = withPlaces(p.member.ids, {...p.member.places, [id]: Number(rank.value)});
             });
             renderMember();
             showMember();
         });
-        const tie = el("label", {className: "wrapped-inline", title: "Shares the place of the trainer above"}, [same, document.createTextNode(" Same place")]);
-        const rank = ranks[place];
         return el("li", {className: "wrapped-picked"}, [
-            ...(ids.length > 1 ? [el("span", {textContent: MEDALS[rank], title: ["Gold", "Silver", "Bronze"][rank]})] : []),
             ...personRow(picked),
-            ...(place ? [tie, up] : []),
+            ...(ids.length > 1 ? [rank] : []),
+            ...(place ? [up] : []),
             remove,
         ]);
     }));
@@ -835,9 +858,9 @@ function showMember() {
 }
 
 // setMembers picks the members of the year, the winner first.
-async function setMembers(ids) {
+async function setMembers(ids, places = project.member.places) {
     update((p) => {
-        p.member.ids = ids.slice(0, MAX_MEMBERS);
+        [p.member.ids, p.member.places] = withPlaces(ids.slice(0, MAX_MEMBERS), places);
         if (ids.length) {
             p.enabled.member = true;
         }

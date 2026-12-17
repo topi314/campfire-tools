@@ -3,6 +3,7 @@
 import {alpha} from "../themes.js";
 import {clamp01, easeInOut, easeOut, easeOutBack, H, lerp, makeCanvas, rand, star, titleCase, W} from "../draw.js";
 import evolutions, {card, portrait} from "./evolutions.js";
+import {ELEMENTS} from "./palettes.js";
 
 export const ARTIST = "tatsu.the.cat";
 export const FOLDER = "/static/wrapped/creatures/";
@@ -67,16 +68,16 @@ function spotOf(r, index) {
 // earlierOf returns what a creature was before it evolved: the one of the last slide. When all slides have the same one
 // it was an Eevee, which has nothing before it. On the first slide nothing evolves.
 function earlierOf(r, index) {
-    const {element = "normal"} = r.design.themeFor(r.baseTheme, index);
+    const {element = "normal"} = r.design.themeFor(r.baseTheme, index, r.slides[index]);
     if (index === 0) {
         return element;
     }
-    const {element: last = "normal"} = r.design.themeFor(r.baseTheme, index - 1);
+    const {element: last = "normal"} = r.design.themeFor(r.baseTheme, index - 1, r.slides[index - 1]);
     return last === element ? "normal" : last;
 }
 
 // These have their own place for the creatures, and the spotlight show has the stage for itself.
-const alone = (s) => ["intro", "teaser", "member"].includes(s.kind) || !!s.stage;
+const alone = (s) => ["intro", "teaser", "member", "fireworks"].includes(s.kind) || !!s.stage;
 
 // ring puts all creatures around x, y.
 function ring(r, ctx, x, y, radius, size, lt, delay = 0) {
@@ -88,6 +89,54 @@ function ring(r, ctx, x, y, radius, size, lt, delay = 0) {
             const cx = x + Math.cos(a) * radius * p;
             creature(r, ctx, element, cx, y + Math.sin(a) * radius * p + size * 0.46 - hop, size * p, {flip: LOOKS[element] === (cx < x - 20 ? -1 : 1)});
         }
+    });
+}
+
+// NIGHT are the colors of the fireworks slide: a night sky that belongs to none of the creatures.
+const NIGHT = {
+    background: "#141a3a", panel: "#232a55", title: "#ffffff", text: "#e8e9f5", highlight: "#ffd84d", muted: "#c3c6e6",
+    blobA: "#3a2f7a", blobB: "#ff7ac0", element: "night",
+};
+
+// sky paints the night with twinkling stars.
+function sky(ctx, lt) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0b1030");
+    g.addColorStop(0.7, NIGHT.background);
+    g.addColorStop(1, "#2a2350");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90; i++) {
+        const twinkle = 0.5 + 0.5 * Math.sin(lt * (1 + rand(i, 4) * 2) + i);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + 0.6 * twinkle * rand(i, 5)})`;
+        ctx.beginPath();
+        ctx.arc(rand(i, 1) * W, rand(i, 2) * H * 0.8, 1.5 + rand(i, 3) * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// SPARKS are the colors of all creatures for the fireworks. Umbreon is dark, so it has the color of its rings.
+const SPARKS = ALL.map((element) => (element === "dark" ? ELEMENTS.dark.highlight : ELEMENTS[element].background));
+
+// CROWD is where the creatures stand on the fireworks slide: the big ones at the back, Eevee and Sylveon in the middle.
+const CROWD = {back: ["fire", "water", "grass", "electric"], front: ["ice", "fairy", "normal", "dark", "psychic"]};
+
+// crowd has all creatures watch the fireworks from below, in two rows. They come up one after the other and cheer.
+function crowd(r, ctx, lt) {
+    const {back, front} = CROWD;
+    // The back row stands in the gaps of the front row, so they hide each other as little as possible.
+    const step = W / front.length;
+    [[back, H - 270, 185, 0.3, step], [front, H - 120, 215, 0, step / 2]].forEach(([row, y, size, delay, first]) => {
+        row.forEach((element, i) => {
+            const x = first + step * i;
+            const p = easeOutBack(clamp01((lt - 0.4 - delay - i * 0.08) / 0.5));
+            if (p <= 0) {
+                return;
+            }
+            const beat = (Math.max(lt, 0) + i * 0.37 + delay * 2) % 1.9;
+            const hop = beat < 0.4 ? Math.sin((beat / 0.4) * Math.PI) * 30 : 0;
+            creature(r, ctx, element, x, y + (1 - p) * 320 - hop, size, {flip: LOOKS[element] === (x < W / 2 ? -1 : 1)});
+        });
     });
 }
 
@@ -254,6 +303,19 @@ export default {
 
     pictures: () => ALL.map(urlOf),
 
+    // The fireworks go off in the night, whatever creature the other slides have.
+    themeFor(theme, index, slide) {
+        return slide?.kind === "fireworks" ? {...theme, ...NIGHT} : evolutions.themeFor(theme, index);
+    },
+
+    background(r, ctx, index, lt) {
+        if (r.theme.element === "night") {
+            sky(ctx, lt);
+            return;
+        }
+        evolutions.background(r, ctx, index, lt);
+    },
+
     underlay(r, ctx, index, lt) {
         const s = r.slides[index];
         if (index === r.slides.length - 1) {
@@ -343,6 +405,11 @@ export default {
             creature(r, ctx, element, W / 2, 1760, (560 + 160 * grow) * beat, {light: 1});
             ctx.restore();
             r.text(ctx, "?", W / 2, 1530, {size: 230, color: th.background, align: "center", baseline: "middle"});
+        },
+
+        fireworks(r, ctx, s, lt) {
+            r.layouts.fireworks(r, ctx, s, lt, SPARKS);
+            crowd(r, ctx, lt);
         },
 
         member(r, ctx, s, lt) {

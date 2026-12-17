@@ -429,16 +429,15 @@ export function buildSlides(data, project) {
                 break;
             }
             case "member": {
-                const {members} = data;
+                // The winners first. Several can share a place, then they get the same medal and step.
+                const members = [...data.members].sort((a, b) => (project.member.places[a.id] ?? 0) - (project.member.places[b.id] ?? 0));
+                const ranks = members.map((m, i) => project.member.places[m.id] ?? i);
                 // The show for one member has its own stage, the one for more is in the design.
                 const stage = project.member.reveal === "spotlight" && (members.length > 1 ? "design" : "classic");
                 const [first] = members;
                 const picked = MEMBER_STATS.filter(([key]) => !project.member.hidden[key]);
                 const statsOf = (m) => picked.map(([, , label, value]) => ({label: t(label), value: value(m, data)})).filter((stat) => stat.value);
                 const stats = statsOf(first);
-                // Members can share a place with the one above them, then they get the same medal and step.
-                const ranks = [];
-                members.forEach((m, i) => ranks.push(i && project.member.tied.includes(m.id) ? ranks[i - 1] : i));
                 if (members.length > 1) {
                     const title = t("membersOfYearIn", {year: data.year});
                     // One after the other with the winner last, and then all of them on the podium.
@@ -490,7 +489,10 @@ export function buildSlides(data, project) {
                 slides.push({...base, ...summarySlide(data, project), clubName});
                 break;
             case "fireworks":
-                slides.push({...base, kind: "fireworks", title: t("seeYouIn", {year: data.year + 1}), message: project.farewell.trim()});
+                slides.push({
+                    ...base, kind: "fireworks", title: t("seeYouIn", {year: data.year + 1}), message: project.farewell.trim(),
+                    background: project.backgrounds.fireworks || null,
+                });
                 break;
             default:
                 if (entry.id.startsWith("cat:")) {

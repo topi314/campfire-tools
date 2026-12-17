@@ -2979,6 +2979,12 @@ label.button.wrapped-file-button:hover {
     list-style: none;
 }
 
+/* The name keeps some room, the place and the buttons go to the next line when it gets narrow. */
+.wrapped-picked > .checklist-person {
+    flex: 1 1 9em;
+    min-width: 9em;
+}
+
 .wrapped-picked button {
     padding: 5px 10px;
     font-size: 13px;

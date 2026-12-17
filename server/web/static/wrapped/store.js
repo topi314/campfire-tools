@@ -59,6 +59,8 @@ export function defaultProject() {
         anonymous: {flaky: false, noShows: false},
         custom: {},
         headerPhotos: {},
+        // Photos that replace the background of a slide.
+        backgrounds: {},
         // Own titles and the stats to leave out, by slide id.
         titles: {},
         hidden: {},
@@ -68,7 +70,7 @@ export function defaultProject() {
         transitions: {},
         // Members of the year: the picked trainers with the winner first, a personal message and the stats to leave out.
         // reveal is "spotlight" for the show with the lights, or "design" for the way of each design.
-        member: {ids: [], tied: [], message: "", hidden: {}, reveal: "spotlight"},
+        member: {ids: [], places: {}, message: "", hidden: {}, reveal: "spotlight"},
         // For weekdays and hours, so they are the same wherever somebody watches.
         timeZone: localTimeZone(),
         // Only events by Community Ambassadors count.
@@ -96,6 +98,7 @@ export function normalizeProject(project) {
     p.titles = Object.fromEntries(Object.entries(p.titles || {}).filter(([, title]) => typeof title === "string" && title.trim())
         .map(([id, title]) => [id, title.slice(0, MAX_TITLE)]));
     p.hidden = {...(p.hidden || {})};
+    p.backgrounds = Object.fromEntries(Object.entries(p.backgrounds || {}).filter(([, id]) => id && typeof id === "string"));
     p.farewell = typeof p.farewell === "string" ? p.farewell.slice(0, MAX_FAREWELL) : "";
     // Members picked before there was the show keep the way of the design.
     // There was only one of them at first.
@@ -103,8 +106,12 @@ export function normalizeProject(project) {
     p.member = {...base.member, ...(only ? {ids: [only], reveal: "design"} : {}), ...member};
     p.member.ids = [...new Set(Array.isArray(p.member.ids) ? p.member.ids : [])].filter((id) => id && typeof id === "string").slice(0, MAX_MEMBERS);
     p.member.reveal = p.member.reveal === "design" ? "design" : "spotlight";
-    // Who shares the place of the one above them. The winner has nobody above.
-    p.member.tied = (Array.isArray(p.member.tied) ? p.member.tied : []).filter((id) => p.member.ids.indexOf(id) > 0);
+    // Before there were places, the ones marked as tied shared the place of the one above them.
+    const {tied = [], ...rest} = p.member;
+    const ranks = [];
+    rest.ids.forEach((id, i) => ranks.push(i && Array.isArray(tied) && tied.includes(id) ? ranks[i - 1] : i));
+    p.member = rest;
+    [p.member.ids, p.member.places] = withPlaces(p.member.ids, {...Object.fromEntries(rest.ids.map((id, i) => [id, ranks[i]])), ...p.member.places});
     p.excluded = (Array.isArray(p.excluded) ? p.excluded : []).filter((m) => typeof m?.id === "string")
         .slice(0, MAX_EXCLUDED).map((m) => ({id: m.id, name: String(m.name || "Unknown")}));
     p.timeZone = isTimeZone(p.timeZone) ? p.timeZone : base.timeZone;
@@ -124,6 +131,13 @@ export function dataURL(clubID, year, project) {
     const query = new URLSearchParams({year, only_ca: project.onlyCA});
     project.excluded.forEach((m) => query.append("exclude", m.id));
     return `/tracker/club/${encodeURIComponent(clubID)}/wrapped/data?${query}`;
+}
+
+// withPlaces returns the members of the year sorted by their place, and the place of each one: first, second or third
+// place is 0, 1 or 2. Who has none yet gets the place of their position, several can share one.
+export function withPlaces(ids, places = {}) {
+    const all = Object.fromEntries(ids.map((id, i) => [id, [0, 1, 2].includes(places[id]) ? places[id] : Math.min(i, 2)]));
+    return [[...ids].sort((a, b) => all[a] - all[b]), all];
 }
 
 // memberURL returns where the numbers of a member of the year are. data are the numbers of the club.
@@ -233,7 +247,7 @@ async function resizeImage(file) {
 
 // photoIds returns every photo a project uses.
 export function photoIds(project) {
-    const ids = new Set(Object.values(project.headerPhotos).filter(Boolean));
+    const ids = new Set([...Object.values(project.headerPhotos), ...Object.values(project.backgrounds)].filter(Boolean));
     for (const custom of Object.values(project.custom)) {
         (custom.photos || []).forEach((id) => ids.add(id));
     }
