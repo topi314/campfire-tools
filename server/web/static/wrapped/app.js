@@ -4,11 +4,11 @@ import {bindHelp} from "./help.js";
 import {languageOptions, loadLanguage} from "./i18n.js";
 import {chosenLook, COLOR_KEYS, FONTS, loadFont, lookFor, presetTheme, TOGGLE_KEYS} from "./themes.js";
 import {DESIGN_INFO, swatchColors} from "./designs/palettes.js";
-import {buildSlides, catalog, CUSTOM_KINDS, listLine, MAX_LINES, MEMBER_STATS} from "./slides.js";
+import {buildSlides, catalog, CUSTOM_KINDS, listLine, MAX_LINES, MEMBER_STATS, statChoices} from "./slides.js";
 import {Renderer} from "./render.js";
 import {
     addPhoto, cleanPhotos, dataURL, defaultProject, deletePhoto, exportProject, getMusic, getPhoto, hasProject, importProject,
-    loadProject, MAX_EXCLUDED, MAX_MEMBERS, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
+    loadProject, MAX_EXCLUDED, MAX_MEMBERS, MAX_TITLE, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
 } from "./store.js";
 import {closeColorPicker, openColorPicker} from "./colorpicker.js";
 import {iconColors, iconTheme} from "./icon.js";
@@ -382,6 +382,68 @@ function renderSlideList() {
 
 const helpButton = bindHelp($("w-help"));
 
+// editing are the slides whose title and stats are open in the list.
+const editing = new Set();
+
+// slideEditor lets the title of a slide be changed and single stats be left out.
+function slideEditor(entry, li) {
+    const show = () => {
+        const index = renderer.slides.findLastIndex((s) => s.id === entry.id);
+        if (index >= 0 && !playing) {
+            seek(index);
+        }
+    };
+    const slide = renderer.slides.findLast((s) => s.id === entry.id);
+    const title = el("input", {type: "text", value: project.titles[entry.id] || "", placeholder: slide.defaultTitle || "", maxLength: MAX_TITLE});
+    title.addEventListener("focus", show);
+    title.addEventListener("input", () => {
+        update((p) => {
+            if (title.value.trim()) {
+                p.titles[entry.id] = title.value;
+            } else {
+                delete p.titles[entry.id];
+            }
+        }, {list: false});
+        show();
+    });
+    const editor = el("div", {className: "wrapped-slide-edit"}, [el("label", {}, ["Title (empty for the normal one)", title])]);
+
+    const choices = statChoices(entry.id, data);
+    if (choices.length) {
+        const boxes = choices.map(([key, label]) => {
+            const box = el("input", {type: "checkbox", checked: !project.hidden[entry.id]?.[key]});
+            box.addEventListener("change", () => {
+                update((p) => {
+                    p.hidden[entry.id] = {...p.hidden[entry.id], [key]: !box.checked};
+                }, {list: false});
+                keepOne();
+                show();
+            });
+            return [box, label];
+        });
+        // Without any stats the slide would be empty.
+        const keepOne = () => {
+            const shown = boxes.filter(([box]) => box.checked);
+            boxes.forEach(([box]) => {
+                box.disabled = shown.length === 1 && box.checked;
+            });
+        };
+        keepOne();
+        const group = el("div", {className: "wrapped-toggles"}, boxes.map(([box, label]) => el("label", {className: "wrapped-inline"}, [box, document.createTextNode(" " + label)])));
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", "Stats on this slide");
+        editor.append(group);
+    }
+    // Text can only be selected while the slide itself can't be dragged.
+    editor.addEventListener("pointerenter", () => {
+        li.draggable = false;
+    });
+    editor.addEventListener("pointerleave", () => {
+        li.draggable = true;
+    });
+    return editor;
+}
+
 function slideItem(entry, i, count) {
     const li = document.createElement("li");
     li.dataset.id = entry.id;
@@ -472,6 +534,18 @@ function slideItem(entry, i, count) {
         }, "danger"));
     }
     const first = renderer.slides.findIndex((s) => s.id === entry.id);
+    const editable = first >= 0 && !entry.custom;
+    if (editable) {
+        const open = button(statChoices(entry.id, data).length ? "Title & stats" : "Title", () => {
+            if (!editing.delete(entry.id)) {
+                editing.add(entry.id);
+            }
+            renderSlideList();
+            document.querySelector(`#w-slides li[data-id="${CSS.escape(entry.id)}"] .wrapped-slide-edit input`)?.focus();
+        });
+        open.setAttribute("aria-expanded", String(editing.has(entry.id)));
+        actions.append(open);
+    }
     if (first > 0) {
         const select = el("select", {className: "wrapped-transition", title: "Transition into this slide"},
             [el("option", {value: "", textContent: "Transition: default"}), ...transitionOptions((value) => !isMix(value))]);
@@ -503,6 +577,9 @@ function slideItem(entry, i, count) {
         li.append(actions);
     }
     li.append(el("div", {className: "wrapped-slide-move"}, [up, down]));
+    if (editable && editing.has(entry.id)) {
+        li.append(slideEditor(entry, li));
+    }
 
     li.addEventListener("dragstart", (e) => {
         e.dataTransfer.setData("text/plain", entry.id);

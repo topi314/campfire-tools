@@ -14,6 +14,9 @@ export const TOP_COUNTS = [3, 5, 10, 20, 30, 50];
 // MAX_EXCLUDED is how many trainers the server leaves out at most.
 export const MAX_EXCLUDED = 100;
 
+// MAX_TITLE is how long an own title can be.
+export const MAX_TITLE = 80;
+
 // MAX_MEMBERS is how many members of the year fit on the podium.
 export const MAX_MEMBERS = 3;
 
@@ -50,6 +53,9 @@ export function defaultProject() {
         anonymous: {flaky: false, noShows: false},
         custom: {},
         headerPhotos: {},
+        // Own titles and the stats to leave out, by slide id.
+        titles: {},
+        hidden: {},
         // Transitions into single slides, by slide id. Without one the slide uses the video's transition.
         transitions: {},
         // Members of the year: the picked trainers with the winner first, a personal message and the stats to leave out.
@@ -79,6 +85,9 @@ export function normalizeProject(project) {
         p.version = 2;
     }
     p.anonymous = {...base.anonymous, ...(p.anonymous || {})};
+    p.titles = Object.fromEntries(Object.entries(p.titles || {}).filter(([, title]) => typeof title === "string" && title.trim())
+        .map(([id, title]) => [id, title.slice(0, MAX_TITLE)]));
+    p.hidden = {...(p.hidden || {})};
     // Members picked before there was the show keep the way of the design.
     // There was only one of them at first.
     const {id: only, ...member} = p.member || {};

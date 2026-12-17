@@ -2553,6 +2553,20 @@ span.checklist-check.success {
     font-size: 13px;
 }
 
+.wrapped-slide-edit {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+
+.wrapped-slide-edit label,
+.wrapped-slide-edit .wrapped-toggles {
+    margin: 0;
+}
+
 .wrapped-slide-move {
     grid-area: move;
     display: flex;
@@ -2598,6 +2612,7 @@ button[type="button"].wrapped-slide-name:not(.success):not(.danger):not(.warning
     grid-area: actions;
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 6px;
 }

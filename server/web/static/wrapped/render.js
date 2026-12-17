@@ -1026,7 +1026,7 @@ export const LAYOUTS = {
         const memberH = s.members.length ? Math.min(room * 0.16, 210) : 0;
         const tileH = Math.min(room * 0.15, 190);
         r.tiles(ctx, s.stats, y, lt, {delay: 0.2, maxHeight: tileH});
-        y += 2 * tileH + 2 * gap;
+        y += Math.ceil(s.stats.length / 2) * (tileH + gap);
 
         const listH = Math.min(r.bottom - y - (memberH ? memberH + gap : 0), 620);
         const w = (r.width - gap * (s.lists.length - 1)) / Math.max(s.lists.length, 1);

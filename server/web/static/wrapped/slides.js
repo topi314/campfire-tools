@@ -26,6 +26,27 @@ export const MEMBER_STATS = [
     ["firstCheckIn", "With us since", "since", (m) => date(m.firstCheckIn, {month: "short", year: "numeric"})],
 ];
 
+const TOP_CATEGORIES = 5;
+
+// statCategories are the types of events on the slide with the numbers of the year.
+const statCategories = (data) => data.categories.filter((c) => !SKIPPED_CATEGORIES.includes(c.name) && c.checkIns > 0).slice(0, TOP_CATEGORIES);
+
+const GROWTH = [["events", "Events"], ["checkIns", "Check-ins"], ["uniqueTrainers", "Trainers"], ["newTrainers", "New trainers"]];
+
+// statChoices returns the stats of a slide that can be left out: their key and their name in the editor.
+export function statChoices(id, data) {
+    switch (id) {
+        case "growth":
+            return GROWTH.filter(([key]) => (data.growth[key] ?? null) !== null);
+        case "stats":
+            return [["events", "Events"], ["checkIns", "Check-ins"], ["uniqueTrainers", "Trainers"], ...statCategories(data).map((c) => [c.name, c.name])];
+        case "summary":
+            return [["checkIns", "Check-ins"], ["uniqueTrainers", "Trainers"], ["events", "Events"], ["month", "Busiest month"], ["topTrainers", "Top trainers"], ["meets", "Biggest meets"]];
+        default:
+            return [];
+    }
+}
+
 // MAX_LINES is how many lines fit on a list slide.
 export const MAX_LINES = 10;
 
@@ -202,19 +223,20 @@ function summarySlide(data, project) {
     const shown = new Set(catalog(data, project).filter((s) => s.enabled).map((s) => s.id));
     const meets = [...data.bigEvents.flatMap((big) => big.list), ...data.topEvents].sort((a, b) => b.checkIns - a.checkIns);
     const lists = [
-        {title: t("topTrainers"), items: shown.has("topTrainers") ? data.topTrainers.slice(0, 5).map((t) => t.displayName) : []},
-        {title: t("biggestMeets"), items: meets.slice(0, 5).map((e) => e.name)},
+        {key: "topTrainers", title: t("topTrainers"), items: shown.has("topTrainers") ? data.topTrainers.slice(0, 5).map((t) => t.displayName) : []},
+        {key: "meets", title: t("biggestMeets"), items: meets.slice(0, 5).map((e) => e.name)},
     ];
+    const visible = ({key}) => !project.hidden.summary?.[key];
     return {
         kind: "summary",
         title: `${data.year} WRAPPED`,
         stats: [
-            {label: t("checkIns"), value: n(data.totals.checkIns)},
-            {label: t("trainers"), value: n(data.totals.uniqueTrainers)},
-            {label: t("events"), value: n(data.totals.events)},
-            {label: t("busiestMonth"), value: caps(monthName(busiestMonth(data).month - 1))},
-        ],
-        lists: lists.filter((list) => list.items.length),
+            {key: "checkIns", label: t("checkIns"), value: n(data.totals.checkIns)},
+            {key: "uniqueTrainers", label: t("trainers"), value: n(data.totals.uniqueTrainers)},
+            {key: "events", label: t("events"), value: n(data.totals.events)},
+            {key: "month", label: t("busiestMonth"), value: caps(monthName(busiestMonth(data).month - 1))},
+        ].filter(visible),
+        lists: lists.filter((list) => list.items.length && visible(list)),
         memberTitle: t(data.members?.length > 1 ? "membersOfYear" : "memberOfYear"),
         members: shown.has("member") ? data.members.map((m) => ({name: m.displayName, avatar: m.avatarURL})) : [],
     };
@@ -283,12 +305,9 @@ export function buildSlides(data, project) {
                 const g = data.growth;
                 const p = data.prevTotals;
                 const c = data.totals;
-                const rows = [
-                    [t("events"), g.events, p.events, c.events],
-                    [t("checkIns"), g.checkIns, p.checkIns, c.checkIns],
-                    [t("trainers"), g.uniqueTrainers, p.uniqueTrainers, c.uniqueTrainers],
-                    [t("newTrainers"), g.newTrainers, p.newTrainers, c.newTrainers],
-                ].filter((r) => r[1] !== null && r[1] !== undefined);
+                const labels = {events: t("events"), checkIns: t("checkIns"), uniqueTrainers: t("trainers"), newTrainers: t("newTrainers")};
+                const rows = statChoices("growth", data).filter(([key]) => !project.hidden.growth?.[key])
+                    .map(([key]) => [labels[key], g[key], p[key], c[key]]);
                 slides.push({
                     ...base,
                     kind: "growth",
@@ -399,14 +418,11 @@ export function buildSlides(data, project) {
                 break;
             case "stats": {
                 const rows = [
-                    [t("events"), n(data.totals.events)],
-                    [t("totalCheckIns"), n(data.totals.checkIns)],
-                    [t("trainers"), n(data.totals.uniqueTrainers)],
-                    ...data.categories
-                        .filter((c) => !["Other", "No Event"].includes(c.name) && c.checkIns > 0)
-                        .slice(0, 5)
-                        .map((c) => [t("checkInsOf", {name: caps(c.name)}), n(c.checkIns)]),
-                ];
+                    ["events", t("events"), data.totals.events],
+                    ["checkIns", t("totalCheckIns"), data.totals.checkIns],
+                    ["uniqueTrainers", t("trainers"), data.totals.uniqueTrainers],
+                    ...statCategories(data).map((c) => [c.name, t("checkInsOf", {name: caps(c.name)}), c.checkIns]),
+                ].filter(([key]) => !project.hidden.stats?.[key]).map(([, label, value]) => [label, n(value)]);
                 slides.push({...base, kind: "stats", title: t("yearStats", {year: data.year}), clubName, rows});
                 break;
             }
@@ -485,7 +501,20 @@ export function buildSlides(data, project) {
                 }
         }
     }
-    return slides;
+    return slides.map((slide) => withTitle(slide, project.titles[slide.id]));
+}
+
+// withTitle replaces the title of a slide. defaultTitle is the one it had, for the editor.
+function withTitle(slide, title) {
+    const own = title?.trim();
+    if (!own) {
+        return {...slide, defaultTitle: slide.title};
+    }
+    return {
+        ...slide, title: own, defaultTitle: slide.title,
+        // Some designs write the announcement of the member of the year as one sentence.
+        ...(slide.sentence && {sentence: `${slide.before} ${own} ${slide.after}`.trim()}),
+    };
 }
 
 function anonymousNoShows(data, base, title) {
