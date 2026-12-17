@@ -3465,7 +3465,7 @@ form.wrapped-pick {
     opacity: 0.5;
 }
 
-label.wrapped-volume {
+.wrapped-volume {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -3474,6 +3474,15 @@ label.wrapped-volume {
     max-width: 100%;
     justify-self: end;
     margin: 0;
+}
+
+.wrapped-volume button {
+    flex: none;
+    padding: 4px 6px;
+    border-color: transparent;
+    background: none;
+    font-size: 16px;
+    line-height: 1;
 }
 
 .wrapped-volume input[type="range"] {

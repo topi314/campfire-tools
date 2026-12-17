@@ -68,6 +68,22 @@
 
     <div class="section">
         <div class="section-header">
+            <h2>Event Categories</h2>
+        </div>
+        <p>
+            {{ if .OutdatedCategories }}
+                {{ .OutdatedCategories }} events are stored with an outdated category: their Campfire live event was linked after the import, or their category is new. Categories picked by hand stay.
+            {{ else }}
+                The categories of all events are up to date.
+            {{ end }}
+        </p>
+        <form method="POST" action="/admin/event-categories">
+            <button type="submit" {{ if not .OutdatedCategories }}disabled{{ end }}>Update categories</button>
+        </form>
+    </div>
+
+    <div class="section">
+        <div class="section-header">
             <h2>Tokens</h2>
         </div>
         <div class="table-4">

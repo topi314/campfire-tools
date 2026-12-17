@@ -127,6 +127,7 @@ export function titleCase(text) {
         .replace(/-(Ins?|Up)\b/g, (part) => part.toLowerCase())
         .replace(/\bGo\b/g, "GO")
         .replace(/\bCd\b/g, "CD")
+        .replace(/\bPvp\b/g, "PvP")
         .replace(/\bRsvp(s?)\b/g, "RSVP$1");
 }
 

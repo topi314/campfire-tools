@@ -20,8 +20,10 @@ import (
 type AdminVars struct {
 	Tokens           []models.Token
 	WhitelistedUsers []database.WhitelistedUserWithDiscordUser
-	Success          string
-	Errors           []string
+	// OutdatedCategories is how many events are stored with a category that isn't right anymore.
+	OutdatedCategories int
+	Success            string
+	Errors             []string
 }
 
 func (h *handler) Admin(w http.ResponseWriter, r *http.Request) {
@@ -54,11 +56,18 @@ func (h *handler) renderAdmin(w http.ResponseWriter, r *http.Request, errorMessa
 		return
 	}
 
+	outdatedCategories, err := h.DB.CountOutdatedEventCategories(ctx)
+	if err != nil {
+		http.Error(w, "Failed to count outdated event categories: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	if err = h.Templates().ExecuteTemplate(w, "admin.gohtml", AdminVars{
-		Tokens:           tokenList,
-		WhitelistedUsers: whitelistedUsers,
-		Success:          r.URL.Query().Get("success"),
-		Errors:           errorMessages,
+		Tokens:             tokenList,
+		WhitelistedUsers:   whitelistedUsers,
+		OutdatedCategories: outdatedCategories,
+		Success:            r.URL.Query().Get("success"),
+		Errors:             errorMessages,
 	}); err != nil {
 		slog.ErrorContext(ctx, "Failed to render tracker template", slog.Any("err", err))
 	}
@@ -140,6 +149,25 @@ func (h *handler) AdminRemoveWhitelistedUser(w http.ResponseWriter, r *http.Requ
 	}
 
 	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s#whitelist", url.QueryEscape("Removed "+userID+" from the whitelist.")), http.StatusSeeOther)
+}
+
+func (h *handler) AdminFixEventCategories(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	session := auth.GetSession(r)
+
+	if !session.Admin {
+		h.NotFound(w, r)
+		return
+	}
+
+	updated, err := h.DB.FixEventCategories(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to fix event categories", slog.Any("err", err))
+		h.renderAdmin(w, r, "Failed to fix event categories: "+err.Error())
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s", url.QueryEscape(fmt.Sprintf("Updated the category of %d events.", updated))), http.StatusSeeOther)
 }
 
 func parseToken(token string) (*database.CampfireToken, error) {

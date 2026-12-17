@@ -194,6 +194,9 @@ const busiestMonth = (data) => data.months.reduce((a, b) => (b.checkIns > a.chec
 
 const checkIns = (v) => ({sub: count(v, "checkIn"), value: n(v), unit: plural(v, "checkIn"), onlyCheckIns: true, amount: v});
 
+// countedAbove is for slides that already say at the top that the numbers are check-ins.
+const countedAbove = (v) => ({...checkIns(v), unit: ""});
+
 // summarySlide puts the highlights of the year on one slide. People are only named when their own slide is on.
 function summarySlide(data, project) {
     const shown = new Set(catalog(data, project).filter((s) => s.enabled).map((s) => s.id));
@@ -230,11 +233,12 @@ function topSlides(trainers, base) {
             photo: first ? null : base.photo,
             kind: "ranked",
             style: trainers.length > 5 ? "columns" : "avatars",
+            values: true,
             title: t("topCheckIns", {n: trainers.length}),
             subtitle: trainers.length > 10 ? `#${first + 1} – #${first + part.length}` : "",
             wholeSubtitle: "",
             first,
-            items: part.map((t) => ({label: t.displayName, ...checkIns(t.checkIns), image: t.avatarURL})),
+            items: part.map((t) => ({label: t.displayName, ...countedAbove(t.checkIns), image: t.avatarURL})),
         });
     }
     return slides;
@@ -322,10 +326,11 @@ export function buildSlides(data, project) {
                     ...base,
                     kind: "ranked",
                     style: "hero",
+                    values: true,
                     title: t("biggestMeets"),
-                    subtitle: data.bigEvents.length ? t(data.bigEvents.length === 4 ? "withoutBigFour" : "withoutBigEvents") : "",
+                    subtitle: [t("checkIns"), ...(data.bigEvents.length ? [t(data.bigEvents.length === 4 ? "withoutBigFour" : "withoutBigEvents")] : [])].join(" · "),
                     hero: data.topEvents[0].coverURL,
-                    items: data.topEvents.map((e) => ({label: e.name, ...checkIns(e.checkIns), image: e.coverURL})),
+                    items: data.topEvents.map((e) => ({label: e.name, ...countedAbove(e.checkIns), image: e.coverURL})),
                 });
                 break;
             case "bestMeets":
@@ -471,10 +476,11 @@ export function buildSlides(data, project) {
                         ...base,
                         kind: "ranked",
                         style: info.style,
+                        values: true,
                         title: t("checkInsOf", {name: caps(category)}),
                         heroLabel: t("biggestOf", {name: caps(info.short)}),
                         hero: events[0] && events[0].coverURL,
-                        items: events.map((e) => ({label: e.name, ...checkIns(e.checkIns), image: e.coverURL})),
+                        items: events.map((e) => ({label: e.name, ...countedAbove(e.checkIns), image: e.coverURL})),
                     });
                 }
         }

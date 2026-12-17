@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 )
@@ -32,6 +34,8 @@ func (d *Database) ImportEvent(ctx context.Context, event Event, members []Membe
 	})
 }
 
+// insertEvents keeps the category an event already has, so one somebody picked isn't lost. Only NoEvent is replaced,
+// because the live event may have been linked after the first import.
 func insertEvents(ctx context.Context, tx *sqlx.Tx, events []Event) error {
 	query := `
 		INSERT INTO events (
@@ -58,7 +62,7 @@ func insertEvents(ctx context.Context, tx *sqlx.Tx, events []Event) error {
 			event_created_by_community_ambassador = EXCLUDED.event_created_by_community_ambassador,
 			event_campfire_live_event_id = EXCLUDED.event_campfire_live_event_id,
 			event_campfire_live_event_name = EXCLUDED.event_campfire_live_event_name,
-			event_category = COALESCE(NULLIF(events.event_category, ''), EXCLUDED.event_category),
+			event_category = COALESCE(NULLIF(NULLIF(events.event_category, ''), '` + eventcategory.NoEvent + `'), EXCLUDED.event_category),
 			event_club_id = EXCLUDED.event_club_id,
 			event_imported_at = now(),
 			event_raw_json = EXCLUDED.event_raw_json,
@@ -343,6 +347,80 @@ func (d *Database) UpdateEventCategory(ctx context.Context, eventID string, cate
 	}
 
 	return nil
+}
+
+// outdatedEventCategory is a live event whose events are stored with a category that isn't right anymore.
+type outdatedEventCategory struct {
+	Category  string `db:"event_category"`
+	EventName string `db:"event_campfire_live_event_name"`
+	Events    int    `db:"events"`
+}
+
+func (d *Database) getOutdatedEventCategories(ctx context.Context) ([]outdatedEventCategory, error) {
+	query := `
+		SELECT event_category, event_campfire_live_event_name, COUNT(*) AS events
+		FROM events
+		WHERE event_category IN ($1, $2)
+		AND event_campfire_live_event_name <> ''
+		GROUP BY event_category, event_campfire_live_event_name
+	`
+
+	var stored []outdatedEventCategory
+	if err := d.db.SelectContext(ctx, &stored, query, eventcategory.NoEvent, eventcategory.Other); err != nil {
+		return nil, fmt.Errorf("failed to get outdated event categories: %w", err)
+	}
+	return slices.DeleteFunc(stored, func(o outdatedEventCategory) bool {
+		return eventcategory.Correct(o.Category, o.EventName) == o.Category
+	}), nil
+}
+
+// CountOutdatedEventCategories returns how many events FixEventCategories would change.
+func (d *Database) CountOutdatedEventCategories(ctx context.Context) (int, error) {
+	outdated, err := d.getOutdatedEventCategories(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	count := 0
+	for _, o := range outdated {
+		count += o.Events
+	}
+	return count, nil
+}
+
+// FixEventCategories corrects the stored categories, see eventcategory.Correct, and returns how many events it changed.
+func (d *Database) FixEventCategories(ctx context.Context) (int, error) {
+	outdated, err := d.getOutdatedEventCategories(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(outdated) == 0 {
+		return 0, nil
+	}
+
+	var before, names, after []string
+	for _, o := range outdated {
+		before = append(before, o.Category)
+		names = append(names, o.EventName)
+		after = append(after, eventcategory.Correct(o.Category, o.EventName))
+	}
+
+	res, err := d.db.ExecContext(ctx, `
+		UPDATE events
+		SET event_category = fixed.after
+		FROM unnest($1::VARCHAR[], $2::VARCHAR[], $3::VARCHAR[]) AS fixed (before, name, after)
+		WHERE event_category = fixed.before
+		AND event_campfire_live_event_name = fixed.name
+	`, pq.Array(before), pq.Array(names), pq.Array(after))
+	if err != nil {
+		return 0, fmt.Errorf("failed to fix event categories: %w", err)
+	}
+	updated, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to count fixed event categories: %w", err)
+	}
+
+	return int(updated), nil
 }
 
 func (d *Database) GetClubEventCategories(ctx context.Context, clubID string) ([]string, error) {

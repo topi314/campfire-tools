@@ -8,6 +8,7 @@ import (
 const (
 	Other   = "Other"
 	NoEvent = "No Event"
+	PvP     = "PvP"
 )
 
 var All = map[string][]string{
@@ -23,6 +24,7 @@ var All = map[string][]string{
 	"GO Fest":           {"GO Fest"},
 	"GO Wild Area":      {"GOWA", "GO Wild Area"},
 	"Friendship Friday": {"Friendship Friday"},
+	PvP:                 {"GO Battle", "Play! Pokémon", "Championship", "Worlds Watch Party"},
 }
 
 var Ordered = []string{
@@ -38,7 +40,11 @@ var Ordered = []string{
 	"Raid Hour",
 	"Max Monday",
 	"Spotlight Hour",
+	PvP,
 }
+
+// addedLater are the categories that came after events were already stored as Other.
+var addedLater = []string{PvP}
 
 var DigitalCodeExcluded = []string{
 	"Friendship Friday",
@@ -67,6 +73,16 @@ func FromName(eventName string) string {
 		}
 	}
 	return Other
+}
+
+// Correct returns the category a stored event should have by now. Only those nobody picked change: NoEvent, because the
+// live event may have been linked after the import, and Other, when its category didn't exist at that time.
+func Correct(category string, eventName string) string {
+	current := FromName(eventName)
+	if category == "" || category == NoEvent || (category == Other && slices.Contains(addedLater, current)) {
+		return current
+	}
+	return category
 }
 
 func IsPreset(name string) bool {

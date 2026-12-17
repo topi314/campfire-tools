@@ -746,7 +746,7 @@ export class Renderer {
         });
     }
 
-    // columns draws a long list in two columns. first is how many places come before it.
+    // columns draws a long ranking in two columns, the title has to say what the numbers are. first is how many places come before it.
     columns(ctx, items, y, lt, first = 0) {
         const d = this.design;
         const th = this.theme;
@@ -758,8 +758,6 @@ export class Renderer {
         const h = Math.min(300, (this.bottom - y - gap * (rows - 1)) / rows);
         y += Math.max(0, this.bottom - y - h * rows - gap * (rows - 1)) * 0.3;
         const avatar = Math.min(120, h * 0.42);
-        // The title already says what the numbers are, so their word can be left out when it doesn't fit.
-        const onlyNumbers = items.every((item) => item.value) && items.some((item) => this.isTooLong(ctx, item.sub, 24, colW - 2 * inner));
         items.forEach((item, i) => {
             this.appear(ctx, lt, 0.3 + i * 0.09, () => {
                 const col = i < rows ? 0 : 1;
@@ -772,11 +770,11 @@ export class Renderer {
                 }
                 const left = x + inner;
                 const inside = colW - 2 * inner;
-                let ty = top + (d.row ? Math.max(14, (h - avatar - 96) / 2) : 0);
+                let ty = top + (d.row ? Math.max(14, (h - avatar - 72) / 2) : 0);
                 this.drawImage(ctx, item.image, left, ty, avatar, avatar, {circle: true});
-                this.text(ctx, `#${first + i + 1}`, left + avatar + 24, ty + avatar / 2, {size: 56, color: th.title, maxWidth: inside - avatar - 24, baseline: "middle"});
-                ty = this.text(ctx, item.label, left, ty + avatar + 14, {size: 50, color: th.text, maxWidth: inside, minSize: 24});
-                this.text(ctx, onlyNumbers ? item.value : item.sub, left, ty + 4, {size: 28, color: alpha(th.text, 0.85), maxWidth: inside});
+                this.text(ctx, `#${first + i + 1}`, left + avatar + 24, ty + avatar / 2, {size: 56, color: th.title, maxWidth: inside - avatar - 40 - Math.min(this.textWidth(ctx, item.value, 48), 150), baseline: "middle"});
+                this.text(ctx, item.value, left + inside, ty + avatar / 2, {size: 48, color: th.text, align: "right", maxWidth: 150, baseline: "middle"});
+                this.text(ctx, item.label, left, ty + avatar + 14, {size: 50, color: th.text, maxWidth: inside, minSize: 24});
             });
         });
     }

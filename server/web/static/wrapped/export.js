@@ -241,27 +241,41 @@ export class Music {
 
 const VOLUME = "campfire-wrapped-volume";
 
-// bindVolume connects a slider from 0 to 100 with the music. The volume is remembered for the next visit.
+// bindVolume connects a slider from 0 to 100 and the button in front of it, which mutes, with the music. The volume is
+// remembered for the next visit.
 export function bindVolume(music, slider) {
     const icon = slider.previousElementSibling;
     const apply = () => {
         const volume = Number(slider.value) / 100;
         music.setVolume(volume);
         icon.textContent = volume === 0 ? "🔇" : volume < 0.5 ? "🔉" : "🔊";
+        const label = volume === 0 ? "Unmute" : "Mute";
+        icon.title = label;
+        icon.setAttribute("aria-label", label);
+        if (volume > 0) {
+            loud = slider.value;
+        }
     };
+    // What it goes back to after it was muted.
+    let loud = 100;
     try {
         slider.value = localStorage.getItem(VOLUME) ?? 100;
     } catch {
         // Without storage it starts at full volume.
     }
     apply();
-    slider.addEventListener("input", () => {
+    const change = () => {
         apply();
         try {
             localStorage.setItem(VOLUME, slider.value);
         } catch {
             // It still works until the page is closed.
         }
+    };
+    slider.addEventListener("input", change);
+    icon.addEventListener("click", () => {
+        slider.value = Number(slider.value) ? 0 : loud;
+        change();
     });
 }
 
