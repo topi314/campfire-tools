@@ -109,6 +109,15 @@ func (d *Database) GetEvent(ctx context.Context, eventID string) (*EventWithCrea
 	return &event, nil
 }
 
+// GetStoredEventIDs returns which of the given event IDs are already stored.
+func (d *Database) GetStoredEventIDs(ctx context.Context, eventIDs []string) ([]string, error) {
+	var ids []string
+	if err := d.db.SelectContext(ctx, &ids, `SELECT event_id FROM events WHERE event_id = ANY($1)`, pq.Array(eventIDs)); err != nil {
+		return nil, fmt.Errorf("failed to get stored event ids: %w", err)
+	}
+	return ids, nil
+}
+
 func (d *Database) MarkEventUnavailable(ctx context.Context, eventID string) error {
 	if _, err := d.db.ExecContext(ctx, `UPDATE events SET event_unavailable_at = now() WHERE event_id = $1`, eventID); err != nil {
 		return fmt.Errorf("failed to mark event unavailable: %w", err)

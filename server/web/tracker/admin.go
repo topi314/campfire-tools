@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/models"
@@ -22,6 +23,7 @@ type AdminVars struct {
 	WhitelistedUsers []database.WhitelistedUserWithDiscordUser
 	// OutdatedCategories is how many events are stored with a category that isn't right anymore.
 	OutdatedCategories int
+	Resync             server.EventResyncStatus
 	Success            string
 	Errors             []string
 }
@@ -66,7 +68,8 @@ func (h *handler) renderAdmin(w http.ResponseWriter, r *http.Request, errorMessa
 		Tokens:             tokenList,
 		WhitelistedUsers:   whitelistedUsers,
 		OutdatedCategories: outdatedCategories,
-		Success:            r.URL.Query().Get("success"),
+		Resync:             h.EventResyncStatus(),
+		Success:           r.URL.Query().Get("success"),
 		Errors:             errorMessages,
 	}); err != nil {
 		slog.ErrorContext(ctx, "Failed to render tracker template", slog.Any("err", err))
@@ -168,6 +171,37 @@ func (h *handler) AdminFixEventCategories(w http.ResponseWriter, r *http.Request
 	}
 
 	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s", url.QueryEscape(fmt.Sprintf("Updated the category of %d events.", updated))), http.StatusSeeOther)
+}
+
+func (h *handler) AdminStartEventResync(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	session := auth.GetSession(r)
+
+	if !session.Admin {
+		h.NotFound(w, r)
+		return
+	}
+
+	if err := h.StartEventResync(); err != nil {
+		h.renderAdmin(w, r, "Failed to start the resync: "+err.Error())
+		return
+	}
+	slog.InfoContext(ctx, "Event resync started", slog.String("user_id", session.UserID))
+
+	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s#resync", url.QueryEscape("Started the event resync.")), http.StatusSeeOther)
+}
+
+func (h *handler) AdminStopEventResync(w http.ResponseWriter, r *http.Request) {
+	session := auth.GetSession(r)
+
+	if !session.Admin {
+		h.NotFound(w, r)
+		return
+	}
+
+	h.StopEventResync()
+
+	http.Redirect(w, r, fmt.Sprintf("/admin?success=%s#resync", url.QueryEscape("Stopping the event resync.")), http.StatusSeeOther)
 }
 
 func parseToken(token string) (*database.CampfireToken, error) {

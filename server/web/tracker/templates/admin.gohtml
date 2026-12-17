@@ -82,6 +82,40 @@
         </form>
     </div>
 
+    <div id="resync" class="section">
+        <div class="section-header">
+            <h2>Event Resync</h2>
+        </div>
+        <p>Goes through all clubs with auto import on, one after another, slowly, and imports every past and upcoming meetup that isn't stored yet.</p>
+        {{ with .Resync }}
+            {{ if .Running }}
+                <p>
+                    {{ if .Stopping }}Stopping…{{ else }}Running since {{ localTime .StartedAt "relative" }}.{{ end }}
+                    Club {{ .ClubsDone }} of {{ .Clubs }}{{ if .CurrentClub }} ({{ .CurrentClub }}){{ end }}.
+                    {{ .Checked }} meetups checked, {{ .Missing }} missing, {{ .Imported }} imported, {{ .Failed }} failed.
+                    Reload the page to update.
+                </p>
+            {{ else if not .StartedAt.IsZero }}
+                <p>
+                    Last resync finished {{ localTime .FinishedAt "relative" }}:
+                    {{ .ClubsDone }} of {{ .Clubs }} clubs, {{ .Checked }} meetups checked, {{ .Missing }} missing, {{ .Imported }} imported, {{ .Failed }} failed.
+                </p>
+            {{ end }}
+            {{ if .LastError }}
+                <p class="error">Last error: {{ .LastError }}</p>
+            {{ end }}
+            {{ if .Running }}
+                <form method="POST" action="/admin/event-resync/stop">
+                    <button type="submit" class="button danger" {{ if .Stopping }}disabled{{ end }}>Stop resync</button>
+                </form>
+            {{ else }}
+                <form method="POST" action="/admin/event-resync">
+                    <button type="submit">Start resync</button>
+                </form>
+            {{ end }}
+        {{ end }}
+    </div>
+
     <div class="section">
         <div class="section-header">
             <h2>Tokens</h2>

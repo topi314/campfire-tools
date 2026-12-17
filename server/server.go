@@ -182,6 +182,8 @@ type Server struct {
 	SentTokenNotifications []int
 	Reloader               *goreload.Reloader
 	Logo                   image.Image
+
+	resync eventResync
 }
 
 func (s *Server) Start(trackerHandler http.Handler, rewardsHandler http.Handler) {

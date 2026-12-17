@@ -137,6 +137,23 @@ func (d *Database) GetNextClubImport(ctx context.Context) (*Club, error) {
 	return &club, nil
 }
 
+// GetAutoImportClubRefs returns the id and name of every club with auto import on that Campfire still knows, ordered by name.
+func (d *Database) GetAutoImportClubRefs(ctx context.Context) ([]ClubRef, error) {
+	query := `
+		SELECT club_id, club_name
+		FROM clubs
+		WHERE club_auto_event_import = TRUE AND club_unavailable_at IS NULL
+		ORDER BY club_name ASC
+	`
+
+	var clubs []ClubRef
+	if err := d.db.SelectContext(ctx, &clubs, query); err != nil {
+		return nil, fmt.Errorf("failed to get auto import clubs: %w", err)
+	}
+
+	return clubs, nil
+}
+
 func (d *Database) GetClubEventCreators(ctx context.Context, clubID string) ([]Member, error) {
 	query := `
 		SELECT DISTINCT members.*

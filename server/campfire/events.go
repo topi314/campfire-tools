@@ -57,6 +57,29 @@ func (c *Client) GetPastEvents(ctx context.Context, clubID string, initialCursor
 	return allEvents, nil, nil
 }
 
+// GetRecentPastEvents returns the first page of the club's archived feed, without members.
+func (c *Client) GetRecentPastEvents(ctx context.Context, clubID string, limit int) ([]Event, error) {
+	token, err := c.token(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var club archivedFeedResp
+	if err = c.Do(ctx, token, archivedEventsQuery, map[string]any{
+		"clubId": clubID,
+		"first":  limit,
+		"after":  nil,
+	}, &club); err != nil {
+		return nil, err
+	}
+
+	events := make([]Event, 0, len(club.Club.ArchivedFeed.Edges))
+	for _, edge := range club.Club.ArchivedFeed.Edges {
+		events = append(events, edge.Node)
+	}
+	return events, nil
+}
+
 func (c *Client) GetFutureEvents(ctx context.Context, clubID string, initialCursor *string) (*Club, []Event, error) {
 	token, err := c.token(ctx)
 	if err != nil {

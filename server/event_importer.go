@@ -69,9 +69,61 @@ func (s *Server) ImportActiveClubEvents(ctx context.Context, clubID string) erro
 		return err
 	}
 
+	if err = s.importActiveEvents(ctx, clubID, events); err != nil {
+		return err
+	}
+
+	// A meetup created and finished between two runs never shows up in the active feed.
+	if err = s.importMissedPastEvents(ctx, clubID); err != nil {
+		slog.ErrorContext(ctx, "Failed to import missed past events", slog.String("club_id", clubID), slog.Any("err", err))
+	}
+
+	return nil
+}
+
+const missedEventsPageSize = 20
+
+// importMissedPastEvents imports the club's most recent past events that were never stored.
+func (s *Server) importMissedPastEvents(ctx context.Context, clubID string) error {
+	pastEvents, err := s.Campfire.GetRecentPastEvents(ctx, clubID, missedEventsPageSize)
+	if err != nil {
+		return err
+	}
+
+	var ids []string
+	for _, event := range pastEvents {
+		if event.ID != "" {
+			ids = append(ids, event.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	stored, err := s.DB.GetStoredEventIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+
+	for _, id := range ids {
+		if slices.Contains(stored, id) {
+			continue
+		}
+		slog.InfoContext(ctx, "Importing missed past event", slog.String("club_id", clubID), slog.String("event_id", id))
+		if err = s.importEvent(ctx, id); err != nil {
+			slog.ErrorContext(ctx, "Failed to import missed past event", slog.String("club_id", clubID), slog.String("event_id", id), slog.Any("err", err))
+		}
+	}
+
+	return nil
+}
+
+func (s *Server) importActiveEvents(ctx context.Context, clubID string, events []campfire.Event) error {
 	if len(events) == 0 {
 		return nil
 	}
+
+	var err error
 
 	slog.InfoContext(ctx, "Found future events to import", slog.String("club_id", clubID), slog.Int("events", len(events)))
 
