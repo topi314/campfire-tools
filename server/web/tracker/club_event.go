@@ -67,18 +67,13 @@ func (h *handler) TrackerClubEvent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to fetch event categories: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// Every preset can be picked, also one no meet of the club has yet.
+	clubCategories = append(clubCategories, eventcategory.Presets()...)
 	if event.Category != "" {
-		found := false
-		for _, category := range clubCategories {
-			if category == event.Category {
-				found = true
-				break
-			}
-		}
-		if !found {
-			clubCategories = eventcategory.Sort(append(clubCategories, event.Category))
-		}
+		clubCategories = append(clubCategories, event.Category)
 	}
+	slices.Sort(clubCategories)
+	clubCategories = eventcategory.Sort(slices.Compact(clubCategories))
 
 	checkedInMembers, err := h.DB.GetCheckedInMembersByEvent(ctx, eventID)
 	if err != nil {

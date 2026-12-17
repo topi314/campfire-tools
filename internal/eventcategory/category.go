@@ -99,6 +99,11 @@ func Correct(category string, eventName string) string {
 	return category
 }
 
+// Presets returns every category that isn't a custom one.
+func Presets() []string {
+	return append(slices.Clone(Ordered), Other, NoEvent)
+}
+
 func IsPreset(name string) bool {
 	if name == Other || name == NoEvent {
 		return true
