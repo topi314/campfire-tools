@@ -37,6 +37,7 @@ import {
     balanceLines, circle, clamp01, confetti, countUp, cycle, easeInOut, easeOut, easeOutBack, ellipsize, H, heart, makeCanvas, makeGrain, roundRect, titleCase, W, wrap,
 } from "./draw.js";
 import {drawClassic} from "./classic.js";
+import {fireworks} from "./fireworks.js";
 import {DESIGNS} from "./designs/index.js";
 import {drawStage, FLASH, LIGHTS_OUT} from "./stage.js";
 import {place, podium, podiumStart} from "./podium.js";
@@ -1117,6 +1118,32 @@ export const LAYOUTS = {
         confetti(ctx, [th.title, th.text, th.highlight, th.blobA, th.blobB], lt - podiumStart(0, s.members.length), r.design.radius === 0 ? 16 : 0);
         const y = r.title(ctx, s.title, lt, r.top, {size: 72, maxLines: 2});
         podium(r, ctx, s, lt, {top: y + 24, bottom: r.bottom, left: r.pad, width: r.width, surface: plainSurface(r, ctx)});
+    },
+
+    fireworks(r, ctx, s, lt) {
+        const th = r.theme;
+        fireworks(ctx, {x: r.pad, y: r.top, w: r.width, h: r.bottom - r.top, time: lt, colors: [th.highlight, th.title, th.blobA, th.blobB], seed: r.index});
+        const y = r.photo(ctx, s, lt, r.top, 420);
+        const big = {size: 124, color: th.title, align: "center", maxLines: 3};
+        const small = {size: 64, color: th.muted, align: "center", maxLines: 5, lineHeight: 1.18};
+        const titleH = r.text(ctx, s.title, W / 2, 0, {...big, dry: true});
+        const messageH = s.message ? r.text(ctx, s.message, W / 2, 0, {...small, dry: true}) + 50 : 0;
+        // The fireworks go off above the text.
+        const top = y + Math.max(0, (r.bottom - y - titleH - messageH) * (s.photo ? 0.4 : 0.66));
+        const glow = () => {
+            ctx.shadowColor = alpha(th.background, 0.9);
+            ctx.shadowBlur = 30;
+        };
+        r.appear(ctx, lt, 0.3, () => {
+            glow();
+            r.text(ctx, s.title, W / 2, top, big);
+        });
+        if (s.message) {
+            r.appear(ctx, lt, 0.8, () => {
+                glow();
+                r.text(ctx, s.message, W / 2, top + titleH + 50, small);
+            });
+        }
     },
 
     text(r, ctx, s, lt) {

@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "{year}년 올해의 멤버",
     membersOfYear: "올해의 멤버들",
     membersOfYearIn: "{year}년 올해의 멤버들",
+    seeYouIn: "{year}년에 만나요!",
     topTrainers: "톱 트레이너",
     // More titles
     flaky: "가장 자주 안 온 트레이너",

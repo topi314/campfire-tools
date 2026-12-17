@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "חבר השנה {year}",
     membersOfYear: "חברי השנה",
     membersOfYearIn: "חברי השנה {year}",
+    seeYouIn: "נתראה ב-{year}!",
     topTrainers: "המאמנים המובילים",
     // More titles
     flaky: "המאמנים הכי פחות אמינים",

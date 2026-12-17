@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "Lid van het jaar {year}",
     membersOfYear: "Leden van het jaar",
     membersOfYearIn: "Leden van het jaar {year}",
+    seeYouIn: "Tot in {year}!",
     topTrainers: "Toptrainers",
     // More titles
     flaky: "Onbetrouwbaarste Trainers",

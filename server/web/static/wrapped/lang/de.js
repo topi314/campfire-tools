@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "Mitglied des Jahres {year}",
     membersOfYear: "Mitglieder des Jahres",
     membersOfYearIn: "Mitglieder des Jahres {year}",
+    seeYouIn: "Wir sehen uns {year}!",
     topTrainers: "Top-Trainer",
     // More titles
     flaky: "Unzuverlässigste Trainer",

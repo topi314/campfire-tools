@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Miyembro ng Taon {year}",
     membersOfYear: "Mga Miyembro ng Taon",
     membersOfYearIn: "Mga Miyembro ng Taon {year}",
+    seeYouIn: "Kita-kits sa {year}!",
     topTrainers: "Mga Nangungunang Trainer",
     // More titles
     flaky: "Mga Trainer na Madalas Hindi Sumipot",

@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Az év tagja {year}",
     membersOfYear: "Az év tagjai",
     membersOfYearIn: "Az év tagjai {year}",
+    seeYouIn: "Viszlát {year}-ben!",
     topTrainers: "Legjobb Edzők",
     // More titles
     flaky: "Legmegbízhatatlanabb Edzők",

@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Учасник року {year}",
     membersOfYear: "Учасники року",
     membersOfYearIn: "Учасники року {year}",
+    seeYouIn: "Побачимося в {year} році!",
     topTrainers: "Найкращі Тренери",
     // More titles
     flaky: "Найненадійніші Тренери",

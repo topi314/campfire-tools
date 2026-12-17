@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "Yılın Üyesi {year}",
     membersOfYear: "Yılın Üyeleri",
     membersOfYearIn: "Yılın Üyeleri {year}",
+    seeYouIn: "{year}'de görüşmek üzere!",
     topTrainers: "En İyi Eğitmenler",
     // More titles
     flaky: "En Güvenilmez Eğitmenler",

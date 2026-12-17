@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Člen roku {year}",
     membersOfYear: "Členové roku",
     membersOfYearIn: "Členové roku {year}",
+    seeYouIn: "Uvidíme se v roce {year}!",
     topTrainers: "Nejlepší Trenéři",
     // More titles
     flaky: "Nejméně spolehliví Trenéři",

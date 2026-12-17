@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Vuoden jäsen {year}",
     membersOfYear: "Vuoden jäsenet",
     membersOfYearIn: "Vuoden jäsenet {year}",
+    seeYouIn: "Nähdään vuonna {year}!",
     topTrainers: "Huippukouluttajat",
     // More titles
     flaky: "Epäluotettavimmat Kouluttajat",

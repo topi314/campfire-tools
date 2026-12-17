@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "Thành viên của năm {year}",
     membersOfYear: "Các thành viên của năm",
     membersOfYearIn: "Các thành viên của năm {year}",
+    seeYouIn: "Hẹn gặp lại năm {year}!",
     topTrainers: "Huấn luyện viên hàng đầu",
     // More titles
     flaky: "Hay lỡ hẹn nhất",

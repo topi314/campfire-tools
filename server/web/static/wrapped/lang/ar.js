@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "عضو العام {year}",
     membersOfYear: "أعضاء العام",
     membersOfYearIn: "أعضاء العام {year}",
+    seeYouIn: "نراكم في {year}!",
     topTrainers: "أفضل المدربين",
     // More titles
     flaky: "المدربون الأقل التزامًا",

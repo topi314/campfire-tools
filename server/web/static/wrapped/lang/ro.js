@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Membrul anului {year}",
     membersOfYear: "Membrii anului",
     membersOfYearIn: "Membrii anului {year}",
+    seeYouIn: "Ne vedem în {year}!",
     topTrainers: "Antrenori de top",
     // More titles
     flaky: "Cei mai nesiguri Antrenori",

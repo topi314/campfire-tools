@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "{year}年 年間最優秀メンバー",
     membersOfYear: "年間最優秀メンバーたち",
     membersOfYearIn: "{year}年 年間最優秀メンバーたち",
+    seeYouIn: "また{year}年に会いましょう！",
     topTrainers: "トップトレーナー",
     // More titles
     flaky: "ドタキャンが多いトレーナー",

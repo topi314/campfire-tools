@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "{year} 年度成员",
     membersOfYear: "年度成员们",
     membersOfYearIn: "{year} 年度成员们",
+    seeYouIn: "{year}年再见！",
     topTrainers: "顶尖训练家",
     // More titles
     flaky: "最常爽约的训练家",

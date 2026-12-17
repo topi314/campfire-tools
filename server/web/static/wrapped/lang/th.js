@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "สมาชิกแห่งปี {year}",
     membersOfYear: "เหล่าสมาชิกแห่งปี",
     membersOfYearIn: "เหล่าสมาชิกแห่งปี {year}",
+    seeYouIn: "แล้วพบกันใหม่ปี {year}!",
     topTrainers: "เทรนเนอร์อันดับต้น",
     // More titles
     flaky: "เทรนเนอร์ที่เบี้ยวบ่อยสุด",

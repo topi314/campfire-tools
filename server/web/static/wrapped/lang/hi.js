@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "साल {year} के सदस्य",
     membersOfYear: "साल के सर्वश्रेष्ठ सदस्य",
     membersOfYearIn: "साल {year} के सर्वश्रेष्ठ सदस्य",
+    seeYouIn: "{year} में मिलते हैं!",
     topTrainers: "टॉप ट्रेनर",
     // More titles
     flaky: "सबसे कम भरोसेमंद ट्रेनर",

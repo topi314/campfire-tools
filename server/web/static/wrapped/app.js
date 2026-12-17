@@ -8,7 +8,7 @@ import {buildSlides, catalog, CUSTOM_KINDS, listLine, MAX_LINES, MEMBER_STATS, s
 import {Renderer} from "./render.js";
 import {
     addPhoto, cleanPhotos, dataURL, defaultProject, deletePhoto, exportProject, getMusic, getPhoto, hasProject, importProject,
-    loadProject, MAX_EXCLUDED, MAX_MEMBERS, MAX_TITLE, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
+    loadProject, MAX_EXCLUDED, MAX_FAREWELL, MAX_MEMBERS, MAX_TITLE, memberURL, photoIds, projectKey, saveProject, setMusic, TOP_COUNTS,
 } from "./store.js";
 import {closeColorPicker, openColorPicker} from "./colorpicker.js";
 import {iconColors, iconTheme} from "./icon.js";
@@ -407,6 +407,17 @@ function slideEditor(entry, li) {
         show();
     });
     const editor = el("div", {className: "wrapped-slide-edit"}, [el("label", {}, ["Title (empty for the normal one)", title])]);
+    if (entry.id === "fireworks") {
+        const line = el("textarea", {value: project.farewell, placeholder: "e.g. Happy New Year!", maxLength: MAX_FAREWELL, rows: 2});
+        line.addEventListener("focus", show);
+        line.addEventListener("input", () => {
+            update((p) => {
+                p.farewell = line.value;
+            }, {list: false});
+            show();
+        });
+        editor.append(el("label", {}, ["Text below", line]));
+    }
 
     const choices = statChoices(entry.id, data);
     if (choices.length) {
@@ -536,7 +547,8 @@ function slideItem(entry, i, count) {
     const first = renderer.slides.findIndex((s) => s.id === entry.id);
     const editable = first >= 0 && !entry.custom;
     if (editable) {
-        const open = button(statChoices(entry.id, data).length ? "Title & stats" : "Title", () => {
+        const label = statChoices(entry.id, data).length ? "Title & stats" : entry.id === "fireworks" ? "Title & text" : "Title";
+        const open = button(label, () => {
             if (!editing.delete(entry.id)) {
                 editing.add(entry.id);
             }

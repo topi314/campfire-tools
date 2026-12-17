@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "Μέλος της χρονιάς {year}",
     membersOfYear: "Μέλη της χρονιάς",
     membersOfYearIn: "Μέλη της χρονιάς {year}",
+    seeYouIn: "Τα λέμε το {year}!",
     topTrainers: "Κορυφαίοι Εκπαιδευτές",
     // More titles
     flaky: "Οι πιο ασυνεπείς Εκπαιδευτές",

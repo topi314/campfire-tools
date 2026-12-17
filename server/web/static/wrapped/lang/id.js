@@ -15,6 +15,7 @@ export default {
     memberOfYearIn: "Anggota Tahun {year}",
     membersOfYear: "Para Anggota Tahun Ini",
     membersOfYearIn: "Para Anggota Tahun {year}",
+    seeYouIn: "Sampai jumpa di {year}!",
     topTrainers: "Trainer Teratas",
     // More titles
     flaky: "Trainer Paling Sering Batal",

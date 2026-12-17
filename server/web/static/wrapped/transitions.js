@@ -6,6 +6,7 @@
 // table, they only move that thing.
 
 import {cursed} from "./cursed.js";
+import {burst, rocket} from "./fireworks.js";
 import {guests} from "./guests.js";
 import {playful} from "./playful.js";
 import {mix} from "./themes.js";
@@ -186,6 +187,44 @@ export const TRANSITIONS = {
                     }
                 }
             }
+        },
+    },
+
+    fireworks: {
+        label: "Fireworks",
+        moves: true,
+        time: 1.6,
+        lead: 0.8,
+        draw(r, ctx, index, lt, t) {
+            const [from, to] = slides(r, index, lt);
+            const palette = colors(r, index);
+            const time = t * 1.6;
+            backdrop(ctx, r.theme.background);
+            ctx.drawImage(from, 0, 0);
+            // Three rockets go up, and the new slide opens where they burst.
+            const spots = [[0.28, 0.3], [0.72, 0.46], [0.36, 0.7]].map(([x, y], j) => ({
+                x: W * (x + (rand(index, j) - 0.5) * 0.12),
+                y: H * (y + (rand(index, j, 1) - 0.5) * 0.08),
+                go: 0.35 + j * 0.15,
+            }));
+            const far = Math.hypot(W, H);
+            ctx.save();
+            ctx.beginPath();
+            for (const {x, y, go} of spots) {
+                const open = easeInOut(clamp01((time - go - 0.05) / 0.8)) * far;
+                if (open > 0) {
+                    ctx.moveTo(x + open, y);
+                    ctx.arc(x, y, open, 0, Math.PI * 2);
+                }
+            }
+            ctx.clip();
+            ctx.drawImage(to, 0, 0);
+            ctx.restore();
+            const shown = 1 - clamp01((time - 1.2) / 0.4);
+            spots.forEach(({x, y, go}, j) => {
+                rocket(ctx, x + (j - 1) * 80, H + 20, x, y, time / go, palette[j % palette.length]);
+                burst(ctx, x, y, time - go, 330, palette, index + j, shown);
+            });
         },
     },
 

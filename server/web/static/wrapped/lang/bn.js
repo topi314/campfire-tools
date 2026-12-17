@@ -14,6 +14,7 @@ export default {
     memberOfYearIn: "বছরের সেরা সদস্য {year}",
     membersOfYear: "বছরের সেরা সদস্যরা",
     membersOfYearIn: "বছরের সেরা সদস্যরা {year}",
+    seeYouIn: "{year}-এ দেখা হবে!",
     topTrainers: "শীর্ষ ট্রেইনার",
     // More titles
     flaky: "সবচেয়ে কম নির্ভরযোগ্য ট্রেইনার",

@@ -62,7 +62,7 @@ const DEFAULT_ORDER = [
     "intro", "stats", "growth", "months", "times",
     "bigEvents", "bigMeets", "topEvents", "cat", "bestMeets", "spots", "hosts", "hours", "showUp",
     "newbies", "loyalty", "comebacks", "milestones", "specialists", "dreamTeams", "streaks", "topTrainers", "flaky", "noShows",
-    "member", "summary",
+    "member", "summary", "fireworks",
 ];
 
 // DEFAULT_ON are the best of every part, so the video takes about a minute. When this changes, saved projects have to
@@ -136,6 +136,7 @@ export function statSlides(data, project) {
             note: "pick a trainer under Member of the year",
         },
         {id: "summary", label: "Summary of the year", available: data.totals.checkIns > 0},
+        {id: "fireworks", label: "Fireworks goodbye", available: true},
     );
     slides.push(...insightSlides(data));
 
@@ -483,6 +484,9 @@ export function buildSlides(data, project) {
             }
             case "summary":
                 slides.push({...base, ...summarySlide(data, project), clubName});
+                break;
+            case "fireworks":
+                slides.push({...base, kind: "fireworks", title: t("seeYouIn", {year: data.year + 1}), message: project.farewell.trim()});
                 break;
             default:
                 if (entry.id.startsWith("cat:")) {
