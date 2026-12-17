@@ -14,7 +14,7 @@ import {closeColorPicker, openColorPicker} from "./colorpicker.js";
 import {iconColors, iconTheme} from "./icon.js";
 import {contrast, randomColors, randomTheme, trackFor} from "./randomize.js";
 import {bindFormat, bindVolume, download, exportStatus, exportVideo, Music, videoName} from "./export.js";
-import {isMix, TRANSITION_CHOICES} from "./transitions.js";
+import {isMix, newSeed, TRANSITION_CHOICES} from "./transitions.js";
 import {bindTour} from "./tour.js";
 
 const $ = (id) => document.getElementById(id);
@@ -88,7 +88,7 @@ function update(change, {list = true} = {}) {
     }
     const place = currentPlace();
     project.order = catalog(data, project).map((s) => s.id);
-    renderer.setSlides(buildSlides(data, project), project.theme, project.seconds, project.transitionSpeed);
+    renderer.setSlides(buildSlides(data, project), project.theme, project.seconds, project.transitionSpeed, project.seed);
     returnTo(place);
     loadLanguage(project.language).then((isNew) => {
         if (isNew) {
@@ -548,7 +548,7 @@ function slideItem(entry, i, count) {
     }
     if (first > 0) {
         const select = el("select", {className: "wrapped-transition", title: "Transition into this slide"},
-            [el("option", {value: "", textContent: "Transition: default"}), ...transitionOptions((value) => !isMix(value))]);
+            [el("option", {value: "", textContent: defaultTransitionLabel(first)}), ...transitionOptions((value) => !isMix(value))]);
         select.setAttribute("aria-label", "Transition into " + entry.label);
         select.value = project.transitions[entry.id] || "";
         select.addEventListener("change", () => {
@@ -1216,6 +1216,7 @@ function renderTheme() {
     const transition = $("w-transition");
     transition.replaceChildren(...transitionOptions());
     transition.value = theme.transition;
+    $("w-shuffle").hidden = !isMix(theme.transition);
     const font = $("w-font");
     font.replaceChildren(...Object.entries(FONTS).map(([value, f]) => el("option", {value, textContent: f.label})));
     font.value = theme.font;
@@ -1530,6 +1531,13 @@ function status(text) {
 
 // DOM helpers
 
+// defaultTransitionLabel names the transition a slide gets when it has none of its own.
+function defaultTransitionLabel(index) {
+    const names = {...Object.fromEntries(TRANSITION_CHOICES.flatMap(([, choices]) => choices)), spotlight: "Spotlight show"};
+    const name = names[renderer.transitionName(index)];
+    return name ? `Transition: default (${name})` : "Transition: default";
+}
+
 // transitionOptions returns the options of a select with the transitions, in groups.
 function transitionOptions(filter = () => true) {
     return TRANSITION_CHOICES.flatMap(([group, choices]) => {
@@ -1664,7 +1672,14 @@ function bindControls() {
     $("w-transition").addEventListener("change", (e) => {
         update((p) => {
             p.theme.transition = e.target.value;
-        }, {list: false});
+        });
+        renderTheme();
+        showNextTransition();
+    });
+    $("w-shuffle").addEventListener("click", () => {
+        update((p) => {
+            p.seed = newSeed();
+        });
         showNextTransition();
     });
     $("w-pictures").addEventListener("change", (e) => update((p) => {

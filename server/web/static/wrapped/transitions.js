@@ -511,11 +511,38 @@ const MIXES = {mix: ["design", ...NORMAL], cursed: CURSED, surprise: ["design", 
 
 export const isMix = (name) => name in MIXES;
 
-// mixed picks the transition of a slide in a mix. All of them come up before one repeats.
-export function mixed(name, index) {
+// mixed picks the transition of a slide in a mix. All of them come up before one repeats. seed shuffles the order, so
+// every project has its own. Without one the order is the same for all, like before there were seeds.
+const shuffled = new Map();
+export function mixed(name, index, seed = 0) {
     const all = MIXES[name];
-    // The step must not share a factor with the length, otherwise some would never come up.
-    const shared = (a, b) => (b ? shared(b, a % b) : a);
-    const step = [4, 3, 5, 7].find((s) => shared(all.length, s) === 1) || 1;
-    return all[(index * step + 3) % all.length];
+    if (!seed) {
+        // The step must not share a factor with the length, otherwise some would never come up.
+        const shared = (a, b) => (b ? shared(b, a % b) : a);
+        const step = [4, 3, 5, 7].find((s) => shared(all.length, s) === 1) || 1;
+        return all[(index * step + 3) % all.length];
+    }
+    const key = `${name}:${seed}`;
+    let order = shuffled.get(key);
+    if (!order) {
+        // mulberry32, so the same seed gives the same order everywhere.
+        let state = seed >>> 0;
+        const random = () => {
+            state = (state + 0x6d2b79f5) >>> 0;
+            let t = state;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        order = [...all];
+        for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+        }
+        shuffled.set(key, order);
+    }
+    return order[index % order.length];
 }
+
+// newSeed returns a seed for a new order of the mixes.
+export const newSeed = () => 1 + Math.floor(Math.random() * 2147483646);

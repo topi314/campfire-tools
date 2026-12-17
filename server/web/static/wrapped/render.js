@@ -71,9 +71,11 @@ export class Renderer {
         this.layouts = LAYOUTS;
     }
 
-    // setSlides sets what is drawn. seconds is how long a slide takes, transitionSpeed how fast one changes to the next.
-    setSlides(slides, theme, seconds, transitionSpeed = 1) {
+    // setSlides sets what is drawn. seconds is how long a slide takes, transitionSpeed how fast one changes to the next,
+    // seed shuffles the mixes.
+    setSlides(slides, theme, seconds, transitionSpeed = 1, seed = 0) {
         this.slides = slides;
+        this.seed = seed;
         this.logo = slides.find((s) => s.kind === "intro")?.avatar;
         this.baseTheme = theme;
         this.theme = theme;
@@ -87,6 +89,21 @@ export class Renderer {
     refresh() {
         this.last.key = "";
         this.stills = [];
+    }
+
+    // transitionName returns the transition a slide really gets, after mixes are resolved: a key of the transitions,
+    // design for the one of the design, spotlight for the spotlight show, none, or an empty string for the first slide.
+    transitionName(index) {
+        if (index <= 0 || !this.slides[index]) {
+            return "";
+        }
+        const {stage, kind, transition: own} = this.slides[index];
+        const next = kind === "place" && this.slides[index - 1]?.kind === "place";
+        if (stage && (["member", "podium"].includes(kind) || next || !own || own === "design")) {
+            return "spotlight";
+        }
+        const name = own || this.baseTheme.transition;
+        return isMix(name) ? mixed(name, index, this.seed) : name;
     }
 
     // transitionFor returns the transition into a slide: the slide's own, or the one for the whole video.
@@ -105,7 +122,7 @@ export class Renderer {
         }
         let name = own || this.baseTheme.transition;
         if (isMix(name)) {
-            name = mixed(name, index);
+            name = mixed(name, index, this.seed);
         }
         if (name === "none") {
             return {time: 0, lead: 0};

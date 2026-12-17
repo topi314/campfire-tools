@@ -3,6 +3,7 @@
 
 import {browserLanguage, LANGUAGES} from "./i18n.js";
 import {normalizeTheme, presetTheme} from "./themes.js";
+import {newSeed} from "./transitions.js";
 
 const DB_NAME = "campfire-wrapped";
 const DB_VERSION = 1;
@@ -48,6 +49,8 @@ export function defaultProject() {
         seconds: 5,
         // How fast one slide changes to the next, 1 is normal.
         transitionSpeed: 1,
+        // seed shuffles the order of the transition mixes, every project has its own.
+        seed: newSeed(),
         order: [],
         enabled: {},
         anonymous: {flaky: false, noShows: false},
@@ -103,6 +106,8 @@ export function normalizeProject(project) {
     p.music = {...base.music, ...(p.music || {})};
     p.seconds = Math.min(Math.max(Number(p.seconds) || 5, 3), 10);
     p.transitionSpeed = Math.min(Math.max(Number(p.transitionSpeed) || 1, 0.5), 2);
+    // Older projects have none, and keep the order they had.
+    p.seed = Number.isInteger(p.seed) && p.seed > 0 ? p.seed : 0;
     return p;
 }
 

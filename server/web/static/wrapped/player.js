@@ -58,7 +58,7 @@ async function changeLanguage(code) {
         return;
     }
     shown.project.language = code;
-    renderer.setSlides(buildSlides(shown.data, shown.project), shown.project.theme, shown.project.seconds, shown.project.transitionSpeed);
+    renderer.setSlides(buildSlides(shown.data, shown.project), shown.project.theme, shown.project.seconds, shown.project.transitionSpeed, shown.project.seed);
     languageChanged({...shown, slides: renderer.slides});
     requestDraw();
     if (await loadFont(shown.project.theme.font) && current === opened) {
@@ -104,7 +104,7 @@ export async function load({club, year, name}, {autoplay = true} = {}) {
             return null;
         }
         photos = urls;
-        next.setSlides(buildSlides(data, project), project.theme, project.seconds, project.transitionSpeed);
+        next.setSlides(buildSlides(data, project), project.theme, project.seconds, project.transitionSpeed, project.seed);
         const track = project.music.source === "track" && data.music.some((t) => t.url === project.music.track) ? project.music.track : null;
         await Promise.all([
             loadFont(project.theme.font),
