@@ -42,7 +42,7 @@ const (
 // biggest and best attended meets, because they would top them every year.
 var wrappedBigEventCategories = []string{"GO Tour", "GO Fest", "GO Wild Area"}
 
-// wrappedFinale is the fourth one. It belongs to GO Fest by its category, so it is only recognized by its name.
+// wrappedFinale is the fourth one. Meets without a Campfire live event are only recognized by their name.
 const wrappedFinale = "Finale"
 
 // wrappedFinaleWords tell the GO Fest Finale from other finales when only the name a host gave the meet is known.
@@ -523,11 +523,9 @@ func isNewTrainer(member database.WrappedMember, from time.Time, to time.Time) b
 	return member.FirstCheckIn != nil && !member.FirstCheckIn.Before(from) && member.FirstCheckIn.Before(to)
 }
 
+// wrappedEventCategory is the category of a meet, also when it is stored with an old one.
 func wrappedEventCategory(event database.WrappedEvent) string {
-	if event.Category != "" {
-		return event.Category
-	}
-	return eventcategory.FromName(event.CampfireLiveEventName)
+	return eventcategory.Correct(event.Category, event.CampfireLiveEventName)
 }
 
 // wrappedCoverURL returns the picture of an event. Without one it is what Campfire shows for this type of event.
@@ -606,14 +604,14 @@ func wrappedBigEvent(event WrappedEvent) string {
 }
 
 // isWrappedFinale reports whether a meet belongs to the GO Fest Finale. Hosts also call other meets a finale, like the
-// last Community Day of the year, so their name only counts without a Campfire live event.
+// last Community Day of the year, so their name only counts without a Campfire live event. The days before it aren't it.
 func isWrappedFinale(event WrappedEvent) bool {
-	finale := strings.ToLower(wrappedFinale)
 	if event.liveEventName != "" {
-		return strings.Contains(strings.ToLower(event.liveEventName), finale)
+		return eventcategory.FromName(event.liveEventName) == eventcategory.GOFestFinale
 	}
 	name := strings.ToLower(event.Name)
-	return strings.Contains(name, finale) && slices.ContainsFunc(wrappedFinaleWords, func(word string) bool { return strings.Contains(name, word) })
+	return strings.Contains(name, strings.ToLower(wrappedFinale)) && !strings.Contains(strings.ReplaceAll(name, "-", ""), "leadup") &&
+		slices.ContainsFunc(wrappedFinaleWords, func(word string) bool { return strings.Contains(name, word) })
 }
 
 // wrappedBigEvents sums up the meets of every big event, in the order they took place.

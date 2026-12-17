@@ -11,6 +11,7 @@ const CATEGORY_LABELS = {
     "Max Battle": {short: "Max Battle", style: "circles"},
     "Raid Day": {short: "Raid Day", style: "thumbs"},
     "GO Fest": {short: "GO Fest", style: "hero"},
+    "GO Fest Finale": {short: "Finale", style: "hero"},
     "GO Tour": {short: "GO Tour", style: "hero"},
     "GO Wild Area": {short: "GO Wild Area", style: "hero"},
 };

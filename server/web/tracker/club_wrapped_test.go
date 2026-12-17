@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
 )
@@ -61,7 +62,7 @@ func TestBuildWrapped(t *testing.T) {
 		event("cd2", "Zorua Community Day", "Community Day: Zorua", "", at(time.February, 7), 70),
 		event("fest", "GO Fest Global", "Pokémon GO Fest 2026", "", at(time.July, 5), 193),
 		event("fest2", "GO Fest Sunday", "Pokémon GO Fest 2026", "", at(time.July, 6), 120),
-		event("finale", "GO Fest Max Finale", "Max Finale", "", at(time.August, 2), 150),
+		event("finale", "GO Fest Max Finale", "GO Fest 2026: Mega Finale - Day 1", "GO Fest", at(time.August, 2), 150),
 		event("walk1", "Park walk", "", "", at(time.March, 1), 10),
 		event("walk2", "Park Walk", "", "", at(time.April, 1), 20),
 		event("empty", "Rainy raid hour", "Raid Hour", "", at(time.May, 6), 0),
@@ -87,6 +88,8 @@ func TestBuildWrapped(t *testing.T) {
 		{"Road to Mega Finale", "Mega Ascension - Wednesday", ""},
 		{"Our big meet", "GO Fest 2026: Mega Finale - Day 1", "Finale"},
 		{"Festival Pokémon GO 2026 : MÉGA-FINALE", "", "Finale"},
+		{"Raids before the Finale", "Max Finale Leadup - Day 3", ""},
+		{"Max Finale Lead-up Day 2", "", ""},
 	} {
 		if got := wrappedBigEvent(newWrappedEvent(event("x", tt.name, tt.liveEvent, "", at(time.September, 5), 1))); got != tt.want {
 			t.Errorf("wrappedBigEvent(%q, %q) = %q, want %q", tt.name, tt.liveEvent, got, tt.want)
@@ -104,6 +107,10 @@ func TestBuildWrapped(t *testing.T) {
 	}
 
 	// The big events are summed up on their own and don't take places from the other meets.
+	// The Finale is stored with GO Fest, from before it was a category of its own.
+	if top := data.CategoryTop[eventcategory.GOFestFinale]; len(top) != 1 || top[0].ID != "finale" {
+		t.Errorf("GO Fest Finale = %+v, want the finale", top)
+	}
 	if len(data.BigEvents) != 2 || data.BigEvents[0].Name != "GO Fest" || data.BigEvents[0].CheckIns != 313 || data.BigEvents[0].Meets != 2 {
 		t.Fatalf("big events = %+v, want GO Fest with 313 check-ins at 2 meets first", data.BigEvents)
 	}

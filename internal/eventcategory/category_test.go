@@ -12,6 +12,9 @@ func TestFromName(t *testing.T) {
 		"Worlds Watch Party - Sunday":                PvP,
 		"Gigantamax Pikachu Max Battle Day":          "Max Battle",
 		"GO Fest 2026: Global, Day 1":                "GO Fest",
+		"GO Fest 2026: Mega Finale - Day 1":          GOFestFinale,
+		"Pokémon GO Fest 2025: Max Finale Day 2":     GOFestFinale,
+		"Max Finale Leadup - Day 3":                  Other,
 		"Into the Wild Day 2":                        Other,
 	} {
 		if got := FromName(name); got != want {
@@ -19,7 +22,7 @@ func TestFromName(t *testing.T) {
 		}
 	}
 	for category := range All {
-		if FromName(All[category][0]) != category {
+		if FromName(alsoNeeds[category]+" "+All[category][0]) != category {
 			t.Errorf("%s isn't in Ordered", category)
 		}
 	}
@@ -30,6 +33,9 @@ func TestCorrect(t *testing.T) {
 		{NoEvent, "Zekrom Raid Hour", "Raid Hour"},
 		{NoEvent, "", NoEvent},
 		{Other, "Play! Pokémon", PvP},
+		{"GO Fest", "GO Fest 2026: Mega Finale - Day 1", GOFestFinale},
+		{"GO Fest", "GO Fest 2026: Global, Day 1", "GO Fest"},
+		{Other, "Max Finale Leadup - Day 3", Other},
 		// Somebody picked these.
 		{Other, "Zekrom Raid Hour", Other},
 		{"Community Day", "Play! Pokémon", "Community Day"},
