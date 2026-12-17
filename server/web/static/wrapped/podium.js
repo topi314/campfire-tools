@@ -197,12 +197,14 @@ export function podium(r, ctx, s, lt, {top, bottom, left, width, surface}) {
     const stepOf = (place) => nameH + medal + 40 + (2 - place) * Math.min(52, h * 0.07);
 
     members.forEach((member, place) => {
+        // Who shares a place has the same step and medal.
+        const rank = s.ranks?.[place] ?? place;
         const start = podiumStart(place, n);
         const rise = easeOut(clamp01((lt - start) / 0.5));
         if (rise <= 0) {
             return;
         }
-        const step = stepOf(place);
+        const step = stepOf(rank);
         const y = floor - step;
         const p = easeOutBack(clamp01((lt - start - 0.2) / 0.5));
         ctx.save();
@@ -211,21 +213,21 @@ export function podium(r, ctx, s, lt, {top, bottom, left, width, surface}) {
         surface(x[place] - column / 2 + 6, y, column - 12, step);
         r.text(ctx, member.name, x[place], y + 10, {...nameOpts, within: nameH + 10});
         const cy = y + nameH + 20 + (step - nameH - 20) / 2;
-        ctx.fillStyle = metal(ctx, place, cy - medal / 2, medal);
+        ctx.fillStyle = metal(ctx, rank, cy - medal / 2, medal);
         shape(ctx, x[place], cy, medal / 2, square);
         ctx.fill();
-        r.text(ctx, place + 1, x[place], cy - medal / 2, {size: pixels ? 32 : medal * 0.66, color: "#33240a", align: "center", maxWidth: medal, within: medal});
+        r.text(ctx, rank + 1, x[place], cy - medal / 2, {size: pixels ? 32 : medal * 0.66, color: "#33240a", align: "center", maxWidth: medal, within: medal});
         ctx.restore();
 
         if (p <= 0) {
             return;
         }
         // The winner's picture is the largest one, they all have to fit above their step.
-        const size = Math.max(Math.min(inner, h - stepOf(0) - 12) * (place ? 0.82 : 1), 40);
+        const size = Math.max(Math.min(inner, h - stepOf(0) - 12) * (rank ? 0.82 : 1), 40);
         ctx.save();
         ctx.translate(x[place], y - 12 - size / 2);
         ctx.scale(p, p);
-        ctx.fillStyle = metal(ctx, place, -size / 2, size);
+        ctx.fillStyle = metal(ctx, rank, -size / 2, size);
         if (square) {
             shape(ctx, 0, 0, size / 2, true);
         } else {

@@ -749,7 +749,9 @@ function memberSearch(id, {people, empty, onPick}) {
 }
 
 function renderMember() {
-    const {ids} = project.member;
+    const {ids, tied} = project.member;
+    const ranks = [];
+    ids.forEach((id, i) => ranks.push(i && tied.includes(id) ? ranks[i - 1] : i));
     $("w-member-picker").hidden = ids.length >= MAX_MEMBERS;
     $("w-member-label").textContent = ids.length ? `Add another trainer (up to ${MAX_MEMBERS})` : "Trainer";
     $("w-member-picked").hidden = !ids.length;
@@ -761,10 +763,21 @@ function renderMember() {
         up.setAttribute("aria-label", `Move ${picked.name} one place up`);
         const remove = button("Remove", () => setMembers(ids.filter((other) => other !== id)));
         remove.setAttribute("aria-label", `Remove ${picked.name}`);
+        // A tie: the same place as the one above.
+        const same = el("input", {type: "checkbox", checked: tied.includes(id)});
+        same.addEventListener("change", () => {
+            update((p) => {
+                p.member.tied = same.checked ? [...p.member.tied, id] : p.member.tied.filter((other) => other !== id);
+            });
+            renderMember();
+            showMember();
+        });
+        const tie = el("label", {className: "wrapped-inline", title: "Shares the place of the trainer above"}, [same, document.createTextNode(" Same place")]);
+        const rank = ranks[place];
         return el("li", {className: "wrapped-picked"}, [
-            ...(ids.length > 1 ? [el("span", {textContent: MEDALS[place], title: ["Gold", "Silver", "Bronze"][place]})] : []),
+            ...(ids.length > 1 ? [el("span", {textContent: MEDALS[rank], title: ["Gold", "Silver", "Bronze"][rank]})] : []),
             ...personRow(picked),
-            ...(place ? [up] : []),
+            ...(place ? [tie, up] : []),
             remove,
         ]);
     }));
@@ -1235,6 +1248,11 @@ function renderTheme() {
     font.closest("label").hidden = !!info.fixedFont;
     $("w-pictures").value = theme.pictures;
     $("w-logo").value = theme.logo;
+    document.querySelectorAll("[data-design]").forEach((node) => {
+        node.hidden = node.dataset.design !== theme.design;
+    });
+    $("w-creature-moves").value = theme.creatureMoves;
+    $("w-creature-enter").value = theme.creatureEnter;
 
     // Evolutions in all elements brings its own colors for every slide.
     $("w-colors").hidden = theme.element === "all";
@@ -1706,6 +1724,9 @@ function bindControls() {
             seek(index);
         }
     });
+    ["moves", "enter"].forEach((key) => $(`w-creature-${key}`).addEventListener("change", (e) => update((p) => {
+        p.theme[key === "moves" ? "creatureMoves" : "creatureEnter"] = e.target.value;
+    }, {list: false})));
     $("w-font").addEventListener("change", (e) => update((p) => {
         p.theme.font = e.target.value;
     }, {list: false}));

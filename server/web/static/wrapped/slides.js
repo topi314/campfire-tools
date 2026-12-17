@@ -436,6 +436,9 @@ export function buildSlides(data, project) {
                 const picked = MEMBER_STATS.filter(([key]) => !project.member.hidden[key]);
                 const statsOf = (m) => picked.map(([, , label, value]) => ({label: t(label), value: value(m, data)})).filter((stat) => stat.value);
                 const stats = statsOf(first);
+                // Members can share a place with the one above them, then they get the same medal and step.
+                const ranks = [];
+                members.forEach((m, i) => ranks.push(i && project.member.tied.includes(m.id) ? ranks[i - 1] : i));
                 if (members.length > 1) {
                     const title = t("membersOfYearIn", {year: data.year});
                     // One after the other with the winner last, and then all of them on the podium.
@@ -443,7 +446,7 @@ export function buildSlides(data, project) {
                         id: entry.id,
                         kind: "place",
                         title,
-                        place,
+                        place: ranks[place],
                         name: m.displayName,
                         avatar: (!place && photo) || m.avatarURL,
                         transition: base.transition,
@@ -456,6 +459,7 @@ export function buildSlides(data, project) {
                             kind: "podium",
                             title,
                             members: members.map((m, i) => ({name: m.displayName, avatar: (!i && photo) || m.avatarURL})),
+                            ranks,
                             message: project.member.message,
                             stage,
                             stats: picked.map(([, , label, value]) => ({label: t(label), values: members.map((m) => value(m, data))}))

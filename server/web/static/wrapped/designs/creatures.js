@@ -166,8 +166,39 @@ function evolve(r, ctx, index, lt, t) {
     }
 }
 
-// evolveHere lets a creature evolve at its place on the slide. p is how far it has jumped in, e how far it has evolved.
-function evolveHere(r, ctx, spot, earlier, p, e) {
+// arrive returns where a creature is while it comes onto the slide, p goes from 0 to 1: x, and how high above its spot
+// its feet are. It jumps up from below, runs in from its side of the slide or falls from above.
+function arrive(spot, p, from) {
+    if (from === "side") {
+        const edge = spot.x < W / 2 ? -spot.size : W + spot.size;
+        return {x: lerp(edge, spot.x, easeOut(p)), up: Math.abs(Math.sin(p * Math.PI * 4)) * 46 * (1 - p)};
+    }
+    if (from === "above") {
+        // It lands at three quarters and bounces once.
+        const fall = clamp01(p / 0.75);
+        const bounce = p > 0.75 ? Math.sin(((p - 0.75) / 0.25) * Math.PI) * 50 : 0;
+        return {x: spot.x, up: (1 - fall * fall) * (spot.y + 40) + bounce};
+    }
+    return {x: spot.x, up: Math.max(Math.sin(p * Math.PI) * 130 + (1 - easeOut(p)) * -420, -420)};
+}
+
+// shadow is the one below a creature at x.
+function shadow(ctx, spot, x) {
+    ctx.fillStyle = alpha("#000000", 0.2);
+    ctx.beginPath();
+    ctx.ellipse(x, spot.y - 6, spot.size * 0.36, spot.size * 0.055, 0, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// WAYS are how creatures come in. With the mix every slide has the next one.
+const WAYS = ["below", "side", "above"];
+const wayOf = (r, index) => (r.theme.creatureEnter === "mix" ? WAYS[index % WAYS.length] : r.theme.creatureEnter);
+
+// arrival is how long a creature needs to come in.
+const arrival = (from) => (from === "side" ? 0.8 : from === "above" ? 0.7 : 0.55);
+
+// evolveHere lets a creature evolve at its place on the slide. p is how far it has come in, e how far it has evolved.
+function evolveHere(r, ctx, spot, earlier, p, e, from) {
     const glow = Math.min(clamp01(e / 0.25), 1 - clamp01((e - 0.7) / 0.3));
     const [x, y] = [spot.x, spot.y - spot.size * 0.42];
     if (glow > 0) {
@@ -189,19 +220,16 @@ function evolveHere(r, ctx, spot, earlier, p, e) {
         }
         ctx.restore();
     }
-    ctx.fillStyle = alpha("#000000", 0.2);
-    ctx.beginPath();
-    ctx.ellipse(spot.x, spot.y - 6, spot.size * 0.36, spot.size * 0.055, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const {x: at, up} = arrive(spot, p, from);
+    shadow(ctx, spot, at);
     // Both shapes take turns until it has decided.
     const second = e >= 0.5;
     const unsure = e > 0.28 && e < 0.66 && Math.sin((e - 0.28) * 70) > 0;
     const element = second !== unsure ? spot.element : earlier;
-    const jump = Math.sin(p * Math.PI) * 130 + (1 - easeOut(p)) * -420;
     ctx.save();
     ctx.shadowColor = "#ffffff";
     ctx.shadowBlur = 60 * glow;
-    creature(r, ctx, element, spot.x, spot.y - Math.max(jump, -420), spot.size * (1 + 0.14 * glow), {
+    creature(r, ctx, element, at, spot.y - up, spot.size * (1 + 0.14 * glow), {
         flip: LOOKS[element] === (spot.x < W / 2 ? -1 : 1), light: second ? 1 - clamp01((e - 0.68) / 0.22) : clamp01(e / 0.25),
     });
     ctx.restore();
@@ -237,31 +265,29 @@ export default {
         }
         const spot = spotOf(r, index);
         // After the transition of this design it has already evolved, otherwise the last one jumps in and evolves here.
+        // It can also only hop, when the evolving takes too much attention away from the numbers.
         const evolved = r.transitionFor(index).evolves;
-        const p = evolved ? 1 : clamp01((lt - 0.25) / 0.55);
+        const from = wayOf(r, index);
+        const p = evolved ? 1 : clamp01((lt - 0.25) / arrival(from));
         if (p <= 0) {
             return;
         }
-        const earlier = evolved ? spot.element : earlierOf(r, index);
+        const earlier = evolved || r.theme.creatureMoves !== "evolve" ? spot.element : earlierOf(r, index);
         if (earlier !== spot.element) {
             // Short slides have less time for it.
             const start = 1;
             const e = (lt - start) / Math.min(1.5, Math.max(r.endOf(index) - start - 0.4, 0.5));
             if (e < 1) {
-                evolveHere(r, ctx, spot, earlier, p, e);
+                evolveHere(r, ctx, spot, earlier, p, e, from);
                 return;
             }
         }
-        const jump = Math.sin(p * Math.PI) * 130 + (1 - easeOut(p)) * -420;
+        const {x, up} = arrive(spot, p, from);
         // A small hop now and then.
         const beat = (Math.max(lt, 0) + 0.6) % 2.6;
         const hop = p === 1 && beat < 0.42 ? Math.sin((beat / 0.42) * Math.PI) * 26 : 0;
-        const up = jump + hop;
-        ctx.fillStyle = alpha("#000000", 0.2);
-        ctx.beginPath();
-        ctx.ellipse(spot.x, spot.y - 6, spot.size * 0.36, spot.size * 0.055, 0, 0, Math.PI * 2);
-        ctx.fill();
-        creature(r, ctx, spot.element, spot.x, spot.y - Math.max(up, -420), spot.size, {
+        shadow(ctx, spot, x);
+        creature(r, ctx, spot.element, x, spot.y - up - hop, spot.size, {
             flip: spot.flip, squash: p === 1 && !hop ? 0.012 * Math.sin(lt * 3.2) : 0,
         });
     },

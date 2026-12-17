@@ -191,7 +191,7 @@ function winners(r, ctx, s, lt, view) {
         const place = fromLeft[Math.floor(i / 2)];
         return {
             x: lampX(i, 2 * n), color: colors[i % colors.length], power: turnOn(lt - podiumStart(place, n)) * 0.85,
-            tx: places[place] + Math.sin(lt * 1.1 + i * 2) * 14, ty: (view.low ? 440 : 520) + place * 60,
+            tx: places[place] + Math.sin(lt * 1.1 + i * 2) * 14, ty: (view.low ? 440 : 520) + (s.ranks?.[place] ?? place) * 60,
         };
     });
     aims.forEach((a) => beam(ctx, a.x, LAMP_Y, a.tx, a.ty, 170, a.color, a.power));

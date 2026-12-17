@@ -204,6 +204,9 @@ export function presetTheme(design = DEFAULT_DESIGN, preset = "") {
         pictures: "design",
         // The shape of the club's logo: also "whole", which never cuts anything off.
         logo: "design",
+        // Only for the creatures: whether they evolve on a slide or only hop, and where they come in from.
+        creatureMoves: "hop",
+        creatureEnter: "below",
         mono: false,
         element: "",
         ...colors,
@@ -223,7 +226,8 @@ export function normalizeTheme(theme) {
 }
 
 // chosenLook returns what somebody chose on their own and stays when the design or the colors change.
-export const chosenLook = ({transition, pictures = "design", logo = "design"}) => ({transition, pictures, logo});
+export const chosenLook = ({transition, pictures = "design", logo = "design", creatureMoves = "hop", creatureEnter = "below"}) =>
+    ({transition, pictures, logo, creatureMoves, creatureEnter});
 
 // lookFor returns what stays when another design is picked. The transition only does when it was somebody's choice.
 export function lookFor(design, theme) {

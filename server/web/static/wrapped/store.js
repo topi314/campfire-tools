@@ -68,7 +68,7 @@ export function defaultProject() {
         transitions: {},
         // Members of the year: the picked trainers with the winner first, a personal message and the stats to leave out.
         // reveal is "spotlight" for the show with the lights, or "design" for the way of each design.
-        member: {ids: [], message: "", hidden: {}, reveal: "spotlight"},
+        member: {ids: [], tied: [], message: "", hidden: {}, reveal: "spotlight"},
         // For weekdays and hours, so they are the same wherever somebody watches.
         timeZone: localTimeZone(),
         // Only events by Community Ambassadors count.
@@ -103,6 +103,8 @@ export function normalizeProject(project) {
     p.member = {...base.member, ...(only ? {ids: [only], reveal: "design"} : {}), ...member};
     p.member.ids = [...new Set(Array.isArray(p.member.ids) ? p.member.ids : [])].filter((id) => id && typeof id === "string").slice(0, MAX_MEMBERS);
     p.member.reveal = p.member.reveal === "design" ? "design" : "spotlight";
+    // Who shares the place of the one above them. The winner has nobody above.
+    p.member.tied = (Array.isArray(p.member.tied) ? p.member.tied : []).filter((id) => p.member.ids.indexOf(id) > 0);
     p.excluded = (Array.isArray(p.excluded) ? p.excluded : []).filter((m) => typeof m?.id === "string")
         .slice(0, MAX_EXCLUDED).map((m) => ({id: m.id, name: String(m.name || "Unknown")}));
     p.timeZone = isTimeZone(p.timeZone) ? p.timeZone : base.timeZone;
