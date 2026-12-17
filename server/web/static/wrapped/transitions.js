@@ -201,11 +201,11 @@ export const TRANSITIONS = {
             const time = t * 1.6;
             backdrop(ctx, r.theme.background);
             ctx.drawImage(from, 0, 0);
-            // Three rockets go up, and the new slide opens where they burst.
-            const spots = [[0.28, 0.3], [0.72, 0.46], [0.36, 0.7]].map(([x, y], j) => ({
+            // Rockets go up, and the new slide opens where they burst.
+            const spots = [[0.28, 0.3], [0.72, 0.46], [0.36, 0.7], [0.75, 0.2], [0.6, 0.82]].map(([x, y], j) => ({
                 x: W * (x + (rand(index, j) - 0.5) * 0.12),
                 y: H * (y + (rand(index, j, 1) - 0.5) * 0.08),
-                go: 0.35 + j * 0.15,
+                go: 0.3 + j * 0.1,
             }));
             const far = Math.hypot(W, H);
             ctx.save();
