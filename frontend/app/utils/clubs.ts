@@ -1,0 +1,65 @@
+import { h, type InjectionKey, type Ref } from "vue";
+import { UButton } from "#components";
+import type { ClubDetail, Event, EventStatus } from "~/types/clubs";
+
+// clubKey hands the club of a club page to its tabs.
+export const clubKey: InjectionKey<Ref<ClubDetail | null | undefined>> = Symbol("club");
+
+interface SortableColumn {
+  getIsSorted(): false | "asc" | "desc";
+  toggleSorting(desc?: boolean): void;
+}
+
+// clubsSortHeader is a table header that sorts the column on click. Numbers sort high to low first.
+export function clubsSortHeader(label: string, options: { align?: "right"; numeric?: boolean } = {}) {
+  return ({ column }: { column: SortableColumn }) => {
+    const sorted = column.getIsSorted();
+    const icon = sorted === "asc" ? "i-lucide-arrow-up-narrow-wide" : sorted === "desc" ? "i-lucide-arrow-down-wide-narrow" : "i-lucide-arrow-up-down";
+    return h(UButton, {
+      color: "neutral",
+      variant: "ghost",
+      size: "sm",
+      label,
+      trailingIcon: icon,
+      class: options.align === "right" ? "-mr-2.5 ml-auto flex" : "-ml-2.5",
+      "aria-label": `Sort by ${label}`,
+      onClick: () => {
+        if (!sorted) column.toggleSorting(!!options.numeric);
+        else column.toggleSorting(sorted === "asc");
+      },
+    });
+  };
+}
+
+// numberColumnMeta right-aligns a number column.
+export const numberColumnMeta = { class: { th: "text-right", td: "text-right tabular" } };
+
+export function checkInRateText(rate: number): string {
+  return `${Math.round(rate)}%`;
+}
+
+// eventStatus tells whether an event is still to come, running or over.
+export function eventStatus(event: Pick<Event, "time" | "endTime" | "finished">): EventStatus {
+  const now = Date.now();
+  const end = new Date(event.endTime).getTime();
+  const start = new Date(event.time).getTime();
+  if (event.finished || (new Date(event.endTime).getFullYear() > 1 && end <= now)) return "finished";
+  if (new Date(event.time).getFullYear() > 1 && start > now) return "upcoming";
+  return "running";
+}
+
+export const eventStatusBadge: Record<EventStatus, { label: string; color: "info" | "success" | "neutral"; icon: string }> = {
+  upcoming: { label: "Upcoming", color: "info", icon: "i-lucide-calendar-clock" },
+  running: { label: "Running", color: "success", icon: "i-lucide-radio" },
+  finished: { label: "Finished", color: "neutral", icon: "i-lucide-flag" },
+};
+
+// monthLabel turns "2026-03" into "Mar 2026".
+export function monthLabel(month: string, style: "short" | "long" = "short"): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, { month: style, year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year!, (m ?? 1) - 1, 1)));
+}
+
+export function countLabel(count: number, one: string, many = `${one}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? one : many}`;
+}
