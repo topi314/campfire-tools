@@ -44,14 +44,13 @@ func (d *Database) GetNextCampfireToken(ctx context.Context) (*CampfireToken, er
 	return &campfireToken, nil
 }
 
-func (d *Database) DeleteExpiredCampfireTokens(ctx context.Context) (int, error) {
-	res, err := d.db.ExecContext(ctx, "DELETE FROM campfire_tokens WHERE campfire_token_expires_at < now()")
-	if err != nil {
-		return 0, fmt.Errorf("failed to cleanup expired campfire tokens: %w", err)
+// DeleteExpiredCampfireTokens removes the expired tokens and returns them.
+func (d *Database) DeleteExpiredCampfireTokens(ctx context.Context) ([]CampfireToken, error) {
+	var tokens []CampfireToken
+	if err := d.db.SelectContext(ctx, &tokens, "DELETE FROM campfire_tokens WHERE campfire_token_expires_at < now() RETURNING *"); err != nil {
+		return nil, fmt.Errorf("failed to cleanup expired campfire tokens: %w", err)
 	}
-
-	rows, err := res.RowsAffected()
-	return int(rows), err
+	return tokens, nil
 }
 
 func (d *Database) GetCampfireTokensExpiringSoon(ctx context.Context, within time.Duration) ([]CampfireToken, error) {

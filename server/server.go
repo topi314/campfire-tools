@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"time"
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
@@ -110,18 +111,19 @@ func cleanPathMiddleware(next http.Handler) http.Handler {
 }
 
 type Server struct {
-	Cfg                    Config
-	TrackerServer          *http.Server
-	HttpClient             *http.Client
-	Campfire               *campfire.Client
-	DB                     *database.Database
-	Auth                   *auth.Auth
-	CampfireAuth           *cauth.Auth
-	WebhookClient          *webhook.Client
-	SentTokenNotifications []int
-	Logo                   image.Image
+	Cfg           Config
+	TrackerServer *http.Server
+	HttpClient    *http.Client
+	Campfire      *campfire.Client
+	DB            *database.Database
+	Auth          *auth.Auth
+	CampfireAuth  *cauth.Auth
+	WebhookClient *webhook.Client
+	Logo          image.Image
 
 	resync eventResync
+	// sentTokenWarnings is the last warning sent for each Campfire token, see campfire_token_cleaner.go.
+	sentTokenWarnings map[int]time.Duration
 }
 
 func (s *Server) Start(trackerHandler http.Handler) {
