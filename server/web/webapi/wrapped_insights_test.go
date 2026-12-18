@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 func TestWrappedInsights(t *testing.T) {
@@ -28,26 +28,26 @@ func TestWrappedInsights(t *testing.T) {
 		{"m5", "Raid Hour", "Park", "h", "ad", 4, false},
 		{"m6", "Raid Hour", "", "x", "b", 5, true},
 	}
-	var events []database.WrappedEvent
-	var checkIns []database.WrappedCheckIn
+	var events []dbsqlc.GetClubWrappedEventsRow
+	var checkIns []dbsqlc.GetClubWrappedCheckInsRow
 	counts := map[string]int{}
 	for _, m := range meets {
 		for _, id := range strings.Split(m.who, "") {
-			checkIns = append(checkIns, database.WrappedCheckIn{MemberID: id, EventID: m.id, Time: day(m.day), ByCA: !m.other})
+			checkIns = append(checkIns, dbsqlc.GetClubWrappedCheckInsRow{MemberID: id, EventID: m.id, Time: day(m.day), CreatedByCommunityAmbassador: !m.other})
 			if m.day >= 0 && !m.other {
 				counts[id]++
 			}
 		}
 		if m.day >= 0 && !m.other {
-			events = append(events, database.WrappedEvent{
+			events = append(events, dbsqlc.GetClubWrappedEventsRow{
 				ID: m.id, Name: m.id, Category: m.category, Address: m.address, CreatorID: m.host, CreatorUsername: m.host,
-				Time: day(m.day), EndTime: day(m.day).Add(2 * time.Hour), CheckIns: len(m.who), ByCA: true,
+				Time: day(m.day), EndTime: day(m.day).Add(2 * time.Hour), CheckIns: len(m.who), CreatedByCommunityAmbassador: true,
 			})
 		}
 	}
-	var members []database.WrappedMember
+	var members []dbsqlc.GetClubWrappedMembersRow
 	for _, id := range []string{"a", "b", "c", "d"} {
-		members = append(members, database.WrappedMember{ID: id, Username: id, CheckIns: counts[id], PastRSVPs: counts[id] + 1, NoShows: 1})
+		members = append(members, dbsqlc.GetClubWrappedMembersRow{ID: id, Username: id, CheckIns: counts[id], PastRsvps: counts[id] + 1, NoShows: 1})
 	}
 
 	got := wrappedInsights(from, true, events, members, nil, checkIns, []string{"i"})
@@ -87,17 +87,17 @@ func TestWrappedInsights(t *testing.T) {
 
 func TestWrappedReachedMilestones(t *testing.T) {
 	from := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
-	var checkIns []database.WrappedCheckIn
+	var checkIns []dbsqlc.GetClubWrappedCheckInsRow
 	for i := range 120 {
 		// b reached 50 last year already.
 		id, when := "a", from.AddDate(0, 0, i)
 		if i < 55 {
 			id, when = "b", from.AddDate(0, 0, i-60)
 		}
-		checkIns = append(checkIns, database.WrappedCheckIn{MemberID: id, EventID: "e", Time: when})
+		checkIns = append(checkIns, dbsqlc.GetClubWrappedCheckInsRow{MemberID: id, EventID: "e", Time: when})
 	}
 	people := map[string]WrappedPerson{"a": {DisplayName: "a"}, "b": {DisplayName: "b"}}
-	got, club := wrappedReachedMilestones(from, people, map[string]database.WrappedEvent{"e": {Name: "Meet"}}, checkIns)
+	got, club := wrappedReachedMilestones(from, people, map[string]dbsqlc.GetClubWrappedEventsRow{"e": {Name: "Meet"}}, checkIns)
 	if len(got) != 1 || got[0].DisplayName != "a" || got[0].CheckIns != 50 || got[0].Event != "Meet" {
 		t.Errorf("milestones = %+v, want a with 50", got)
 	}

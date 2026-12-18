@@ -12,8 +12,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -32,7 +34,7 @@ type savedWrapped struct {
 	ClubName  string    `json:"clubName"`
 	AvatarURL string    `json:"avatarUrl"`
 	Year      int       `json:"year"`
-	Version   int64     `json:"version"`
+	Version   int       `json:"version"`
 	SavedAt   time.Time `json:"savedAt"`
 	PosterURL string    `json:"posterUrl"`
 	SavedBy   string    `json:"savedBy"`
@@ -75,13 +77,13 @@ func (h *handler) listWrapped(w http.ResponseWriter, r *http.Request) {
 	cards := make([]savedWrapped, 0, len(saved))
 	for _, s := range saved {
 		card := savedWrapped{
-			ClubID:    s.ClubID,
-			ClubName:  s.ClubName,
-			AvatarURL: server.ImageURL(s.ClubAvatarURL, wrappedAvatarSize),
+			ClubID:    s.ID,
+			ClubName:  s.Name,
+			AvatarURL: server.ImageURL(s.AvatarURL, wrappedAvatarSize),
 			Year:      s.Year,
 			Version:   s.Version,
 			SavedAt:   s.SavedAt,
-			PosterURL: wrappedPosterURL(s),
+			PosterURL: wrappedPosterURL(dbsqlc.GetSavedWrappedRow(s)),
 		}
 		if s.SavedByName != nil {
 			card.SavedBy = *s.SavedByName
@@ -92,11 +94,11 @@ func (h *handler) listWrapped(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, wrappedGallery{Clubs: clubs, Saved: cards})
 }
 
-func wrappedPosterURL(saved database.SavedWrapped) string {
+func wrappedPosterURL(saved dbsqlc.GetSavedWrappedRow) string {
 	if !saved.HasPoster {
 		return ""
 	}
-	return fmt.Sprintf("/api/web/clubs/%s/wrapped/poster?year=%d&v=%d", url.PathEscape(saved.ClubID), saved.Year, saved.Version)
+	return fmt.Sprintf("/api/web/clubs/%s/wrapped/poster?year=%d&v=%d", url.PathEscape(saved.ID), saved.Year, saved.Version)
 }
 
 // wrappedYear reads the year from the query, the current one when there is none. It answers the request itself and
@@ -145,14 +147,14 @@ func (h *handler) wrappedYears(r *http.Request, clubID string, year int) ([]int,
 
 // loadSavedWrapped returns what is saved for the club and year, nil when nothing is.
 func (h *handler) loadSavedWrapped(r *http.Request, clubID string, year int, userID string) (*WrappedSaved, error) {
-	s, err := h.DB.GetSavedWrapped(r.Context(), clubID, year)
-	if errors.Is(err, sql.ErrNoRows) {
+	s, err := h.DB.GetSavedWrapped(r.Context(), dbsqlc.GetSavedWrappedParams{Club: clubID, Year: year})
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return newWrappedSaved(*s, userID), nil
+	return newWrappedSaved(s, userID), nil
 }
 
 func (h *handler) getWrappedInfo(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +254,7 @@ func (h *handler) getWrappedMember(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to fetch the trainer", err)
 		return
 	}
-	rsvps, err := h.DB.GetClubWrappedMemberRSVPs(ctx, clubID, memberID, from.AddDate(1, 0, 0))
+	rsvps, err := h.DB.GetClubWrappedMemberRSVPs(ctx, dbsqlc.GetClubWrappedMemberRSVPsParams{Member: memberID, Club: clubID, EndTime: from.AddDate(1, 0, 0)})
 	if err != nil {
 		writeServerError(w, r, "Failed to fetch the trainer's stats", err)
 		return
@@ -276,8 +278,8 @@ func (h *handler) getSavedWrapped(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	project, err := h.DB.GetSavedWrappedProject(r.Context(), r.PathValue("club_id"), year)
-	if errors.Is(err, sql.ErrNoRows) {
+	project, err := h.DB.GetSavedWrappedProject(r.Context(), dbsqlc.GetSavedWrappedProjectParams{Club: r.PathValue("club_id"), Year: year})
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "Nothing is saved for this year")
 		return
 	}
@@ -300,8 +302,8 @@ func (h *handler) getWrappedPoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	poster, err := h.DB.GetSavedWrappedPoster(r.Context(), r.PathValue("club_id"), year)
-	if errors.Is(err, sql.ErrNoRows) {
+	poster, err := h.DB.GetSavedWrappedPoster(r.Context(), dbsqlc.GetSavedWrappedPosterParams{Club: r.PathValue("club_id"), Year: year})
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "There is no picture")
 		return
 	}
@@ -330,10 +332,10 @@ func (h *handler) saveWrapped(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var version int64
+	var version int
 	if v := r.URL.Query().Get("version"); v != "" {
 		var err error
-		if version, err = strconv.ParseInt(v, 10, 64); err != nil {
+		if version, err = strconv.Atoi(v); err != nil {
 			writeError(w, http.StatusBadRequest, "Invalid version")
 			return
 		}
@@ -358,22 +360,29 @@ func (h *handler) saveWrapped(w http.ResponseWriter, r *http.Request) {
 	if _, ok = h.loadWrappedClub(w, r); !ok {
 		return
 	}
-	replaced, err := h.DB.SaveWrapped(ctx, clubID, year, version, string(body), poster, session.UserID)
+	replaced, err := h.DB.SaveWrapped(ctx, dbsqlc.SaveWrappedParams{
+		Club:        clubID,
+		Year:        year,
+		Project:     string(body),
+		Poster:      poster,
+		SavedBy:     session.UserID,
+		SeenVersion: version,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to save the Wrapped", err)
 		return
 	}
-	saved, err := h.DB.GetSavedWrapped(ctx, clubID, year)
+	saved, err := h.DB.GetSavedWrapped(ctx, dbsqlc.GetSavedWrappedParams{Club: clubID, Year: year})
 	if err != nil {
 		writeServerError(w, r, "Failed to fetch the saved Wrapped", err)
 		return
 	}
 	status := http.StatusOK
-	if !replaced {
+	if replaced == 0 {
 		// Tell the page about the other version, so it can ask what to do.
 		status = http.StatusConflict
 	}
-	writeJSON(w, status, newWrappedSaved(*saved, session.UserID))
+	writeJSON(w, status, newWrappedSaved(saved, session.UserID))
 }
 
 // deleteWrapped removes the saved Wrapped of the club and year.
@@ -386,7 +395,7 @@ func (h *handler) deleteWrapped(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.DB.DeleteSavedWrapped(r.Context(), r.PathValue("club_id"), year); err != nil {
+	if err := h.DB.DeleteSavedWrapped(r.Context(), dbsqlc.DeleteSavedWrappedParams{Club: r.PathValue("club_id"), Year: year}); err != nil {
 		writeServerError(w, r, "Failed to remove the saved Wrapped", err)
 		return
 	}

@@ -1,7 +1,6 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 )
@@ -54,7 +54,7 @@ func (h *handler) loadSession(next http.Handler) http.Handler {
 				var err error
 				session, err = h.DB.GetSession(ctx, cookie.Value)
 				if err != nil {
-					if !errors.Is(err, sql.ErrNoRows) {
+					if !errors.Is(err, pgx.ErrNoRows) {
 						slog.ErrorContext(ctx, "failed to get session from database", slog.Any("error", err), slog.String("session_id", cookie.Value))
 					}
 					continue
@@ -65,21 +65,7 @@ func (h *handler) loadSession(next http.Handler) http.Handler {
 		}
 
 		if session == nil {
-			session = &database.SessionWithUser{
-				Session: database.Session{
-					ID:        "",
-					CreatedAt: time.Time{},
-					ExpiresAt: time.Time{},
-					UserID:    "",
-				},
-				DiscordUser: database.DiscordUser{
-					ID:          "",
-					Username:    "",
-					DisplayName: "",
-					AvatarURL:   "",
-					ImportedAt:  time.Time{},
-				},
-			}
+			session = &database.SessionWithUser{}
 		}
 
 		// Admins come from the config and are checked on every request, so changes apply without logging in again.

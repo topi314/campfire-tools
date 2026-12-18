@@ -16,6 +16,7 @@ import (
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -178,7 +179,7 @@ func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator
 	to := from.AddDate(1, 0, 0)
 	prevFrom := from.AddDate(-1, 0, 0)
 
-	events, err := h.DB.GetClubWrappedEvents(ctx, clubID, from, to, excluded)
+	events, err := h.DB.GetClubWrappedEvents(ctx, dbsqlc.GetClubWrappedEventsParams{Club: clubID, StartTime: from, EndTime: to, Excluded: excluded})
 	if err != nil {
 		return WrappedData{}, fmt.Errorf("failed to fetch wrapped events: %w", err)
 	}
@@ -188,23 +189,23 @@ func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator
 	if onlyCA {
 		events = caEvents
 	}
-	members, err := h.DB.GetClubWrappedMembers(ctx, clubID, from, to, now, onlyCA, excluded)
+	members, err := h.DB.GetClubWrappedMembers(ctx, dbsqlc.GetClubWrappedMembersParams{Club: clubID, StartTime: from, EndTime: to, NowTime: now, OnlyCa: onlyCA, Excluded: excluded})
 	if err != nil {
 		return WrappedData{}, fmt.Errorf("failed to fetch wrapped members: %w", err)
 	}
-	prevEvents, err := h.DB.GetClubWrappedEvents(ctx, clubID, prevFrom, from, excluded)
+	prevEvents, err := h.DB.GetClubWrappedEvents(ctx, dbsqlc.GetClubWrappedEventsParams{Club: clubID, StartTime: prevFrom, EndTime: from, Excluded: excluded})
 	if err != nil {
 		return WrappedData{}, fmt.Errorf("failed to fetch previous wrapped events: %w", err)
 	}
 	if onlyCA {
 		prevEvents = wrappedCAEvents(prevEvents)
 	}
-	prevMembers, err := h.DB.GetClubWrappedMembers(ctx, clubID, prevFrom, from, now, onlyCA, excluded)
+	prevMembers, err := h.DB.GetClubWrappedMembers(ctx, dbsqlc.GetClubWrappedMembersParams{Club: clubID, StartTime: prevFrom, EndTime: from, NowTime: now, OnlyCa: onlyCA, Excluded: excluded})
 	if err != nil {
 		return WrappedData{}, fmt.Errorf("failed to fetch previous wrapped members: %w", err)
 	}
 
-	checkIns, err := h.DB.GetClubWrappedCheckIns(ctx, clubID, to, excluded)
+	checkIns, err := h.DB.GetClubWrappedCheckIns(ctx, dbsqlc.GetClubWrappedCheckInsParams{Club: clubID, EndTime: to, Excluded: excluded})
 	if err != nil {
 		return WrappedData{}, fmt.Errorf("failed to fetch wrapped check-ins: %w", err)
 	}
@@ -229,10 +230,10 @@ func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator
 }
 
 // wrappedCAEvents returns the events that were created by a Community Ambassador.
-func wrappedCAEvents(events []database.WrappedEvent) []database.WrappedEvent {
-	var ca []database.WrappedEvent
+func wrappedCAEvents(events []dbsqlc.GetClubWrappedEventsRow) []dbsqlc.GetClubWrappedEventsRow {
+	var ca []dbsqlc.GetClubWrappedEventsRow
 	for _, event := range events {
-		if event.ByCA {
+		if event.CreatedByCommunityAmbassador {
 			ca = append(ca, event)
 		}
 	}
@@ -276,7 +277,7 @@ func (h *handler) wrappedMusicTracks() []WrappedTrack {
 
 // buildWrapped turns a year's events and members into the Wrapped slide data.
 // Club, previous-year numbers and music are filled in by the caller.
-func buildWrapped(year int, from time.Time, to time.Time, events []database.WrappedEvent, members []database.WrappedMember) WrappedData {
+func buildWrapped(year int, from time.Time, to time.Time, events []dbsqlc.GetClubWrappedEventsRow, members []dbsqlc.GetClubWrappedMembersRow) WrappedData {
 	data := WrappedData{
 		Year:        year,
 		PrevYear:    year - 1,
@@ -358,7 +359,7 @@ func buildWrapped(year int, from time.Time, to time.Time, events []database.Wrap
 	return data
 }
 
-func wrappedTotals(events []database.WrappedEvent, members []database.WrappedMember, from time.Time, to time.Time) WrappedTotals {
+func wrappedTotals(events []dbsqlc.GetClubWrappedEventsRow, members []dbsqlc.GetClubWrappedMembersRow, from time.Time, to time.Time) WrappedTotals {
 	var totals WrappedTotals
 	var duration time.Duration
 	for _, event := range events {
@@ -407,12 +408,12 @@ func noShowRate(noShows int, rsvps int) float64 {
 	return math.Round(float64(noShows) / float64(rsvps) * 100)
 }
 
-func isNewTrainer(member database.WrappedMember, from time.Time, to time.Time) bool {
+func isNewTrainer(member dbsqlc.GetClubWrappedMembersRow, from time.Time, to time.Time) bool {
 	return member.FirstCheckIn != nil && !member.FirstCheckIn.Before(from) && member.FirstCheckIn.Before(to)
 }
 
 // wrappedEventCategory is the category a meet is stored with. Only meets from before there were categories get one here.
-func wrappedEventCategory(event database.WrappedEvent) string {
+func wrappedEventCategory(event dbsqlc.GetClubWrappedEventsRow) string {
 	if event.Category != "" {
 		return event.Category
 	}
@@ -420,15 +421,15 @@ func wrappedEventCategory(event database.WrappedEvent) string {
 }
 
 // wrappedCoverURL returns the picture of an event. Without one it is what Campfire shows for this type of event.
-func wrappedCoverURL(event database.WrappedEvent) string {
+func wrappedCoverURL(event dbsqlc.GetClubWrappedEventsRow) string {
 	return cmp.Or(
 		server.ImageURL(event.CoverPhotoURL, wrappedCoverSize),
-		LiveImageURL(event.LivePhotoURL),
+		LiveImageURL(event.LivePhotoUrl),
 		wrappedNoCover,
 	)
 }
 
-func newWrappedEvent(event database.WrappedEvent) WrappedEvent {
+func newWrappedEvent(event dbsqlc.GetClubWrappedEventsRow) WrappedEvent {
 	return WrappedEvent{
 		ID:       event.ID,
 		Name:     event.Name,
@@ -442,15 +443,15 @@ func newWrappedEvent(event database.WrappedEvent) WrappedEvent {
 	}
 }
 
-func newWrappedTrainer(member database.WrappedMember) WrappedTrainer {
+func newWrappedTrainer(member dbsqlc.GetClubWrappedMembersRow) WrappedTrainer {
 	return WrappedTrainer{
 		ID:          member.ID,
 		DisplayName: GetDisplayName(member.DisplayName, member.Username),
 		AvatarURL:   wrappedAvatarURL(member.AvatarURL),
 		CheckIns:    member.CheckIns,
-		RSVPs:       member.PastRSVPs,
+		RSVPs:       member.PastRsvps,
 		NoShows:     member.NoShows,
-		NoShowRate:  noShowRate(member.NoShows, member.PastRSVPs),
+		NoShowRate:  noShowRate(member.NoShows, member.PastRsvps),
 	}
 }
 

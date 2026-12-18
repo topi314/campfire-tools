@@ -13,6 +13,7 @@ import (
 	"github.com/disgoorg/disgo/discord"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"golang.org/x/oauth2"
 )
 
@@ -93,7 +94,7 @@ func (h *handler) loginCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err = h.DB.CreateSession(ctx, database.Session{
+	if err = h.DB.CreateSession(ctx, dbsqlc.CreateSessionParams{
 		ID:        session,
 		CreatedAt: now,
 		ExpiresAt: expiration,
@@ -203,8 +204,8 @@ func (h *handler) login(w http.ResponseWriter, r *http.Request) {
 // Logout ends the session and forgets the session cookie.
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 	session := auth.GetSession(r)
-	if session.Session.ID != "" {
-		if err := h.DB.DeleteSession(r.Context(), session.Session.ID); err != nil {
+	if session.ID != "" {
+		if err := h.DB.DeleteSession(r.Context(), session.ID); err != nil {
 			writeServerError(w, r, "Failed to log out", err)
 			return
 		}

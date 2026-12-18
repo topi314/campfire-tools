@@ -2,11 +2,14 @@ package webapi
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 type userView struct {
@@ -37,7 +40,7 @@ func newUserView(user database.DiscordUser) userView {
 	}
 }
 
-func newUserSettings(settings database.UserSettings) userSettings {
+func newUserSettings(settings dbsqlc.GetUserSettingsRow) userSettings {
 	return userSettings{
 		Timezone:  settings.Timezone,
 		HourCycle: settings.HourCycle,
@@ -54,7 +57,9 @@ func (h *handler) getMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	settings, err := h.DB.GetUserSettings(r.Context(), session.UserID)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
+		settings = dbsqlc.GetUserSettingsRow{UserID: session.UserID}
+	} else if err != nil {
 		writeServerError(w, r, "Failed to load settings", err)
 		return
 	}
@@ -116,7 +121,7 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings := database.UserSettings{
+	settings := dbsqlc.SaveUserSettingsParams{
 		UserID:    session.UserID,
 		Timezone:  body.Timezone,
 		HourCycle: body.HourCycle,
@@ -126,7 +131,7 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Could not save settings", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, newUserSettings(settings))
+	writeJSON(w, http.StatusOK, newUserSettings(dbsqlc.GetUserSettingsRow(settings)))
 }
 
 type timeZoneOption struct {

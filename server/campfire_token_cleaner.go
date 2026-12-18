@@ -9,7 +9,7 @@ import (
 
 	"github.com/disgoorg/disgo/discord"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // tokenWarnings are the times before a Campfire token expires at which the webhook warns about it. Without a valid
@@ -108,8 +108,8 @@ func (s *Server) doNotifyExpiringCampfireTokens() {
 }
 
 // remainingTokens lists the tokens that are still valid after a point in time, or warns loudly when there are none.
-func remainingTokens(tokens []database.CampfireToken, after time.Time) string {
-	var valid []database.CampfireToken
+func remainingTokens(tokens []dbsqlc.CampfireToken, after time.Time) string {
+	var valid []dbsqlc.CampfireToken
 	for _, token := range tokens {
 		if token.ExpiresAt.After(after) {
 			valid = append(valid, token)
@@ -127,7 +127,7 @@ func remainingTokens(tokens []database.CampfireToken, after time.Time) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-func containsToken(tokens []database.CampfireToken, id int) bool {
+func containsToken(tokens []dbsqlc.CampfireToken, id int) bool {
 	for _, token := range tokens {
 		if token.ID == id {
 			return true

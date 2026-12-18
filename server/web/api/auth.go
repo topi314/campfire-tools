@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const tokenPrefix = "cft_"
@@ -54,7 +56,7 @@ func (h *handler) checkToken(next http.Handler) http.Handler {
 
 		apiToken, err := h.DB.GetActiveAPIToken(ctx, hashToken(token))
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="api", error="invalid_token"`)
 				http.Error(w, "Invalid or revoked API token", http.StatusUnauthorized)
 				return
@@ -72,8 +74,8 @@ func (h *handler) checkToken(next http.Handler) http.Handler {
 		if pattern == "" {
 			return
 		}
-		if err = h.DB.IncrementAPITokenUsage(context.WithoutCancel(ctx), apiToken.ID, pattern); err != nil {
-			slog.ErrorContext(ctx, "Failed to count API token usage", slog.Int64("api_token_id", apiToken.ID), slog.Any("err", err))
+		if err = h.DB.IncrementAPITokenUsage(context.WithoutCancel(ctx), dbsqlc.IncrementAPITokenUsageParams{TokenID: apiToken.ID, Path: pattern}); err != nil {
+			slog.ErrorContext(ctx, "Failed to count API token usage", slog.Int("api_token_id", apiToken.ID), slog.Any("err", err))
 		}
 	})
 }

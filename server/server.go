@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
 	"github.com/disgoorg/disgo/webhook"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/campfire"
@@ -90,9 +90,9 @@ func New(cfg Config) (*Server, error) {
 
 func getCampfireToken(db *database.Database) func(ctx context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
-		token, err := db.GetNextCampfireToken(ctx)
+		token, err := db.GetNextCampfireToken(ctx, time.Now().Add(time.Minute))
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return "", errors.New("oooops, no valid token found. Please ping me on Discord with this error")
 			}
 			return "", fmt.Errorf("failed to get next campfire token: %w", err)

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -111,12 +111,12 @@ type WrappedTime struct {
 
 // wrappedInsights calculates everything that needs the single check-ins. checkIns are all of the club up to the end
 // of the year, the oldest first. With onlyCA the ones at other events only count to see who was away.
-func wrappedInsights(from time.Time, onlyCA bool, events []database.WrappedEvent, members []database.WrappedMember, prevMembers []database.WrappedMember, checkIns []database.WrappedCheckIn, excluded []string) WrappedInsights {
+func wrappedInsights(from time.Time, onlyCA bool, events []dbsqlc.GetClubWrappedEventsRow, members []dbsqlc.GetClubWrappedMembersRow, prevMembers []dbsqlc.GetClubWrappedMembersRow, checkIns []dbsqlc.GetClubWrappedCheckInsRow, excluded []string) WrappedInsights {
 	people := make(map[string]WrappedPerson, len(members))
 	for _, m := range members {
 		people[m.ID] = newWrappedPerson(m.DisplayName, m.Username, m.AvatarURL)
 	}
-	byEvent := make(map[string]database.WrappedEvent, len(events))
+	byEvent := make(map[string]dbsqlc.GetClubWrappedEventsRow, len(events))
 	for _, e := range events {
 		byEvent[e.ID] = e
 	}
@@ -142,11 +142,11 @@ func wrappedInsights(from time.Time, onlyCA bool, events []database.WrappedEvent
 
 	counted := checkIns
 	if onlyCA {
-		counted = slices.DeleteFunc(slices.Clone(checkIns), func(c database.WrappedCheckIn) bool { return !c.ByCA })
+		counted = slices.DeleteFunc(slices.Clone(checkIns), func(c dbsqlc.GetClubWrappedCheckInsRow) bool { return !c.CreatedByCommunityAmbassador })
 	}
 	insights.Milestones, insights.ClubMilestone = wrappedReachedMilestones(from, people, byEvent, counted)
 
-	thisYear := slices.DeleteFunc(slices.Clone(counted), func(c database.WrappedCheckIn) bool { return c.Time.Before(from) })
+	thisYear := slices.DeleteFunc(slices.Clone(counted), func(c dbsqlc.GetClubWrappedCheckInsRow) bool { return c.Time.Before(from) })
 	insights.Streaks = wrappedStreaks(people, thisYear)
 	insights.DreamTeams = wrappedDreamTeams(people, thisYear)
 	insights.Specialists = wrappedSpecialists(people, byEvent, thisYear)
@@ -175,7 +175,7 @@ func topWrappedCounts(people map[string]WrappedPerson, counts map[string]int, le
 }
 
 // wrappedStreaks counts days instead of meets, so nobody loses a streak because two meets took place at once.
-func wrappedStreaks(people map[string]WrappedPerson, checkIns []database.WrappedCheckIn) []WrappedCount {
+func wrappedStreaks(people map[string]WrappedPerson, checkIns []dbsqlc.GetClubWrappedCheckInsRow) []WrappedCount {
 	days := -1
 	var day time.Time
 	last := map[string]int{}
@@ -201,7 +201,7 @@ func wrappedStreaks(people map[string]WrappedPerson, checkIns []database.Wrapped
 	return topWrappedCounts(people, longest, wrappedMinStreak)
 }
 
-func wrappedLoyaltyGroups(members []database.WrappedMember) []WrappedLoyalty {
+func wrappedLoyaltyGroups(members []dbsqlc.GetClubWrappedMembersRow) []WrappedLoyalty {
 	groups := make([]WrappedLoyalty, len(wrappedLoyalty))
 	for i, least := range wrappedLoyalty {
 		groups[i].Min = least
@@ -221,7 +221,7 @@ func wrappedLoyaltyGroups(members []database.WrappedMember) []WrappedLoyalty {
 }
 
 // wrappedComebacks returns the trainers with the longest breaks that ended this year, and how many there are in total.
-func wrappedComebacks(from time.Time, people map[string]WrappedPerson, checkIns []database.WrappedCheckIn) ([]WrappedCount, int) {
+func wrappedComebacks(from time.Time, people map[string]WrappedPerson, checkIns []dbsqlc.GetClubWrappedCheckInsRow) ([]WrappedCount, int) {
 	last := map[string]time.Time{}
 	away := map[string]int{}
 	for _, c := range checkIns {
@@ -242,7 +242,7 @@ func wrappedComebacks(from time.Time, people map[string]WrappedPerson, checkIns 
 }
 
 // wrappedDreamTeams returns the pairs that were at the most meets together. Everybody is only in one of them.
-func wrappedDreamTeams(people map[string]WrappedPerson, checkIns []database.WrappedCheckIn) []WrappedTeam {
+func wrappedDreamTeams(people map[string]WrappedPerson, checkIns []dbsqlc.GetClubWrappedCheckInsRow) []WrappedTeam {
 	counts := map[string]int{}
 	for _, c := range checkIns {
 		if _, ok := people[c.MemberID]; ok {
@@ -304,7 +304,7 @@ func wrappedDreamTeams(people map[string]WrappedPerson, checkIns []database.Wrap
 }
 
 // wrappedSpecialists returns who came most often to every type of event, the most popular types first.
-func wrappedSpecialists(people map[string]WrappedPerson, events map[string]database.WrappedEvent, checkIns []database.WrappedCheckIn) []WrappedSpecialist {
+func wrappedSpecialists(people map[string]WrappedPerson, events map[string]dbsqlc.GetClubWrappedEventsRow, checkIns []dbsqlc.GetClubWrappedCheckInsRow) []WrappedSpecialist {
 	counts := map[string]map[string]int{}
 	totals := map[string]int{}
 	for _, c := range checkIns {
@@ -336,7 +336,7 @@ func wrappedSpecialists(people map[string]WrappedPerson, events map[string]datab
 
 // wrappedReachedMilestones returns the trainers who reached a round number of check-ins this year, each with their
 // largest one, and the largest one of the whole club.
-func wrappedReachedMilestones(from time.Time, people map[string]WrappedPerson, events map[string]database.WrappedEvent, checkIns []database.WrappedCheckIn) ([]WrappedMilestone, *WrappedMilestone) {
+func wrappedReachedMilestones(from time.Time, people map[string]WrappedPerson, events map[string]dbsqlc.GetClubWrappedEventsRow, checkIns []dbsqlc.GetClubWrappedCheckInsRow) ([]WrappedMilestone, *WrappedMilestone) {
 	counts := map[string]int{}
 	reached := map[string]WrappedMilestone{}
 	var club *WrappedMilestone
@@ -362,7 +362,7 @@ func wrappedReachedMilestones(from time.Time, people map[string]WrappedPerson, e
 	return milestones[:min(len(milestones), wrappedTopInsights)], club
 }
 
-func wrappedHosts(events []database.WrappedEvent, excluded []string) []WrappedHost {
+func wrappedHosts(events []dbsqlc.GetClubWrappedEventsRow, excluded []string) []WrappedHost {
 	byID := map[string]*WrappedHost{}
 	for _, e := range events {
 		if e.CheckIns == 0 || e.CreatorID == "" || slices.Contains(excluded, e.CreatorID) {
@@ -370,7 +370,7 @@ func wrappedHosts(events []database.WrappedEvent, excluded []string) []WrappedHo
 		}
 		host, ok := byID[e.CreatorID]
 		if !ok {
-			host = &WrappedHost{WrappedPerson: newWrappedPerson(e.CreatorDisplayName, e.CreatorUsername, e.CreatorAvatarURL)}
+			host = &WrappedHost{WrappedPerson: newWrappedPerson(e.CreatorDisplayName, e.CreatorUsername, e.CreatorAvatarUrl)}
 			byID[e.CreatorID] = host
 		}
 		host.Meets++
@@ -387,7 +387,7 @@ func wrappedHosts(events []database.WrappedEvent, excluded []string) []WrappedHo
 }
 
 // wrappedSpots groups meets by the first part of their address, which is the place or the street.
-func wrappedSpots(events []database.WrappedEvent) []WrappedSpot {
+func wrappedSpots(events []dbsqlc.GetClubWrappedEventsRow) []WrappedSpot {
 	byName := map[string]*WrappedSpot{}
 	for _, e := range events {
 		name, _, _ := strings.Cut(e.Address, ",")
@@ -414,10 +414,10 @@ func wrappedSpots(events []database.WrappedEvent) []WrappedSpot {
 	return spots[:min(len(spots), wrappedTopInsights)]
 }
 
-func wrappedShowUpRate(members []database.WrappedMember) *float64 {
+func wrappedShowUpRate(members []dbsqlc.GetClubWrappedMembersRow) *float64 {
 	var rsvps, noShows int
 	for _, m := range members {
-		rsvps += m.PastRSVPs
+		rsvps += m.PastRsvps
 		noShows += m.NoShows
 	}
 	if rsvps == 0 {

@@ -9,6 +9,7 @@ import (
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // WrappedCandidate is a trainer who can be excluded, or with check-ins also picked as member of the year.
@@ -38,7 +39,7 @@ type WrappedMemberStats struct {
 
 // buildWrappedMember sums up a trainer's RSVPs since from. rsvps has to be sorted by time and may go back further.
 // onlyCA leaves out events that weren't created by a Community Ambassador, but not for since when they are around.
-func buildWrappedMember(member database.Member, rsvps []database.WrappedMemberRSVP, from time.Time, now time.Time, onlyCA bool) WrappedMemberStats {
+func buildWrappedMember(member database.Member, rsvps []dbsqlc.GetClubWrappedMemberRSVPsRow, from time.Time, now time.Time, onlyCA bool) WrappedMemberStats {
 	stats := WrappedMemberStats{
 		ID:          member.ID,
 		DisplayName: GetDisplayName(member.DisplayName, member.Username),
@@ -53,7 +54,7 @@ func buildWrappedMember(member database.Member, rsvps []database.WrappedMemberRS
 		if checkedIn && stats.FirstCheckIn.IsZero() {
 			stats.FirstCheckIn = rsvp.Time
 		}
-		if rsvp.Time.Before(from) || (onlyCA && !rsvp.ByCA) {
+		if rsvp.Time.Before(from) || (onlyCA && !rsvp.CreatedByCommunityAmbassador) {
 			continue
 		}
 		if rsvp.EndTime.Before(now) && (checkedIn || rsvp.Status == "ACCEPTED") {
@@ -86,7 +87,7 @@ func buildWrappedMember(member database.Member, rsvps []database.WrappedMemberRS
 }
 
 // wrappedCandidates lists everyone who shows up in the numbers, most check-ins first.
-func wrappedCandidates(members []database.WrappedMember) []WrappedCandidate {
+func wrappedCandidates(members []dbsqlc.GetClubWrappedMembersRow) []WrappedCandidate {
 	candidates := []WrappedCandidate{}
 	for _, m := range members {
 		if m.CheckIns == 0 && m.NoShows == 0 {

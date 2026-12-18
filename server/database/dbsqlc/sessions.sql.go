@@ -7,7 +7,41 @@ package dbsqlc
 
 import (
 	"context"
+	"time"
 )
+
+const createSession = `-- name: CreateSession :exec
+INSERT INTO sessions (session_id, session_created_at, session_expires_at, session_user_id, session_admin)
+VALUES ($1, $2::timestamp, $3, $4::text, $5::bool)
+`
+
+type CreateSessionParams struct {
+	ID        string    `db:"session_id"`
+	CreatedAt time.Time `db:"session_created_at"`
+	ExpiresAt time.Time `db:"session_expires_at"`
+	UserID    string    `db:"session_user_id"`
+	Admin     bool      `db:"session_admin"`
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
+	_, err := q.db.Exec(ctx, createSession,
+		arg.ID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.UserID,
+		arg.Admin,
+	)
+	return err
+}
+
+const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
+DELETE FROM sessions WHERE session_expires_at < now()
+`
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
 
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE session_id = $1
@@ -16,4 +50,43 @@ DELETE FROM sessions WHERE session_id = $1
 func (q *Queries) DeleteSession(ctx context.Context, sessionID string) error {
 	_, err := q.db.Exec(ctx, deleteSession, sessionID)
 	return err
+}
+
+const getSessionWithUser = `-- name: GetSessionWithUser :one
+SELECT s.session_id,
+       s.session_created_at::timestamp AS session_created_at,
+       s.session_expires_at,
+       s.session_user_id::text         AS session_user_id,
+       s.session_admin::bool           AS session_admin,
+       u.discord_user_id, u.discord_user_username, u.discord_user_display_name, u.discord_user_avatar_url, u.discord_user_imported_at
+FROM sessions s
+LEFT JOIN discord_users u ON s.session_user_id = u.discord_user_id
+WHERE s.session_id = $1
+`
+
+type GetSessionWithUserRow struct {
+	ID          string      `db:"session_id"`
+	CreatedAt   time.Time   `db:"session_created_at"`
+	ExpiresAt   time.Time   `db:"session_expires_at"`
+	UserID      string      `db:"session_user_id"`
+	Admin       bool        `db:"session_admin"`
+	DiscordUser DiscordUser `db:"discord_user"`
+}
+
+func (q *Queries) GetSessionWithUser(ctx context.Context, sessionID string) (GetSessionWithUserRow, error) {
+	row := q.db.QueryRow(ctx, getSessionWithUser, sessionID)
+	var i GetSessionWithUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UserID,
+		&i.Admin,
+		&i.DiscordUser.ID,
+		&i.DiscordUser.Username,
+		&i.DiscordUser.DisplayName,
+		&i.DiscordUser.AvatarURL,
+		&i.DiscordUser.ImportedAt,
+	)
+	return i, err
 }

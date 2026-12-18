@@ -12,6 +12,7 @@ import (
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 func TestGrowthPercent(t *testing.T) {
@@ -48,15 +49,15 @@ func TestBuildWrapped(t *testing.T) {
 	from := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	to := from.AddDate(1, 0, 0)
 	at := func(month time.Month, day int) time.Time { return time.Date(2026, month, day, 14, 0, 0, 0, time.UTC) }
-	event := func(id, name, liveEvent, category string, when time.Time, checkIns int) database.WrappedEvent {
-		return database.WrappedEvent{
+	event := func(id, name, liveEvent, category string, when time.Time, checkIns int) dbsqlc.GetClubWrappedEventsRow {
+		return dbsqlc.GetClubWrappedEventsRow{
 			ID: id, Name: name, CampfireLiveEventName: liveEvent, Category: category,
 			CoverPhotoURL: "https://example.com/" + id,
 			Time:          when, EndTime: when.Add(2 * time.Hour), CheckIns: checkIns,
 		}
 	}
 
-	events := []database.WrappedEvent{
+	events := []dbsqlc.GetClubWrappedEventsRow{
 		event("cd1", "Frigibax Community Day", "Community Day: Frigibax", "", at(time.January, 10), 59),
 		event("cd2", "Zorua Community Day", "Community Day: Zorua", "", at(time.February, 7), 70),
 		event("fest", "GO Fest Global", "Pokémon GO Fest 2026", "", at(time.July, 5), 193),
@@ -69,11 +70,11 @@ func TestBuildWrapped(t *testing.T) {
 	}
 	first2026 := at(time.March, 1)
 	first2025 := time.Date(2025, time.June, 1, 0, 0, 0, 0, time.UTC)
-	members := []database.WrappedMember{
-		{ID: "a", Username: "Ash", CheckIns: 7, PastRSVPs: 8, NoShows: 1, FirstCheckIn: &first2025},
-		{ID: "b", Username: "Brock", CheckIns: 2, PastRSVPs: 6, NoShows: 4, FirstCheckIn: &first2026},
-		{ID: "c", Username: "Misty", CheckIns: 0, PastRSVPs: 3, NoShows: 3},
-		{ID: "d", Username: "", DisplayName: "Dawn", CheckIns: 4, PastRSVPs: 4, FirstCheckIn: &first2026},
+	members := []dbsqlc.GetClubWrappedMembersRow{
+		{ID: "a", Username: "Ash", CheckIns: 7, PastRsvps: 8, NoShows: 1, FirstCheckIn: &first2025},
+		{ID: "b", Username: "Brock", CheckIns: 2, PastRsvps: 6, NoShows: 4, FirstCheckIn: &first2026},
+		{ID: "c", Username: "Misty", CheckIns: 0, PastRsvps: 3, NoShows: 3},
+		{ID: "d", Username: "", DisplayName: "Dawn", CheckIns: 4, PastRsvps: 4, FirstCheckIn: &first2026},
 	}
 
 	data := buildWrapped(2026, from, to, events, members)
@@ -233,7 +234,7 @@ func TestWrappedMusicFolder(t *testing.T) {
 	get := func(url string) (int, string) {
 		rec := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, url, nil)
-		r = r.WithContext(auth.SetSession(r.Context(), database.SessionWithUser{Session: database.Session{UserID: "1"}}))
+		r = r.WithContext(auth.SetSession(r.Context(), database.SessionWithUser{UserID: "1"}))
 		mux.ServeHTTP(rec, r)
 		return rec.Code, rec.Body.String()
 	}
@@ -257,7 +258,7 @@ func TestWrappedCovers(t *testing.T) {
 		{"", "https://example.com/images/live_event/other.png", wrappedNoCover},
 		{"", "", wrappedNoCover},
 	} {
-		if got := wrappedCoverURL(database.WrappedEvent{CoverPhotoURL: tt.cover, LivePhotoURL: tt.live}); got != tt.want {
+		if got := wrappedCoverURL(dbsqlc.GetClubWrappedEventsRow{CoverPhotoURL: tt.cover, LivePhotoUrl: tt.live}); got != tt.want {
 			t.Errorf("wrappedCoverURL(%q, %q) = %q, want %q", tt.cover, tt.live, got, tt.want)
 		}
 	}
@@ -277,12 +278,12 @@ func TestWrappedCovers(t *testing.T) {
 func TestBuildWrappedMember(t *testing.T) {
 	from := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	now := time.Date(2026, time.December, 15, 0, 0, 0, 0, time.UTC)
-	rsvp := func(year int, month time.Month, day int, live, status string) database.WrappedMemberRSVP {
+	rsvp := func(year int, month time.Month, day int, live, status string) dbsqlc.GetClubWrappedMemberRSVPsRow {
 		start := time.Date(year, month, day, 14, 0, 0, 0, time.UTC)
-		return database.WrappedMemberRSVP{Time: start, EndTime: start.Add(time.Hour), CampfireLiveEventName: live, Status: status}
+		return dbsqlc.GetClubWrappedMemberRSVPsRow{Time: start, EndTime: start.Add(time.Hour), CampfireLiveEventName: live, Status: status}
 	}
 
-	stats := buildWrappedMember(database.Member{ID: "a", Username: "ash", DisplayName: "Ash"}, []database.WrappedMemberRSVP{
+	stats := buildWrappedMember(database.Member{ID: "a", Username: "ash", DisplayName: "Ash"}, []dbsqlc.GetClubWrappedMemberRSVPsRow{
 		rsvp(2024, time.May, 1, "Raid Hour", "ACCEPTED"),
 		rsvp(2024, time.June, 1, "Raid Hour", "CHECKED_IN"),
 		rsvp(2026, time.January, 3, "Community Day: Zorua", "CHECKED_IN"),
@@ -305,7 +306,7 @@ func TestBuildWrappedMember(t *testing.T) {
 }
 
 func TestWrappedCandidatesIncludeEveryoneInTheNumbers(t *testing.T) {
-	got := wrappedCandidates([]database.WrappedMember{
+	got := wrappedCandidates([]dbsqlc.GetClubWrappedMembersRow{
 		{ID: "a", DisplayName: "Only RSVPs", NoShows: 3},
 		{ID: "b", DisplayName: "Regular", CheckIns: 5},
 		{ID: "c", DisplayName: "Declined everything"},
@@ -316,16 +317,16 @@ func TestWrappedCandidatesIncludeEveryoneInTheNumbers(t *testing.T) {
 }
 
 func TestWrappedOnlyCA(t *testing.T) {
-	events := []database.WrappedEvent{{ID: "a", ByCA: true}, {ID: "b"}, {ID: "c", ByCA: true}}
+	events := []dbsqlc.GetClubWrappedEventsRow{{ID: "a", CreatedByCommunityAmbassador: true}, {ID: "b"}, {ID: "c", CreatedByCommunityAmbassador: true}}
 	if got := wrappedCAEvents(events); len(got) != 2 || got[0].ID != "a" || got[1].ID != "c" {
 		t.Errorf("CA events = %+v, want a and c", got)
 	}
 
 	from := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	day := func(n int) time.Time { return from.AddDate(0, 0, n) }
-	rsvps := []database.WrappedMemberRSVP{
+	rsvps := []dbsqlc.GetClubWrappedMemberRSVPsRow{
 		{Time: day(-20), EndTime: day(-20), Status: "CHECKED_IN"},
-		{Time: day(5), EndTime: day(5), Status: "CHECKED_IN", ByCA: true},
+		{Time: day(5), EndTime: day(5), Status: "CHECKED_IN", CreatedByCommunityAmbassador: true},
 		{Time: day(6), EndTime: day(6), Status: "CHECKED_IN"},
 		{Time: day(7), EndTime: day(7), Status: "ACCEPTED"},
 	}

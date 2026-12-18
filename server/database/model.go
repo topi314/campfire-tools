@@ -117,19 +117,6 @@ type Checklist = dbsqlc.Checklist
 
 type DiscordUser = dbsqlc.DiscordUser
 
-type Session struct {
-	ID        string    `db:"session_id"`
-	CreatedAt time.Time `db:"session_created_at"`
-	ExpiresAt time.Time `db:"session_expires_at"`
-	UserID    string    `db:"session_user_id"`
-	Admin     bool      `db:"session_admin"`
-}
-
-type SessionWithUser struct {
-	Session
-	DiscordUser
-}
-
 type ClubImportJobStatus string
 
 const (
@@ -165,18 +152,4 @@ type EventState struct {
 	Event   Event       `json:"event"`
 	Creator Member      `json:"creator"`
 	RSVPs   []EventRSVP `json:"rsvps"`
-}
-
-type RewardUser = dbsqlc.RewardUser
-
-type RewardSession = dbsqlc.RewardSession
-
-type WhitelistedUser = dbsqlc.WhitelistedUser
-
-type WhitelistedUserWithDiscordUser struct {
-	WhitelistedUser
-	Username    string `db:"whitelisted_user_username"`
-	DisplayName string `db:"whitelisted_user_display_name"`
-	AvatarURL   string `db:"whitelisted_user_avatar_url"`
-	AddedByName string `db:"whitelisted_user_added_by_name"`
 }

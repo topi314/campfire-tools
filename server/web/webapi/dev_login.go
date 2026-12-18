@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/server/auth"
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // devLoginRoutes adds /auth/dev-login, which logs in as the first admin of the config without Discord. Discord only
@@ -24,7 +24,7 @@ func (h *handler) devLoginRoutes(mux *http.ServeMux) {
 		now := time.Now()
 		expiration := now.AddDate(0, 0, 7)
 		session := auth.RandomStr(32)
-		if err := h.DB.CreateSession(r.Context(), database.Session{
+		if err := h.DB.CreateSession(r.Context(), dbsqlc.CreateSessionParams{
 			ID:        session,
 			CreatedAt: now,
 			ExpiresAt: expiration,

@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 func TestRemainingTokens(t *testing.T) {
 	now := time.Now()
-	tokens := []database.CampfireToken{
+	tokens := []dbsqlc.CampfireToken{
 		{ID: 1, Email: "soon@example.com", ExpiresAt: now.Add(time.Hour)},
 		{ID: 2, Email: "later@example.com", ExpiresAt: now.Add(48 * time.Hour)},
 	}

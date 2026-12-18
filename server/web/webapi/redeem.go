@@ -2,10 +2,11 @@ package webapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // redeemCode is what the redeem page shows for a reward link.
@@ -37,7 +38,7 @@ func (h *handler) lookupRedeemCode(ctx context.Context, redeem string) (*redeemC
 
 	code, err := h.DB.GetRewardCodeByRedeemCodeAndIncreaseVisitedCount(ctx, redeem)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to get reward code by redeem code: %w", err)

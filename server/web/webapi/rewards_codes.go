@@ -1,7 +1,6 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,9 +8,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/xio"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"github.com/yeqown/go-qrcode/v2"
 	"github.com/yeqown/go-qrcode/writer/standard"
 )
@@ -24,7 +25,7 @@ func RewardCodeURL(publicURL string, code string) string {
 	return fmt.Sprintf("%s/redeem?code=%s", publicURL, code)
 }
 
-func NewRewardCode(code database.RewardCode, importedBy database.DiscordUser, redeemedBy *database.DiscordUser) RewardCode {
+func NewRewardCode(code dbsqlc.GetRewardCodeRow, importedBy database.DiscordUser, redeemedBy *database.DiscordUser) RewardCode {
 	var user *DiscordUser
 	if redeemedBy != nil {
 		u := NewDiscordUser(*redeemedBy)
@@ -79,7 +80,7 @@ func (h *handler) getRewardCodeQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err = h.DB.GetReward(ctx, id, session.UserID); err != nil {
+	if _, err = h.DB.GetReward(ctx, dbsqlc.GetRewardParams{ID: id, UserID: session.UserID}); err != nil {
 		slog.ErrorContext(ctx, "Failed to get reward ", slog.String("err", err.Error()))
 		http.Error(w, "Failed to get reward", http.StatusInternalServerError)
 		return
@@ -134,25 +135,31 @@ type rewardHandOut struct {
 	Code *rewardCodeView `json:"code"`
 }
 
-func (h *handler) newRewardCode(code database.RewardCodeWithUser) rewardCodeView {
+func (h *handler) newRewardCode(code dbsqlc.GetRewardCodeRow) rewardCodeView {
 	var redeemedBy *database.DiscordUser
-	if code.RedeemedByUser.ID != nil {
+	if code.RedeemerID != nil {
 		redeemedBy = &database.DiscordUser{
-			ID:          *code.RedeemedByUser.ID,
-			Username:    *code.RedeemedByUser.Username,
-			DisplayName: *code.RedeemedByUser.DisplayName,
-			AvatarURL:   *code.RedeemedByUser.AvatarURL,
+			ID:          *code.RedeemerID,
+			Username:    *code.RedeemerUsername,
+			DisplayName: *code.RedeemerDisplayName,
+			AvatarURL:   *code.RedeemerAvatarUrl,
 		}
 	}
+	importedBy := database.DiscordUser{
+		ID:          code.ImporterID,
+		Username:    code.ImporterUsername,
+		DisplayName: code.ImporterDisplayName,
+		AvatarURL:   code.ImporterAvatarUrl,
+	}
 	return rewardCodeView{
-		RewardCode: NewRewardCode(code.RewardCode, code.ImportedByUser, redeemedBy),
+		RewardCode: NewRewardCode(code, importedBy, redeemedBy),
 		StoreURL:   CodeURL(code.Code),
 		RewardURL:  RewardCodeURL(h.Cfg.Server.PublicRewardsURL, code.RedeemCode),
 	}
 }
 
 // rewardCodeView loads a code of the reward in the path, or answers 404.
-func (h *handler) loadRewardCode(w http.ResponseWriter, r *http.Request, rewardID int) (*database.RewardCodeWithUser, bool) {
+func (h *handler) loadRewardCode(w http.ResponseWriter, r *http.Request, rewardID int) (*dbsqlc.GetRewardCodeRow, bool) {
 	codeID, err := strconv.Atoi(r.PathValue("code_id"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Code not found")
@@ -161,7 +168,7 @@ func (h *handler) loadRewardCode(w http.ResponseWriter, r *http.Request, rewardI
 
 	code, err := h.DB.GetRewardCode(r.Context(), codeID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Code not found")
 			return nil, false
 		}
@@ -173,7 +180,7 @@ func (h *handler) loadRewardCode(w http.ResponseWriter, r *http.Request, rewardI
 		writeError(w, http.StatusNotFound, "Code not found")
 		return nil, false
 	}
-	return code, true
+	return &code, true
 }
 
 // getRewardHandOut returns the next code to hand out: the newest one nobody got yet, like the old codes page.
@@ -187,7 +194,7 @@ func (h *handler) getRewardHandOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	codes, err := h.DB.GetRewardCodes(r.Context(), reward.ID, "unredeemed")
+	codes, err := h.DB.GetRewardCodes(r.Context(), dbsqlc.GetRewardCodesParams{ID: reward.Reward.ID, Filter: "unredeemed"})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the codes", err)
 		return
@@ -195,7 +202,7 @@ func (h *handler) getRewardHandOut(w http.ResponseWriter, r *http.Request) {
 
 	res := rewardHandOut{Reward: NewReward(*reward)}
 	if len(codes) > 0 {
-		code := h.newRewardCode(codes[0])
+		code := h.newRewardCode(dbsqlc.GetRewardCodeRow(codes[0]))
 		res.Code = &code
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -221,7 +228,7 @@ func (h *handler) setRewardCodeRedeemed(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
-	code, ok := h.loadRewardCode(w, r, reward.ID)
+	code, ok := h.loadRewardCode(w, r, reward.Reward.ID)
 	if !ok {
 		return
 	}
@@ -231,7 +238,7 @@ func (h *handler) setRewardCodeRedeemed(w http.ResponseWriter, r *http.Request, 
 		by = &session.UserID
 	}
 	ctx := r.Context()
-	if err := h.DB.UpdateRewardCodeRedeemed(ctx, code.ID, at, by); err != nil {
+	if err := h.DB.UpdateRewardCodeRedeemed(ctx, dbsqlc.UpdateRewardCodeRedeemedParams{ID: code.ID, RedeemedAt: at, RedeemedBy: by}); err != nil {
 		writeServerError(w, r, "Failed to update the code", err)
 		return
 	}
@@ -241,7 +248,7 @@ func (h *handler) setRewardCodeRedeemed(w http.ResponseWriter, r *http.Request, 
 		writeServerError(w, r, "Failed to load the code", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, h.newRewardCode(*updated))
+	writeJSON(w, http.StatusOK, h.newRewardCode(updated))
 }
 
 func (h *handler) deleteRewardCode(w http.ResponseWriter, r *http.Request) {
@@ -253,7 +260,7 @@ func (h *handler) deleteRewardCode(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	code, ok := h.loadRewardCode(w, r, reward.ID)
+	code, ok := h.loadRewardCode(w, r, reward.Reward.ID)
 	if !ok {
 		return
 	}

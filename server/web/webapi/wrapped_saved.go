@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -21,14 +21,14 @@ const (
 
 // WrappedSaved describes the Wrapped that is saved for a club and year.
 type WrappedSaved struct {
-	Version int64     `json:"version"`
+	Version int       `json:"version"`
 	SavedAt time.Time `json:"savedAt"`
 	SavedBy string    `json:"savedBy"`
 	// Mine is whether the current user saved it.
 	Mine bool `json:"mine"`
 }
 
-func newWrappedSaved(saved database.SavedWrapped, userID string) *WrappedSaved {
+func newWrappedSaved(saved dbsqlc.GetSavedWrappedRow, userID string) *WrappedSaved {
 	s := &WrappedSaved{
 		Version: saved.Version,
 		SavedAt: saved.SavedAt,

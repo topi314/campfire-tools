@@ -13,10 +13,11 @@ import (
 
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"github.com/topi314/campfire-tools/server/web/api"
 )
 
-func NewToken(token database.CampfireToken) Token {
+func NewToken(token dbsqlc.CampfireToken) Token {
 	return Token{
 		ID:        token.ID,
 		Token:     token.Token,
@@ -32,7 +33,7 @@ type Token struct {
 	Email     string    `json:"email"`
 }
 
-func parseToken(token string) (*database.CampfireToken, error) {
+func parseToken(token string) (*dbsqlc.InsertCampfireTokenParams, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		return nil, errors.New("invalid token format")
@@ -48,7 +49,7 @@ func parseToken(token string) (*database.CampfireToken, error) {
 		return nil, fmt.Errorf("invalid token json: %w", err)
 	}
 
-	return &database.CampfireToken{
+	return &dbsqlc.InsertCampfireTokenParams{
 		Token:     token,
 		ExpiresAt: time.Unix(t.Exp, 0),
 		Email:     t.Email,
@@ -74,20 +75,20 @@ type adminOverview struct {
 }
 
 type apiTokenView struct {
-	ID int64 `json:"id"`
+	ID int `json:"id"`
 	// Prefix is the start of the token, to tell tokens apart. The token itself is only shown once.
 	Prefix     string          `json:"prefix"`
 	Comment    string          `json:"comment"`
 	CreatedAt  time.Time       `json:"createdAt"`
 	RevokedAt  *time.Time      `json:"revokedAt"`
-	Requests   int64           `json:"requests"`
+	Requests   int             `json:"requests"`
 	LastUsedAt *time.Time      `json:"lastUsedAt"`
 	Usage      []apiTokenUsage `json:"usage"`
 }
 
 type apiTokenUsage struct {
 	Path       string    `json:"path"`
-	Count      int64     `json:"count"`
+	Count      int       `json:"count"`
 	LastUsedAt time.Time `json:"lastUsedAt"`
 }
 
@@ -210,9 +211,9 @@ func (h *handler) getAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, user := range whitelist {
 		res.Whitelist[i] = whitelistedUser{
-			ID:          user.ID,
-			Note:        user.Note,
-			AddedAt:     user.AddedAt,
+			ID:          user.WhitelistedUser.ID,
+			Note:        user.WhitelistedUser.Note,
+			AddedAt:     user.WhitelistedUser.AddedAt,
 			AddedByName: user.AddedByName,
 			Username:    user.Username,
 			DisplayName: user.DisplayName,
@@ -245,7 +246,7 @@ func (h *handler) createAPIToken(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	token, hash := api.NewToken()
-	if err := h.DB.CreateAPIToken(ctx, hash, api.TokenDisplayPrefix(token), comment); err != nil {
+	if err := h.DB.CreateAPIToken(ctx, dbsqlc.CreateAPITokenParams{Hash: hash, Prefix: api.TokenDisplayPrefix(token), Comment: comment}); err != nil {
 		writeServerError(w, r, "Failed to create the API token", err)
 		return
 	}
@@ -260,7 +261,7 @@ func (h *handler) regenerateAPIToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "API token not found")
 		return
@@ -268,16 +269,16 @@ func (h *handler) regenerateAPIToken(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	token, hash := api.NewToken()
-	regenerated, err := h.DB.RegenerateAPIToken(ctx, id, hash, api.TokenDisplayPrefix(token))
+	regenerated, err := h.DB.RegenerateAPIToken(ctx, dbsqlc.RegenerateAPITokenParams{ID: id, Hash: hash, Prefix: api.TokenDisplayPrefix(token)})
 	if err != nil {
 		writeServerError(w, r, "Failed to regenerate the API token", err)
 		return
 	}
-	if !regenerated {
+	if regenerated == 0 {
 		writeError(w, http.StatusNotFound, "The API token doesn't exist or was revoked.")
 		return
 	}
-	slog.InfoContext(ctx, "API token regenerated", slog.String("user_id", session.UserID), slog.Int64("api_token_id", id))
+	slog.InfoContext(ctx, "API token regenerated", slog.String("user_id", session.UserID), slog.Int("api_token_id", id))
 
 	writeJSON(w, http.StatusOK, newAPITokenResponse{Token: token})
 }
@@ -288,7 +289,7 @@ func (h *handler) revokeAPIToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "API token not found")
 		return
@@ -299,7 +300,7 @@ func (h *handler) revokeAPIToken(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to revoke the API token", err)
 		return
 	}
-	slog.InfoContext(ctx, "API token revoked", slog.String("user_id", session.UserID), slog.Int64("api_token_id", id))
+	slog.InfoContext(ctx, "API token revoked", slog.String("user_id", session.UserID), slog.Int("api_token_id", id))
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -323,7 +324,7 @@ func (h *handler) addWhitelistedUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.DB.AddWhitelistedUser(r.Context(), userID, strings.TrimSpace(body.Note), &session.UserID); err != nil {
+	if err := h.DB.AddWhitelistedUser(r.Context(), dbsqlc.AddWhitelistedUserParams{ID: userID, Note: strings.TrimSpace(body.Note), AddedBy: &session.UserID}); err != nil {
 		writeServerError(w, r, "Failed to add the user to the whitelist", err)
 		return
 	}

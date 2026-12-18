@@ -1,22 +1,22 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/jackc/pgx/v5"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
-func NewReward(reward database.Reward) Reward {
+func NewReward(reward dbsqlc.GetRewardRow) Reward {
 	return Reward{
-		ID:            reward.ID,
-		Name:          reward.Name,
-		Description:   reward.Description,
-		Archived:      reward.ArchivedAt != nil,
+		ID:            reward.Reward.ID,
+		Name:          reward.Reward.Name,
+		Description:   reward.Reward.Description,
+		Archived:      reward.Reward.ArchivedAt != nil,
 		RedeemedCodes: reward.RedeemedCodes,
 		TotalCodes:    reward.TotalCodes,
 	}
@@ -53,23 +53,23 @@ type rewardRequest struct {
 var rewardCodeFilters = []string{"all", "redeemed", "unredeemed"}
 
 // loadReward loads a reward of the logged-in user (created by them or shared with them), or answers 404.
-func (h *handler) loadReward(w http.ResponseWriter, r *http.Request, userID string) (*database.Reward, bool) {
+func (h *handler) loadReward(w http.ResponseWriter, r *http.Request, userID string) (*dbsqlc.GetRewardRow, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Reward not found")
 		return nil, false
 	}
 
-	reward, err := h.DB.GetReward(r.Context(), id, userID)
+	reward, err := h.DB.GetReward(r.Context(), dbsqlc.GetRewardParams{ID: id, UserID: userID})
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Reward not found")
 			return nil, false
 		}
 		writeServerError(w, r, "Failed to load the reward", err)
 		return nil, false
 	}
-	return reward, true
+	return &reward, true
 }
 
 // listRewards lists the rewards of the logged-in user. ?archived=true includes archived ones.
@@ -80,7 +80,7 @@ func (h *handler) listRewards(w http.ResponseWriter, r *http.Request) {
 	}
 
 	all := r.URL.Query().Get("archived") == "true"
-	dbRewards, err := h.DB.GetRewards(r.Context(), session.UserID, all)
+	dbRewards, err := h.DB.GetRewards(r.Context(), dbsqlc.GetRewardsParams{UserID: session.UserID, IncludeArchived: all})
 	if err != nil {
 		writeServerError(w, r, "Failed to load rewards", err)
 		return
@@ -88,7 +88,7 @@ func (h *handler) listRewards(w http.ResponseWriter, r *http.Request) {
 
 	list := make([]Reward, len(dbRewards))
 	for i, reward := range dbRewards {
-		list[i] = NewReward(reward)
+		list[i] = NewReward(dbsqlc.GetRewardRow(reward))
 	}
 	writeJSON(w, http.StatusOK, list)
 }
@@ -115,7 +115,7 @@ func (h *handler) createReward(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	id, err := h.DB.InsertReward(ctx, database.Reward{
+	id, err := h.DB.InsertReward(ctx, dbsqlc.InsertRewardParams{
 		Name:        name,
 		Description: strings.TrimSpace(body.Description),
 		CreatedBy:   session.UserID,
@@ -130,12 +130,12 @@ func (h *handler) createReward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reward, err := h.DB.GetReward(ctx, id, session.UserID)
+	reward, err := h.DB.GetReward(ctx, dbsqlc.GetRewardParams{ID: id, UserID: session.UserID})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the reward", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, NewReward(*reward))
+	writeJSON(w, http.StatusCreated, NewReward(reward))
 }
 
 // getReward returns a reward with its codes. ?filter= is all, redeemed or unredeemed (the default).
@@ -154,7 +154,7 @@ func (h *handler) getReward(w http.ResponseWriter, r *http.Request) {
 		filter = "unredeemed"
 	}
 
-	codes, err := h.DB.GetRewardCodes(r.Context(), reward.ID, filter)
+	codes, err := h.DB.GetRewardCodes(r.Context(), dbsqlc.GetRewardCodesParams{ID: reward.Reward.ID, Filter: filter})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the codes", err)
 		return
@@ -162,7 +162,7 @@ func (h *handler) getReward(w http.ResponseWriter, r *http.Request) {
 
 	list := make([]rewardCodeView, len(codes))
 	for i, code := range codes {
-		list[i] = h.newRewardCode(code)
+		list[i] = h.newRewardCode(dbsqlc.GetRewardCodeRow(code))
 	}
 	writeJSON(w, http.StatusOK, rewardDetail{
 		Reward: NewReward(*reward),
@@ -193,8 +193,8 @@ func (h *handler) updateReward(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	if err := h.DB.UpdateReward(ctx, database.Reward{
-		ID:          reward.ID,
+	if err := h.DB.UpdateReward(ctx, dbsqlc.UpdateRewardParams{
+		ID:          reward.Reward.ID,
 		Name:        name,
 		Description: strings.TrimSpace(body.Description),
 	}); err != nil {
@@ -203,13 +203,13 @@ func (h *handler) updateReward(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if codes := parseCodes(body.Codes); len(codes) > 0 {
-		if err := h.DB.InsertRewardCodes(ctx, reward.ID, codes, session.UserID); err != nil {
+		if err := h.DB.InsertRewardCodes(ctx, reward.Reward.ID, codes, session.UserID); err != nil {
 			writeServerError(w, r, "The reward was saved, but adding the codes failed", err)
 			return
 		}
 	}
 
-	h.writeReward(w, r, reward.ID, session.UserID)
+	h.writeReward(w, r, reward.Reward.ID, session.UserID)
 }
 
 func (h *handler) archiveReward(w http.ResponseWriter, r *http.Request) {
@@ -232,12 +232,13 @@ func (h *handler) setRewardArchived(w http.ResponseWriter, r *http.Request, arch
 		return
 	}
 
-	if err = h.DB.SetRewardArchived(r.Context(), id, session.UserID, archived); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "Reward not found")
-			return
-		}
+	updated, err := h.DB.SetRewardArchived(r.Context(), dbsqlc.SetRewardArchivedParams{ID: id, UserID: session.UserID, Archived: archived})
+	if err != nil {
 		writeServerError(w, r, "Failed to update the reward", err)
+		return
+	}
+	if updated == 0 {
+		writeError(w, http.StatusNotFound, "Reward not found")
 		return
 	}
 
@@ -254,7 +255,7 @@ func (h *handler) deleteReward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.DB.DeleteReward(r.Context(), reward.ID); err != nil {
+	if err := h.DB.DeleteReward(r.Context(), reward.Reward.ID); err != nil {
 		writeServerError(w, r, "Failed to delete the reward", err)
 		return
 	}
@@ -263,10 +264,10 @@ func (h *handler) deleteReward(w http.ResponseWriter, r *http.Request) {
 
 // writeReward answers with the reward as it is stored now, with its counts.
 func (h *handler) writeReward(w http.ResponseWriter, r *http.Request, id int, userID string) {
-	reward, err := h.DB.GetReward(r.Context(), id, userID)
+	reward, err := h.DB.GetReward(r.Context(), dbsqlc.GetRewardParams{ID: id, UserID: userID})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the reward", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, NewReward(*reward))
+	writeJSON(w, http.StatusOK, NewReward(reward))
 }
