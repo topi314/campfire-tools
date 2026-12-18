@@ -82,10 +82,7 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
 
         <UNavigationMenu :collapsed="isCollapsed" :items="[{ label: 'Home', icon: 'i-lucide-house', to: '/' }]" orientation="vertical" tooltip />
 
-        <template v-if="pinnedItems.length">
-          <p v-if="!isCollapsed" class="px-2.5 pt-2 text-xs font-medium text-dimmed">Pinned clubs</p>
-          <UNavigationMenu :collapsed="isCollapsed" :items="pinnedItems" orientation="vertical" tooltip />
-        </template>
+        <PinnedClubsNav :collapsed="isCollapsed" />
 
         <p v-if="!isCollapsed" class="px-2.5 pt-2 text-xs font-medium text-dimmed">Tools</p>
         <UNavigationMenu :collapsed="isCollapsed" :items="tools" orientation="vertical" tooltip />

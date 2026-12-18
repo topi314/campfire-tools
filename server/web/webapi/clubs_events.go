@@ -1,20 +1,14 @@
 package webapi
 
 import (
-	"cmp"
 	"database/sql"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 )
-
-func compareFold(a, b string) int {
-	return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
-}
 
 type clubEvents struct {
 	Events []TopEvent `json:"events"`

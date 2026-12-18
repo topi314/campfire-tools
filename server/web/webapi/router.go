@@ -55,6 +55,7 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	// Clubs
 	mux.HandleFunc("GET /api/web/clubs", h.listClubs)
 	mux.HandleFunc("GET /api/web/clubs/pinned", h.listPinnedClubs)
+	mux.HandleFunc("PUT /api/web/clubs/pinned", h.orderPinnedClubs)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}", h.getClub)
 	mux.HandleFunc("PATCH /api/web/clubs/{club_id}", h.updateClub)
 	mux.HandleFunc("POST /api/web/clubs/{club_id}/refresh", h.refreshClub)

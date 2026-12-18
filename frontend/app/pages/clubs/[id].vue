@@ -7,7 +7,6 @@ definePageMeta({ auth: true });
 
 const route = useRoute();
 const toast = useToast();
-const { refresh: refreshPinned } = usePinnedClubs();
 
 const clubId = computed(() => String(route.params.id));
 
@@ -32,6 +31,7 @@ const tabs = computed<NavigationMenuItem[]>(() => {
     { label: "Events", icon: "i-lucide-calendar", to: { path: `${base}/events`, query: filter.value } },
     { label: "Members", icon: "i-lucide-users", to: { path: `${base}/members`, query: filter.value } },
     { label: "Wrapped", icon: "i-lucide-sparkles", to: `${base}/wrapped` },
+    { label: "Settings", icon: "i-lucide-settings", to: `${base}/settings` },
   ];
 });
 
@@ -45,19 +45,17 @@ function openTool(tool: ClubTool) {
   navigateTo({ query: { ...route.query, tool } });
 }
 
+// The pin comes from the shared list, so unpinning in the sidebar shows here too.
+const { isPinned, setPinned } = usePinnedClubs();
+const pinned = computed(() => isPinned(clubId.value));
 const pinning = ref(false);
 async function togglePin() {
-  if (!club.value) return;
   pinning.value = true;
-  try {
-    club.value = await api<ClubDetail>(`/clubs/${clubId.value}`, { method: "PATCH", body: { pinned: !club.value.pinned } });
-    await refreshPinned();
-    toast.add({ title: club.value.pinned ? "Club pinned" : "Club unpinned", icon: club.value.pinned ? "i-lucide-pin" : "i-lucide-pin-off", color: "success" });
-  } catch (err) {
-    toast.add({ title: "Could not change the pin", description: errorMessage(err), color: "error" });
-  } finally {
-    pinning.value = false;
+  const pin = !pinned.value;
+  if (await setPinned(clubId.value, pin)) {
+    toast.add({ title: pin ? "Club pinned" : "Club unpinned", icon: pin ? "i-lucide-pin" : "i-lucide-pin-off", color: "success" });
   }
+  pinning.value = false;
 }
 
 const refreshing = ref(false);
@@ -91,10 +89,10 @@ async function refreshClub() {
           @click="openTool(item.tool)"
         />
       </UFieldGroup>
-      <UTooltip :text="club?.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'">
+      <UTooltip :text="pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'">
         <UButton
-          :icon="club?.pinned ? 'i-lucide-pin-off' : 'i-lucide-pin'"
-          :label="club?.pinned ? 'Unpin' : 'Pin'"
+          :icon="pinned ? 'i-lucide-pin-off' : 'i-lucide-pin'"
+          :label="pinned ? 'Unpin' : 'Pin'"
           color="neutral"
           variant="outline"
           :loading="pinning"
@@ -116,7 +114,7 @@ async function refreshClub() {
             <img src="/community-ambassador.png" alt="" class="size-3.5" />
             Community Ambassador
           </UBadge>
-          <UBadge v-if="club.pinned" icon="i-lucide-pin" label="Pinned" color="neutral" variant="subtle" size="sm" />
+          <UBadge v-if="pinned" icon="i-lucide-pin" label="Pinned" color="neutral" variant="subtle" size="sm" />
           <UTooltip v-if="club.unavailableAt" text="Campfire no longer returns this club, so auto import skips it. Importing the club again clears this.">
             <UBadge icon="i-lucide-triangle-alert" label="Unavailable" color="warning" variant="subtle" size="sm" />
           </UTooltip>

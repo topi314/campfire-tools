@@ -26,8 +26,20 @@ const filtered = computed(() => {
   const list = clubs.value.filter((club) => !q || club.name.toLowerCase().includes(q) || club.id === q);
   return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || a.name.localeCompare(b.name));
 });
-const pinned = computed(() => filtered.value.filter((club) => club.pinned));
-const others = computed(() => filtered.value.filter((club) => !club.pinned));
+// Pins come from the shared list, so pinning here or in the sidebar shows everywhere at once, in the user's order.
+const { clubs: pinnedClubs, isPinned, setPinned } = usePinnedClubs();
+const pinned = computed(() => {
+  const order = pinnedClubs.value.map((club) => club.id);
+  return filtered.value.filter((club) => isPinned(club.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+});
+const others = computed(() => filtered.value.filter((club) => !isPinned(club.id)));
+
+const pinning = ref<string | null>(null);
+async function togglePin(clubId: string) {
+  pinning.value = clubId;
+  await setPinned(clubId, !isPinned(clubId));
+  pinning.value = null;
+}
 </script>
 
 <template>
@@ -86,6 +98,20 @@ const others = computed(() => filtered.value.filter((club) => !club.pinned));
                     </div>
                     <p class="text-sm text-muted tabular">{{ countLabel(club.events, "event") }}</p>
                   </div>
+                  <UTooltip :text="isPinned(club.id) ? 'Unpin' : 'Pin to the sidebar'">
+                    <UButton
+                      icon="i-lucide-pin"
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      square
+                      :loading="pinning === club.id"
+                      :aria-label="isPinned(club.id) ? `Unpin ${club.name}` : `Pin ${club.name}`"
+                      class="order-last opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                      :class="isPinned(club.id) && 'opacity-100 text-primary'"
+                      @click.prevent.stop="togglePin(club.id)"
+                    />
+                  </UTooltip>
                   <UTooltip
                     v-if="club.unavailableAt"
                     text="Campfire no longer returns this club, so auto import skips it. Importing the club again clears this."

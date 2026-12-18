@@ -15,7 +15,8 @@ const name = computed(() => props.member.displayName || props.member.username ||
 </script>
 
 <template>
-  <NuxtLink :to="to" class="group flex min-w-0 items-center gap-2.5" :title="member.username ? `@${member.username}` : member.id">
+  <!-- Rows without a username line keep the height of the ones with it, so lists stay even. -->
+  <NuxtLink :to="to" class="group flex min-w-0 items-center gap-2.5" :class="!compact && 'min-h-9'" :title="member.username ? `@${member.username}` : member.id">
     <UAvatar :src="member.avatarUrl || '/default_avatar.png'" :alt="name" :size="compact ? 'xs' : 'sm'" />
     <div class="min-w-0">
       <div class="flex items-center gap-1">

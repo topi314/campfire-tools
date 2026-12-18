@@ -8,7 +8,7 @@ const NuxtLink = resolveComponent("NuxtLink");
 </script>
 
 <template>
-  <component :is="link ? NuxtLink : 'div'" :to="link ? `/members/${member.id}` : undefined" class="flex min-w-0 flex-1 items-center gap-3" :title="member.id">
+  <component :is="link ? NuxtLink : 'div'" :to="link ? `/members/${member.id}` : undefined" class="flex min-h-9 min-w-0 flex-1 items-center gap-3" :title="member.id">
     <UAvatar :src="member.avatarUrl || '/default_avatar.png'" :alt="member.displayName" :size="size ?? 'md'" />
     <div class="min-w-0">
       <p class="flex items-center gap-1 text-sm font-medium">

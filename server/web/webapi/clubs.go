@@ -69,14 +69,40 @@ func (h *handler) clubFromPath(w http.ResponseWriter, r *http.Request) (*databas
 	return club, true
 }
 
+// listPinnedClubs lists the pinned clubs of the user in their order.
 func (h *handler) listPinnedClubs(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
 		return
 	}
+	h.writePinnedClubs(w, r, session.UserID)
+}
+
+type pinnedClubsOrder struct {
+	ClubIDs []string `json:"clubIds"`
+}
+
+// orderPinnedClubs saves the order of the pinned clubs, as the user dragged them in the sidebar.
+func (h *handler) orderPinnedClubs(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	var body pinnedClubsOrder
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if err := h.DB.SetDiscordUserPinnedClubOrder(r.Context(), session.UserID, body.ClubIDs); err != nil {
+		writeServerError(w, r, "Failed to save the order of the pinned clubs", err)
+		return
+	}
+	h.writePinnedClubs(w, r, session.UserID)
+}
+
+func (h *handler) writePinnedClubs(w http.ResponseWriter, r *http.Request, userID string) {
 	ctx := r.Context()
 
-	pinned, err := h.DB.GetDiscordUserPinnedClubs(ctx, session.UserID)
+	pinned, err := h.DB.GetDiscordUserPinnedClubs(ctx, userID)
 	if err != nil {
 		writeServerError(w, r, "Failed to load pinned clubs", err)
 		return
@@ -99,9 +125,6 @@ func (h *handler) listPinnedClubs(w http.ResponseWriter, r *http.Request) {
 			AvatarURL: server.ImageURL(club.Club.AvatarURL, 48),
 		})
 	}
-	slices.SortFunc(clubs, func(a, b clubSummary) int {
-		return compareFold(a.Name, b.Name)
-	})
 	writeJSON(w, http.StatusOK, clubs)
 }
 

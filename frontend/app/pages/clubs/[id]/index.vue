@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import type { ClubDetail, ClubOverview } from "~/types/clubs";
+import type { ClubOverview } from "~/types/clubs";
 
 definePageMeta({ auth: true });
 
 const route = useRoute();
-const toast = useToast();
-const { refresh: refreshPinned } = usePinnedClubs();
 const club = inject(clubKey, ref(null));
 const clubId = computed(() => String(route.params.id));
 
@@ -41,20 +39,6 @@ const months = computed(() => {
   return result;
 });
 const hasRecentCheckIns = computed(() => months.value.some((m) => m.checkIns > 0));
-
-const saving = ref<"" | "pinned" | "autoEventImport">("");
-async function save(field: "pinned" | "autoEventImport", value: boolean) {
-  saving.value = field;
-  try {
-    club.value = await api<ClubDetail>(`/clubs/${clubId.value}`, { method: "PATCH", body: { [field]: value } });
-    if (field === "pinned") await refreshPinned();
-    toast.add({ title: "Settings saved", icon: "i-lucide-check", color: "success" });
-  } catch (err) {
-    toast.add({ title: "Could not save the settings", description: errorMessage(err), color: "error" });
-  } finally {
-    saving.value = "";
-  }
-}
 </script>
 
 <template>
@@ -177,27 +161,5 @@ async function save(field: "pinned" | "autoEventImport", value: boolean) {
         </div>
       </UCard>
     </div>
-
-    <UCard v-if="club">
-      <template #header>
-        <h2 class="font-semibold">Settings</h2>
-      </template>
-      <div class="flex flex-col gap-4">
-        <USwitch
-          :model-value="club.pinned"
-          :loading="saving === 'pinned'"
-          label="Pinned"
-          description="Keep this club at the top of your clubs and in the sidebar."
-          @update:model-value="save('pinned', $event)"
-        />
-        <USwitch
-          :model-value="club.autoEventImport"
-          :loading="saving === 'autoEventImport'"
-          label="Auto event import"
-          description="Import new and updated events of this club regularly."
-          @update:model-value="save('autoEventImport', $event)"
-        />
-      </div>
-    </UCard>
   </div>
 </template>
