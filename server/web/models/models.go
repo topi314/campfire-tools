@@ -25,7 +25,6 @@ func NewClub(club database.ClubWithCreator) Club {
 		LastAutoEventImportedAt:      club.Club.LastAutoEventImportedAt,
 		UnavailableAt:                club.Club.UnavailableAt,
 		ImportedAt:                   club.Club.ImportedAt,
-		URL:                          fmt.Sprintf("/tracker/club/%s", club.Club.ID),
 	}
 
 	if len(club.Club.RawJSON) > 0 {
@@ -52,7 +51,6 @@ type Club struct {
 	// UnavailableAt is set when Campfire no longer returns the club; auto import skips it.
 	UnavailableAt *time.Time `json:"unavailableAt"`
 	ImportedAt    time.Time  `json:"importedAt"`
-	URL           string     `json:"-"`
 	Address       string     `json:"address"`
 	Location      string     `json:"location"`
 	MapURL        string     `json:"mapUrl"`
@@ -84,7 +82,6 @@ func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
 	return Event{
 		ID:            event.ID,
 		Name:          event.Name,
-		URL:           fmt.Sprintf("/tracker/event/%s", event.ID),
 		CoverPhotoURL: ImageURL(event.CoverPhotoURL, iconSize),
 		ClubAvatarURL: clubAvatarURL,
 		Creator: Member{
@@ -122,7 +119,6 @@ func NewEventWithCreator(event database.EventWithCreator, clubAvatarURL string) 
 type Event struct {
 	ID                           string    `json:"id"`
 	Name                         string    `json:"name"`
-	URL                          string    `json:"-"`
 	CoverPhotoURL                string    `json:"coverPhotoUrl"`
 	ClubAvatarURL                string    `json:"clubAvatarUrl"`
 	Details                      string    `json:"details"`
@@ -226,20 +222,7 @@ func NewMember(member database.Member, clubID string, iconSize int) Member {
 		Username:    member.Username,
 		DisplayName: displayName,
 		AvatarURL:   ImageURL(member.AvatarURL, iconSize),
-		URL:         clubMemberURL(clubID, member.ID),
-		ProfileURL:  memberProfileURL(member.ID),
 	}
-}
-
-func memberProfileURL(memberID string) string {
-	return fmt.Sprintf("/tracker/members/%s", memberID)
-}
-
-func clubMemberURL(clubID, memberID string) string {
-	if clubID != "" {
-		return fmt.Sprintf("/tracker/club/%s/member/%s", clubID, memberID)
-	}
-	return memberProfileURL(memberID)
 }
 
 func NewMemberFromCampfire(member campfire.Member, clubID string, iconSize int) Member {
@@ -251,8 +234,6 @@ func NewMemberFromCampfire(member campfire.Member, clubID string, iconSize int) 
 		IsCommunityAmbassador: slices.ContainsFunc(member.Badges, func(badge campfire.Badge) bool {
 			return badge.Alias == "PGO_COMMUNITY_AMBASSADOR"
 		}),
-		URL:        clubMemberURL(clubID, member.ID),
-		ProfileURL: memberProfileURL(member.ID),
 	}
 }
 
@@ -271,8 +252,6 @@ func NewImportedMember(member database.Member, iconSize int) Member {
 		Username:    member.Username,
 		DisplayName: displayName,
 		AvatarURL:   ImageURL(member.AvatarURL, iconSize),
-		URL:         memberProfileURL(member.ID),
-		ProfileURL:  memberProfileURL(member.ID),
 	}
 
 	if len(member.RawJSON) > 0 && string(member.RawJSON) != "{}" {
@@ -298,8 +277,6 @@ type Member struct {
 	DisplayName           string `json:"displayName"`
 	AvatarURL             string `json:"avatarUrl"`
 	IsCommunityAmbassador bool   `json:"isCommunityAmbassador"`
-	URL                   string `json:"-"`
-	ProfileURL            string `json:"-"`
 }
 
 type Badge struct {
@@ -366,51 +343,13 @@ type TopEvent struct {
 	CheckInRate float64 `json:"checkInRate"`
 }
 
-func NewRaffle(raffle database.Raffle) Raffle {
-	return Raffle{
-		ID:            raffle.ID,
-		Title:         raffle.Title,
-		UserID:        raffle.UserID,
-		Events:        raffle.Events,
-		WinnerCount:   raffle.WinnerCount,
-		OnlyCheckedIn: raffle.OnlyCheckedIn,
-		SingleEntry:   raffle.SingleEntry,
-		CreatedAt:     raffle.CreatedAt,
-		URL:           "/raffle/" + raffle.Token,
-	}
-}
-
-type Raffle struct {
-	ID            int       `json:"id"`
-	Title         string    `json:"title"`
-	UserID        string    `json:"userId"`
-	Events        []string  `json:"events"`
-	WinnerCount   int       `json:"winnerCount"`
-	OnlyCheckedIn bool      `json:"onlyCheckedIn"`
-	SingleEntry   bool      `json:"singleEntry"`
-	CreatedAt     time.Time `json:"createdAt"`
-	URL           string    `json:"-"`
-}
-
 func NewWinner(winner database.RaffleWinnerWithMember, clubID, raffleToken string) Winner {
-	var confirmURL string
-	var unconfirmURL string
-	if clubID != "" {
-		confirmURL = fmt.Sprintf("/tracker/club/%s/raffle/%s/confirm/%s", clubID, raffleToken, winner.Member.ID)
-		unconfirmURL = fmt.Sprintf("/tracker/club/%s/raffle/%s/unconfirm/%s", clubID, raffleToken, winner.Member.ID)
-	} else {
-		confirmURL = fmt.Sprintf("/raffle/%s/confirm/%s", raffleToken, winner.Member.ID)
-		unconfirmURL = fmt.Sprintf("/raffle/%s/unconfirm/%s", raffleToken, winner.Member.ID)
-	}
-
 	view := Winner{
-		Member:       NewMember(winner.Member, clubID, 32),
-		Accepted:     winner.Accepted,
-		CheckIns:     winner.CheckIns,
-		Confirmed:    winner.Confirmed,
-		Previous:     winner.Past,
-		ConfirmURL:   confirmURL,
-		UnconfirmURL: unconfirmURL,
+		Member:    NewMember(winner.Member, clubID, 32),
+		Accepted:  winner.Accepted,
+		CheckIns:  winner.CheckIns,
+		Confirmed: winner.Confirmed,
+		Previous:  winner.Past,
 	}
 	if winner.ConfirmedAt.Valid {
 		view.HasConfirmedAt = true
@@ -438,8 +377,6 @@ type Winner struct {
 	Marker         DiscordUser `json:"marker"`
 	HasMarker      bool        `json:"hasMarker"`
 	Previous       bool        `json:"previous"`
-	ConfirmURL     string      `json:"-"`
-	UnconfirmURL   string      `json:"-"`
 }
 
 func NewToken(token database.CampfireToken) Token {
@@ -456,36 +393,6 @@ type Token struct {
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Email     string    `json:"email"`
-}
-
-func NewClubImportJob(job database.ClubImportJobWithClub) ClubImportJob {
-	return ClubImportJob{
-		ID: job.ClubImportJob.ID,
-		Club: NewClub(database.ClubWithCreator{
-			Club: job.Club,
-			Member: database.Member{
-				ID:      job.Club.CreatorID,
-				RawJSON: []byte("{}"),
-			},
-		}),
-		CreatedAt:   job.CreatedAt,
-		CompletedAt: job.CompletedAt,
-		LastTriedAt: job.LastTriedAt,
-		Status:      string(job.Status),
-		State:       job.State.V,
-		Error:       job.Error,
-	}
-}
-
-type ClubImportJob struct {
-	ID          int                         `json:"id"`
-	Club        Club                        `json:"club"`
-	CreatedAt   time.Time                   `json:"createdAt"`
-	CompletedAt time.Time                   `json:"completedAt"`
-	LastTriedAt time.Time                   `json:"lastTriedAt"`
-	Status      string                      `json:"status"`
-	State       database.ClubImportJobState `json:"state"`
-	Error       string                      `json:"error"`
 }
 
 func EventMapURL(location string, address string) string {
@@ -560,9 +467,6 @@ func LiveImageURL(imageURL string) string {
 func NewReward(reward database.Reward) Reward {
 	return Reward{
 		ID:            reward.ID,
-		URL:           fmt.Sprintf("/tracker/rewards/%d", reward.ID),
-		CodesURL:      fmt.Sprintf("/tracker/rewards/%d/codes", reward.ID),
-		EditURL:       fmt.Sprintf("/tracker/rewards/%d/edit", reward.ID),
 		Name:          reward.Name,
 		Description:   reward.Description,
 		Archived:      reward.ArchivedAt != nil,
@@ -573,9 +477,6 @@ func NewReward(reward database.Reward) Reward {
 
 type Reward struct {
 	ID            int    `json:"id"`
-	URL           string `json:"-"`
-	CodesURL      string `json:"-"`
-	EditURL       string `json:"-"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
 	Archived      bool   `json:"archived"`

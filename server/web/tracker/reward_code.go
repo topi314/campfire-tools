@@ -13,18 +13,6 @@ import (
 	"github.com/topi314/campfire-tools/server/web/models"
 )
 
-// TrackerRewardCodeVars is only rendered by the template, never as JSON. The json:"-" tags keep the id fields of the
-// embedded models from clashing.
-type TrackerRewardCodeVars struct {
-	models.Reward     `json:"-"`
-	models.RewardCode `json:"-"`
-	BackURL           string
-	MarkAsUsedURL     string
-	MarkAsUnusedURL   string
-	URL               string
-	RewardCodeURL     string
-}
-
 func (h *handler) TrackerRewardCodeQR(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	session := auth.GetSession(r)

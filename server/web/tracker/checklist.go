@@ -50,12 +50,10 @@ func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) [
 			events = append(events, models.Event{
 				ID:   eventID,
 				Name: eventID,
-				URL:  "/event/" + eventID,
 			})
 			continue
 		}
 		event := models.NewEvent(dbEvent.Event, 32, "")
-		event.URL = "/event/" + event.ID
 		events = append(events, event)
 	}
 	return events

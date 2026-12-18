@@ -252,7 +252,6 @@ func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from 
 			Event: models.Event{
 				ID:            biggestEvent.ID,
 				Name:          biggestEvent.Name,
-				URL:           fmt.Sprintf("/tracker/event/%s", biggestEvent.ID),
 				CoverPhotoURL: models.ImageURL(biggestEvent.CoverPhotoURL, 60),
 			},
 			Accepted:    biggestEvent.Accepted,

@@ -134,9 +134,6 @@ func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, ev
 		eg.Go(func() error {
 			if dbEvent, err := h.DB.GetEvent(egCtx, eventID); err == nil {
 				event := models.NewEvent(dbEvent.Event, 32, "")
-				if clubID == "" {
-					event.URL = fmt.Sprintf("/event/%s", event.ID)
-				}
 				results[i] = event
 				return nil
 			}
@@ -154,11 +151,6 @@ func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, ev
 				Time:                         event.EventTime,
 				EndTime:                      event.EventEndTime,
 				CreatedByCommunityAmbassador: event.CreatedByCommunityAmbassador,
-			}
-			if clubID != "" {
-				renderEvent.URL = fmt.Sprintf("/tracker/event/%s", renderEvent.ID)
-			} else {
-				renderEvent.URL = fmt.Sprintf("/event/%s", renderEvent.ID)
 			}
 			results[i] = renderEvent
 			return nil
