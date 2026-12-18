@@ -13,28 +13,29 @@ import (
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"golang.org/x/sync/errgroup"
 )
 
-func NewWinner(winner database.RaffleWinnerWithMember, clubID, raffleToken string) Winner {
+func NewWinner(winner dbsqlc.GetRaffleWinnersRow, clubID, raffleToken string) Winner {
 	view := Winner{
 		Member:    NewMember(winner.Member, clubID, 32),
-		Accepted:  winner.Accepted,
-		CheckIns:  winner.CheckIns,
-		Confirmed: winner.Confirmed,
-		Previous:  winner.Past,
+		Accepted:  int(winner.Accepted),
+		CheckIns:  int(winner.CheckIns),
+		Confirmed: winner.RaffleWinner.Confirmed,
+		Previous:  winner.RaffleWinner.Past,
 	}
-	if winner.ConfirmedAt.Valid {
+	if winner.RaffleWinner.ConfirmedAt != nil {
 		view.HasConfirmedAt = true
-		view.ConfirmedAt = winner.ConfirmedAt.Time
+		view.ConfirmedAt = *winner.RaffleWinner.ConfirmedAt
 	}
-	if winner.MarkerID.Valid {
+	if winner.MarkerID != nil {
 		view.HasMarker = true
 		view.Marker = NewDiscordUser(database.DiscordUser{
-			ID:          winner.MarkerID.String,
-			Username:    winner.MarkerUsername.String,
-			DisplayName: winner.MarkerDisplayName.String,
-			AvatarURL:   winner.MarkerAvatarURL.String,
+			ID:          *winner.MarkerID,
+			Username:    optString(winner.MarkerUsername),
+			DisplayName: optString(winner.MarkerDisplayName),
+			AvatarURL:   optString(winner.MarkerAvatarUrl),
 		})
 	}
 	return view
@@ -60,7 +61,7 @@ type RaffleNotice struct {
 	Gone   bool
 }
 
-func (h *handler) raffleWinners(ctx context.Context, raffle database.Raffle, pastWinners []database.RaffleWinnerWithMember) ([]campfire.Member, error) {
+func (h *handler) raffleWinners(ctx context.Context, raffle database.Raffle, pastWinners []database.RaffleWinner) ([]campfire.Member, error) {
 	var blockedMemberIDs []string
 	if raffle.UserID != "" {
 		var err error
@@ -109,7 +110,7 @@ func (h *handler) raffleWinners(ctx context.Context, raffle database.Raffle, pas
 				}
 
 				// Confirmed winners stay out. Current winners are locked so another draw cannot pick them.
-				if slices.ContainsFunc(pastWinners, func(pastWinner database.RaffleWinnerWithMember) bool {
+				if slices.ContainsFunc(pastWinners, func(pastWinner database.RaffleWinner) bool {
 					return winnerLocked(pastWinner, rsvpStatus.UserID)
 				}) {
 					continue
@@ -185,7 +186,7 @@ func (h *handler) processRaffleWinners(ctx context.Context, raffleID int, winner
 		for _, winner := range winners {
 			winnerIDs = append(winnerIDs, winner.ID)
 		}
-		if err := h.DB.InsertRaffleWinners(ctx, raffleID, winnerIDs); err != nil {
+		if err := h.DB.InsertRaffleWinners(ctx, dbsqlc.InsertRaffleWinnersParams{ID: raffleID, WinnerMemberIds: winnerIDs}); err != nil {
 			return err
 		}
 	}
@@ -193,8 +194,8 @@ func (h *handler) processRaffleWinners(ctx context.Context, raffleID int, winner
 	return nil
 }
 
-func winnerLocked(winner database.RaffleWinnerWithMember, memberID string) bool {
-	if winner.Member.ID != memberID {
+func winnerLocked(winner database.RaffleWinner, memberID string) bool {
+	if winner.MemberID != memberID {
 		return false
 	}
 	if winner.Confirmed {
@@ -204,33 +205,36 @@ func winnerLocked(winner database.RaffleWinnerWithMember, memberID string) bool 
 }
 
 func (h *handler) raffleConfirmNotice(ctx context.Context, raffleID int, memberID string) RaffleNotice {
-	state, err := h.DB.GetRaffleConfirmState(ctx, raffleID, memberID)
-	if err != nil || state == nil {
+	state, err := h.DB.GetRaffleConfirmState(ctx, dbsqlc.GetRaffleConfirmStateParams{ID: raffleID, WinnerMemberID: memberID})
+	if err != nil {
 		return RaffleNotice{Person: "This winner", Gone: true}
 	}
 	notice := RaffleNotice{Person: state.DisplayName}
 	if state.DisplayName == "" {
 		notice.Person = "This winner"
 	}
-	if !state.Confirmed.Valid || !state.Confirmed.Bool {
+	if state.Confirmed == nil || !*state.Confirmed {
 		notice.Gone = true
 		return notice
 	}
-	if state.MarkerName.Valid {
-		notice.Marker = state.MarkerName.String
+	// The display name of who confirmed, or their username when it is empty.
+	if state.MarkerDisplayName != nil && *state.MarkerDisplayName != "" {
+		notice.Marker = *state.MarkerDisplayName
+	} else if state.MarkerUsername != nil {
+		notice.Marker = *state.MarkerUsername
 	}
-	if state.ConfirmedAt.Valid {
-		notice.At = state.ConfirmedAt.Time
+	if state.ConfirmedAt != nil {
+		notice.At = *state.ConfirmedAt
 		notice.HasAt = true
 	}
 	return notice
 }
 
-func splitRaffleWinners(rows []database.RaffleWinnerWithMember, clubID, token string) (current, confirmed, past []Winner) {
+func splitRaffleWinners(rows []dbsqlc.GetRaffleWinnersRow, clubID, token string) (current, confirmed, past []Winner) {
 	for _, row := range rows {
 		winner := NewWinner(row, clubID, token)
 		switch {
-		case row.Past:
+		case row.RaffleWinner.Past:
 			past = append(past, winner)
 		default:
 			current = append(current, winner)
@@ -316,7 +320,7 @@ func (h *handler) drawRaffle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.DB.RunRaffleDraw(ctx, raffle.ID, func(existing []database.RaffleWinnerWithMember) ([]string, error) {
+	if err := h.DB.RunRaffleDraw(ctx, raffle.ID, func(existing []database.RaffleWinner) ([]string, error) {
 		winners, err := h.raffleWinners(ctx, *raffle, existing)
 		if err != nil {
 			return nil, err
@@ -356,12 +360,16 @@ func (h *handler) confirmRaffleWinner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	memberID := strings.TrimSpace(r.PathValue("member_id"))
-	updated, err := h.DB.ConfirmRaffleWinner(ctx, raffle.ID, memberID, auth.GetSession(r).UserID)
+	updated, err := h.DB.ConfirmRaffleWinner(ctx, dbsqlc.ConfirmRaffleWinnerParams{
+		UserID:         auth.GetSession(r).UserID,
+		ID:             raffle.ID,
+		WinnerMemberID: memberID,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to confirm the winner", err)
 		return
 	}
-	if !updated {
+	if updated == 0 {
 		notice := h.raffleConfirmNotice(ctx, raffle.ID, memberID)
 		message := notice.Person + " is no longer a current winner"
 		if !notice.Gone {
@@ -381,9 +389,20 @@ func (h *handler) unconfirmRaffleWinner(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if _, err := h.DB.UnconfirmRaffleWinner(r.Context(), raffle.ID, strings.TrimSpace(r.PathValue("member_id"))); err != nil {
+	if _, err := h.DB.UnconfirmRaffleWinner(r.Context(), dbsqlc.UnconfirmRaffleWinnerParams{
+		ID:             raffle.ID,
+		WinnerMemberID: strings.TrimSpace(r.PathValue("member_id")),
+	}); err != nil {
 		writeServerError(w, r, "Failed to unmark the winner", err)
 		return
 	}
 	h.writeRaffleLive(w, r, raffle)
+}
+
+// optString returns the string or "" for nil, for nullable columns of LEFT JOINs.
+func optString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

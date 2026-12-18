@@ -2,7 +2,6 @@ package webapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,10 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lib/pq"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -66,14 +67,22 @@ func (h *handler) insertRaffle(ctx context.Context, raffle database.Raffle) (dat
 		}
 		raffle.Token = token
 
-		id, err := h.DB.InsertRaffle(ctx, raffle)
+		id, err := h.DB.InsertRaffle(ctx, dbsqlc.InsertRaffleParams{
+			Token:         raffle.Token,
+			UserID:        raffle.UserID,
+			Title:         raffle.Title,
+			Events:        raffle.Events,
+			WinnerCount:   raffle.WinnerCount,
+			OnlyCheckedIn: raffle.OnlyCheckedIn,
+			SingleEntry:   raffle.SingleEntry,
+		})
 		if err == nil {
 			raffle.ID = id
 			return raffle, nil
 		}
 
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			lastErr = err
 			continue
 		}
@@ -88,7 +97,7 @@ func (h *handler) insertRaffle(ctx context.Context, raffle database.Raffle) (dat
 func (h *handler) getAuthorizedRaffle(ctx context.Context, r *http.Request, token string) (int, *database.Raffle, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return 0, nil, sql.ErrNoRows
+		return 0, nil, pgx.ErrNoRows
 	}
 
 	raffle, err := h.DB.GetRaffleByToken(ctx, token)
@@ -99,18 +108,18 @@ func (h *handler) getAuthorizedRaffle(ctx context.Context, r *http.Request, toke
 	session := auth.GetSession(r)
 	if raffle.UserID != "" && raffle.UserID != session.UserID {
 		if session.UserID == "" {
-			return 0, nil, sql.ErrNoRows
+			return 0, nil, pgx.ErrNoRows
 		}
-		member, memberErr := h.DB.IsRaffleUser(ctx, raffle.ID, session.UserID)
+		member, memberErr := h.DB.IsRaffleUser(ctx, dbsqlc.IsRaffleUserParams{ID: raffle.ID, UserID: session.UserID})
 		if memberErr != nil {
 			return 0, nil, memberErr
 		}
 		if !member {
-			return 0, nil, sql.ErrNoRows
+			return 0, nil, pgx.ErrNoRows
 		}
 	}
 
-	return raffle.ID, raffle, nil
+	return raffle.ID, &raffle, nil
 }
 
 const raffleEventLimit = 50
@@ -255,7 +264,7 @@ func (h *handler) createRaffle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if session.UserID != "" {
-		if err = h.DB.AddRaffleUser(ctx, raffle.ID, session.UserID); err != nil {
+		if err = h.DB.AddRaffleUser(ctx, dbsqlc.AddRaffleUserParams{ID: raffle.ID, UserID: session.UserID}); err != nil {
 			writeServerError(w, r, "Failed to create raffle", err)
 			return
 		}
@@ -274,7 +283,7 @@ func (h *handler) createRaffle(w http.ResponseWriter, r *http.Request) {
 func (h *handler) loadRaffle(w http.ResponseWriter, r *http.Request) (*database.Raffle, bool) {
 	_, raffle, err := h.getAuthorizedRaffle(r.Context(), r, r.PathValue("token"))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Raffle not found")
 			return nil, false
 		}
@@ -310,7 +319,7 @@ func (h *handler) reloadRaffle(w http.ResponseWriter, r *http.Request, raffle *d
 		writeServerError(w, r, "Failed to get raffle", err)
 		return nil, false
 	}
-	return updated, true
+	return &updated, true
 }
 
 func (h *handler) getRaffle(w http.ResponseWriter, r *http.Request) {
@@ -339,7 +348,13 @@ func (h *handler) updateRaffle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Number of winners must be at least 1")
 		return
 	}
-	if err := h.DB.UpdateRaffleSettings(r.Context(), raffle.ID, title, req.WinnerCount, req.OnlyCheckedIn, req.SingleEntry); err != nil {
+	if err := h.DB.UpdateRaffleSettings(r.Context(), dbsqlc.UpdateRaffleSettingsParams{
+		Title:         title,
+		WinnerCount:   req.WinnerCount,
+		OnlyCheckedIn: req.OnlyCheckedIn,
+		SingleEntry:   req.SingleEntry,
+		ID:            raffle.ID,
+	}); err != nil {
 		writeServerError(w, r, "Failed to save the raffle", err)
 		return
 	}
@@ -358,18 +373,18 @@ func (h *handler) joinRaffle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	raffle, err := h.DB.GetRaffleByToken(ctx, strings.TrimSpace(r.PathValue("token")))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Raffle not found")
 			return
 		}
 		writeServerError(w, r, "Failed to get raffle", err)
 		return
 	}
-	if err = h.DB.AddRaffleUser(ctx, raffle.ID, session.UserID); err != nil {
+	if err = h.DB.AddRaffleUser(ctx, dbsqlc.AddRaffleUserParams{ID: raffle.ID, UserID: session.UserID}); err != nil {
 		writeServerError(w, r, "Failed to open the raffle", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, newRaffleSummary(*raffle))
+	writeJSON(w, http.StatusOK, newRaffleSummary(raffle))
 }
 
 func (h *handler) addRaffleEvents(w http.ResponseWriter, r *http.Request) {
@@ -401,7 +416,7 @@ func (h *handler) addRaffleEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("A raffle can't have more than %d events, it would have %d", raffleEventLimit, count))
 		return
 	}
-	if err = h.DB.AppendRaffleEvents(ctx, raffle.ID, eventIDs); err != nil {
+	if err = h.DB.AppendRaffleEvents(ctx, dbsqlc.AppendRaffleEventsParams{EventIds: eventIDs, ID: raffle.ID}); err != nil {
 		writeServerError(w, r, "Failed to add events", err)
 		return
 	}
@@ -424,7 +439,7 @@ func (h *handler) removeRaffleEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Pick at least one event to remove")
 		return
 	}
-	if err := h.DB.RemoveRaffleEvents(r.Context(), raffle.ID, req.EventIDs); err != nil {
+	if err := h.DB.RemoveRaffleEvents(r.Context(), dbsqlc.RemoveRaffleEventsParams{EventIds: req.EventIDs, ID: raffle.ID}); err != nil {
 		writeServerError(w, r, "Failed to remove events", err)
 		return
 	}

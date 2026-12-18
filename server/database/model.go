@@ -1,10 +1,8 @@
 package database
 
 import (
-	"database/sql"
 	"time"
 
-	"github.com/lib/pq"
 	"github.com/topi314/campfire-tools/internal/xpgtype"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
@@ -111,48 +109,11 @@ type LiveEventMemberRSVP struct {
 	StatusRank  int    `db:"status_rank"`
 }
 
-type Raffle struct {
-	ID            int            `db:"raffle_id"`
-	Token         string         `db:"raffle_token"`
-	Title         string         `db:"raffle_title"`
-	UserID        string         `db:"raffle_user_id"`
-	Events        pq.StringArray `db:"raffle_events"`
-	WinnerCount   int            `db:"raffle_winner_count"`
-	OnlyCheckedIn bool           `db:"raffle_only_checked_in"`
-	SingleEntry   bool           `db:"raffle_single_entry"`
-	CreatedAt     time.Time      `db:"raffle_created_at"`
-}
+type Raffle = dbsqlc.Raffle
 
-type RaffleWinner struct {
-	RaffleID    int            `db:"raffle_winner_raffle_id"`
-	MemberID    string         `db:"raffle_winner_member_id"`
-	Confirmed   bool           `db:"raffle_winner_confirmed"`
-	Past        bool           `db:"raffle_winner_past"`
-	CreatedAt   time.Time      `db:"raffle_winner_created_at"`
-	ConfirmedBy sql.NullString `db:"raffle_winner_confirmed_by"`
-	ConfirmedAt sql.NullTime   `db:"raffle_winner_confirmed_at"`
-}
+type RaffleWinner = dbsqlc.RaffleWinner
 
-type RaffleWinnerWithMember struct {
-	RaffleWinner
-	Member
-	Accepted          int            `db:"accepted"`
-	CheckIns          int            `db:"check_ins"`
-	MarkerID          sql.NullString `db:"marker_id"`
-	MarkerUsername    sql.NullString `db:"marker_username"`
-	MarkerDisplayName sql.NullString `db:"marker_display_name"`
-	MarkerAvatarURL   sql.NullString `db:"marker_avatar_url"`
-}
-
-type Checklist struct {
-	ID            int            `db:"checklist_id"`
-	Token         string         `db:"checklist_token"`
-	Title         string         `db:"checklist_title"`
-	CreatedBy     sql.NullString `db:"checklist_created_by"`
-	OnlyCheckedIn bool           `db:"checklist_only_checked_in"`
-	Events        pq.StringArray `db:"checklist_events"`
-	CreatedAt     time.Time      `db:"checklist_created_at"`
-}
+type Checklist = dbsqlc.Checklist
 
 type DiscordUser = dbsqlc.DiscordUser
 

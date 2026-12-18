@@ -3,7 +3,6 @@ package webapi
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,8 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lib/pq"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -37,7 +38,7 @@ type ChecklistPerson struct {
 }
 
 func checklistIsPublic(checklist database.Checklist) bool {
-	return !checklist.CreatedBy.Valid || checklist.CreatedBy.String == ""
+	return checklist.CreatedBy == nil || *checklist.CreatedBy == ""
 }
 
 func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) []Event {
@@ -108,11 +109,7 @@ func (h *handler) resolveChecklistEventIDs(ctx context.Context, raw []string) ([
 	return uniqueStrings(ids), nil
 }
 
-func (h *handler) insertChecklist(ctx context.Context, checklist database.Checklist) (int, error) {
-	if checklist.Events == nil {
-		checklist.Events = pq.StringArray{}
-	}
-
+func (h *handler) insertChecklist(ctx context.Context, checklist dbsqlc.InsertChecklistParams) (int, error) {
 	var lastErr error
 	for range 3 {
 		token, err := newChecklistToken()
@@ -124,8 +121,8 @@ func (h *handler) insertChecklist(ctx context.Context, checklist database.Checkl
 		if err == nil {
 			return id, nil
 		}
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			lastErr = err
 			continue
 		}
@@ -137,9 +134,9 @@ func (h *handler) insertChecklist(ctx context.Context, checklist database.Checkl
 	return 0, lastErr
 }
 
-func checklistPersonFromRow(row database.ChecklistEntryRow) ChecklistPerson {
+func checklistPersonFromRow(row dbsqlc.GetChecklistEntriesRow) ChecklistPerson {
 	member := NewImportedMember(database.Member{
-		ID:          row.MemberID,
+		ID:          row.ID,
 		Username:    row.Username,
 		DisplayName: row.DisplayName,
 		AvatarURL:   row.AvatarURL,
@@ -148,21 +145,21 @@ func checklistPersonFromRow(row database.ChecklistEntryRow) ChecklistPerson {
 		Member:         member,
 		SearchDisplay:  strings.ToLower(member.DisplayName),
 		SearchUsername: strings.ToLower(member.Username),
-		Received:       row.Received,
-		CheckIns:       row.CheckIns,
+		Received:       row.ChecklistEntryReceived,
+		CheckIns:       int(row.CheckIns),
 	}
-	if row.ReceivedAt.Valid {
+	if row.ChecklistEntryReceivedAt != nil {
 		person.HasReceivedAt = true
-		person.ReceivedAt = row.ReceivedAt.Time
-		person.ReceivedAtUnix = row.ReceivedAt.Time.Unix()
+		person.ReceivedAt = *row.ChecklistEntryReceivedAt
+		person.ReceivedAtUnix = row.ChecklistEntryReceivedAt.Unix()
 	}
-	if row.MarkerID.Valid {
+	if row.MarkerID != nil {
 		person.HasMarker = true
 		person.Marker = NewDiscordUser(database.DiscordUser{
-			ID:          row.MarkerID.String,
-			Username:    row.MarkerUsername.String,
-			DisplayName: row.MarkerDisplayName.String,
-			AvatarURL:   row.MarkerAvatarURL.String,
+			ID:          *row.MarkerID,
+			Username:    optString(row.MarkerUsername),
+			DisplayName: optString(row.MarkerDisplayName),
+			AvatarURL:   optString(row.MarkerAvatarUrl),
 		})
 	}
 	return person
@@ -199,12 +196,19 @@ func checklistPathID(r *http.Request) int {
 func (h *handler) checklistByPath(ctx context.Context, r *http.Request) (*database.Checklist, error) {
 	value := strings.TrimSpace(r.PathValue("checklist_id"))
 	if value == "" {
-		return nil, sql.ErrNoRows
+		return nil, pgx.ErrNoRows
 	}
-	if _, err := strconv.Atoi(value); err == nil {
-		return h.DB.GetChecklistByID(ctx, checklistPathID(r))
+	var checklist database.Checklist
+	var err error
+	if _, convErr := strconv.Atoi(value); convErr == nil {
+		checklist, err = h.DB.GetChecklistByID(ctx, checklistPathID(r))
+	} else {
+		checklist, err = h.DB.GetChecklistByToken(ctx, value)
 	}
-	return h.DB.GetChecklistByToken(ctx, value)
+	if err != nil {
+		return nil, err
+	}
+	return &checklist, nil
 }
 
 type checklistSummary struct {
@@ -265,12 +269,12 @@ func (h *handler) listChecklists(w http.ResponseWriter, r *http.Request) {
 	out := make([]checklistSummary, len(rows))
 	for i, row := range rows {
 		out[i] = checklistSummary{
-			ID:        row.ID,
-			Token:     row.Token,
-			Title:     row.Title,
-			Received:  row.Received,
-			Total:     row.Total,
-			CreatedAt: row.CreatedAt,
+			ID:        row.Checklist.ID,
+			Token:     row.Checklist.Token,
+			Title:     row.Checklist.Title,
+			Received:  int(row.Received),
+			Total:     int(row.Total),
+			CreatedAt: row.Checklist.CreatedAt,
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -304,9 +308,9 @@ func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checklistID, err := h.insertChecklist(ctx, database.Checklist{
+	checklistID, err := h.insertChecklist(ctx, dbsqlc.InsertChecklistParams{
 		Title:         title,
-		CreatedBy:     sql.NullString{String: session.UserID, Valid: true},
+		CreatedBy:     &session.UserID,
 		OnlyCheckedIn: req.OnlyCheckedIn,
 		Events:        eventIDs,
 	})
@@ -314,7 +318,7 @@ func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to create checklist", err)
 		return
 	}
-	if err = h.DB.AddChecklistUser(ctx, checklistID, session.UserID); err != nil {
+	if err = h.DB.AddChecklistUser(ctx, dbsqlc.AddChecklistUserParams{ID: checklistID, UserID: session.UserID}); err != nil {
 		writeServerError(w, r, "Failed to create checklist", err)
 		return
 	}
@@ -324,7 +328,7 @@ func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The page loads the people again, so a failed import only shows up there.
-	if err = h.refreshChecklistEvents(ctx, *checklist); err != nil {
+	if err = h.refreshChecklistEvents(ctx, checklist); err != nil {
 		slog.ErrorContext(ctx, "Failed to import checklist people", slog.Any("err", err))
 	}
 	writeJSON(w, http.StatusCreated, checklistSummary{
@@ -345,14 +349,14 @@ func (h *handler) loadChecklist(w http.ResponseWriter, r *http.Request) (*databa
 	ctx := r.Context()
 	checklist, err := h.checklistByPath(ctx, r)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Checklist not found")
 			return nil, "", false
 		}
 		writeServerError(w, r, "Failed to get checklist", err)
 		return nil, "", false
 	}
-	member, err := h.DB.IsChecklistUser(ctx, checklist.ID, session.UserID)
+	member, err := h.DB.IsChecklistUser(ctx, dbsqlc.IsChecklistUserParams{ID: checklist.ID, UserID: session.UserID})
 	if err != nil {
 		writeServerError(w, r, "Failed to get checklist", err)
 		return nil, "", false
@@ -437,14 +441,14 @@ func (h *handler) joinChecklist(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	checklist, err := h.DB.GetChecklistByToken(ctx, strings.TrimSpace(r.PathValue("checklist_id")))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Checklist not found")
 			return
 		}
 		writeServerError(w, r, "Failed to get checklist", err)
 		return
 	}
-	if err = h.DB.AddChecklistUser(ctx, checklist.ID, session.UserID); err != nil {
+	if err = h.DB.AddChecklistUser(ctx, dbsqlc.AddChecklistUserParams{ID: checklist.ID, UserID: session.UserID}); err != nil {
 		writeServerError(w, r, "Failed to open the checklist", err)
 		return
 	}
@@ -467,7 +471,7 @@ func (h *handler) toggleChecklistEntry(w http.ResponseWriter, r *http.Request) {
 	memberID := strings.TrimSpace(r.PathValue("member_id"))
 
 	if !req.Received {
-		if err := h.DB.UnmarkChecklistEntryReceived(ctx, checklist.ID, memberID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err := h.DB.UnmarkChecklistEntryReceived(ctx, dbsqlc.UnmarkChecklistEntryReceivedParams{ID: checklist.ID, EntryMemberID: memberID}); err != nil {
 			writeServerError(w, r, "Failed to update the checklist", err)
 			return
 		}
@@ -475,20 +479,26 @@ func (h *handler) toggleChecklistEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.DB.MarkChecklistEntryReceived(ctx, checklist.ID, memberID, userID, time.Now())
+	now := time.Now()
+	updated, err := h.DB.MarkChecklistEntryReceived(ctx, dbsqlc.MarkChecklistEntryReceivedParams{
+		ID:            checklist.ID,
+		EntryMemberID: memberID,
+		UserID:        userID,
+		ReceivedAt:    &now,
+	})
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "This person is not on the checklist")
 			return
 		}
 		writeServerError(w, r, "Failed to update the checklist", err)
 		return
 	}
-	if !updated {
+	if updated == 0 {
 		message := "This person was already marked"
 		if rows, err := h.DB.GetChecklistEntries(ctx, checklist.ID); err == nil {
 			for _, row := range rows {
-				if row.MemberID != memberID || !row.Received {
+				if row.ID != memberID || !row.ChecklistEntryReceived {
 					continue
 				}
 				person := checklistPersonFromRow(row)
@@ -520,7 +530,7 @@ func (h *handler) updateChecklist(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, titleErr)
 		return
 	}
-	if err := h.DB.UpdateChecklistSettings(ctx, checklist.ID, title, req.OnlyCheckedIn); err != nil {
+	if err := h.DB.UpdateChecklistSettings(ctx, dbsqlc.UpdateChecklistSettingsParams{Title: title, OnlyCheckedIn: req.OnlyCheckedIn, ID: checklist.ID}); err != nil {
 		writeServerError(w, r, "Failed to save the checklist", err)
 		return
 	}
@@ -552,11 +562,11 @@ func (h *handler) addChecklistEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Failed to fetch events: "+err.Error())
 		return
 	}
-	if countUniqueEventIDs([]string(checklist.Events), eventIDs) > checklistEventLimit {
+	if countUniqueEventIDs(checklist.Events, eventIDs) > checklistEventLimit {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("A checklist can include at most %d events", checklistEventLimit))
 		return
 	}
-	if err = h.DB.AppendChecklistEvents(ctx, checklist.ID, eventIDs); err != nil {
+	if err = h.DB.AppendChecklistEvents(ctx, dbsqlc.AppendChecklistEventsParams{EventIds: eventIDs, ID: checklist.ID}); err != nil {
 		writeServerError(w, r, "Failed to add events", err)
 		return
 	}
@@ -576,7 +586,7 @@ func (h *handler) removeChecklistEvents(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "Pick at least one event to remove")
 		return
 	}
-	if err := h.DB.RemoveChecklistEvents(r.Context(), checklist.ID, req.EventIDs); err != nil {
+	if err := h.DB.RemoveChecklistEvents(r.Context(), dbsqlc.RemoveChecklistEventsParams{EventIds: req.EventIDs, ID: checklist.ID}); err != nil {
 		writeServerError(w, r, "Failed to remove events", err)
 		return
 	}
@@ -585,7 +595,7 @@ func (h *handler) removeChecklistEvents(w http.ResponseWriter, r *http.Request) 
 		writeServerError(w, r, "Failed to load checklist", err)
 		return
 	}
-	h.writeChecklist(w, r, *updated, "")
+	h.writeChecklist(w, r, updated, "")
 }
 
 // writeRefreshedChecklist reads the checklist after a change and imports the people of its events.
@@ -597,9 +607,9 @@ func (h *handler) writeRefreshedChecklist(w http.ResponseWriter, r *http.Request
 		return
 	}
 	syncErr := ""
-	if err = h.refreshChecklistEvents(ctx, *updated); err != nil {
+	if err = h.refreshChecklistEvents(ctx, updated); err != nil {
 		slog.ErrorContext(ctx, "Failed to import checklist people", slog.Any("err", err))
 		syncErr = "Failed to import people from the events"
 	}
-	h.writeChecklist(w, r, *updated, syncErr)
+	h.writeChecklist(w, r, updated, syncErr)
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const raffleBlockedSearchLimit = 100
@@ -56,15 +57,15 @@ func (h *handler) setRaffleBlock(w http.ResponseWriter, r *http.Request, block b
 			writeServerError(w, r, "Failed to block the member", err)
 			return
 		}
-		if err := h.DB.AddDiscordUserRaffleBlockedMember(ctx, raffle.UserID, memberID); err != nil {
+		if err := h.DB.AddDiscordUserRaffleBlockedMember(ctx, dbsqlc.AddDiscordUserRaffleBlockedMemberParams{UserID: raffle.UserID, BlockedMemberID: memberID}); err != nil {
 			writeServerError(w, r, "Failed to block the member", err)
 			return
 		}
-		if err := h.DB.DeleteCurrentRaffleWinner(ctx, raffle.ID, memberID); err != nil {
+		if err := h.DB.DeleteCurrentRaffleWinner(ctx, dbsqlc.DeleteCurrentRaffleWinnerParams{ID: raffle.ID, WinnerMemberID: memberID}); err != nil {
 			writeServerError(w, r, "Failed to block the member", err)
 			return
 		}
-	} else if err := h.DB.RemoveDiscordUserRaffleBlockedMember(ctx, raffle.UserID, memberID); err != nil {
+	} else if err := h.DB.RemoveDiscordUserRaffleBlockedMember(ctx, dbsqlc.RemoveDiscordUserRaffleBlockedMemberParams{UserID: raffle.UserID, BlockedMemberID: memberID}); err != nil {
 		writeServerError(w, r, "Failed to unblock the member", err)
 		return
 	}
@@ -174,7 +175,7 @@ func (h *handler) addToBlocklist(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to block the member", err)
 		return
 	}
-	if err := h.DB.AddDiscordUserRaffleBlockedMember(ctx, session.UserID, memberID); err != nil {
+	if err := h.DB.AddDiscordUserRaffleBlockedMember(ctx, dbsqlc.AddDiscordUserRaffleBlockedMemberParams{UserID: session.UserID, BlockedMemberID: memberID}); err != nil {
 		writeServerError(w, r, "Failed to block the member", err)
 		return
 	}
@@ -187,7 +188,7 @@ func (h *handler) removeFromBlocklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	memberID := strings.TrimSpace(r.PathValue("member_id"))
-	if err := h.DB.RemoveDiscordUserRaffleBlockedMember(r.Context(), session.UserID, memberID); err != nil {
+	if err := h.DB.RemoveDiscordUserRaffleBlockedMember(r.Context(), dbsqlc.RemoveDiscordUserRaffleBlockedMemberParams{UserID: session.UserID, BlockedMemberID: memberID}); err != nil {
 		writeServerError(w, r, "Failed to unblock the member", err)
 		return
 	}
