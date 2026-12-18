@@ -22,8 +22,8 @@ HAVING COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') > 0
 `
 
 type GetClubMemberCheckInCountsRow struct {
-	MemberID string `db:"event_rsvp_member_id"`
-	CheckIns int    `db:"check_ins"`
+	MemberID string
+	CheckIns int
 }
 
 func (q *Queries) GetClubMemberCheckInCounts(ctx context.Context, eventClubID string) ([]GetClubMemberCheckInCountsRow, error) {
@@ -61,11 +61,11 @@ ORDER BY e.event_time ASC, e.event_name ASC, e.event_id ASC
 `
 
 type GetClubStatsEventsRow struct {
-	Event    Event `db:"event"`
-	Accepted int   `db:"accepted"`
-	CheckIns int   `db:"check_ins"`
-	Declined int   `db:"declined"`
-	Rsvps    int   `db:"rsvps"`
+	Event    Event
+	Accepted int
+	CheckIns int
+	Declined int
+	Rsvps    int
 }
 
 func (q *Queries) GetClubStatsEvents(ctx context.Context, eventClubID string) ([]GetClubStatsEventsRow, error) {
@@ -150,11 +150,11 @@ ORDER BY m.month ASC
 `
 
 type GetClubStatsMonthlyRow struct {
-	Month           string `db:"month"`
-	Events          int    `db:"events"`
-	CheckIns        int    `db:"check_ins"`
-	Rsvps           int    `db:"rsvps"`
-	NewParticipants int    `db:"new_participants"`
+	Month           string
+	Events          int
+	CheckIns        int
+	Rsvps           int
+	NewParticipants int
 }
 
 func (q *Queries) GetClubStatsMonthly(ctx context.Context, eventClubID string) ([]GetClubStatsMonthlyRow, error) {
@@ -211,14 +211,14 @@ SELECT
 `
 
 type GetClubStatsTotalsRow struct {
-	Events             int       `db:"events"`
-	UniqueParticipants int       `db:"unique_participants"`
-	TotalRsvps         int       `db:"total_rsvps"`
-	TotalCheckIns      int       `db:"total_check_ins"`
-	TotalAccepted      int       `db:"total_accepted"`
-	TotalDeclined      int       `db:"total_declined"`
-	FirstEventDate     time.Time `db:"first_event_date"`
-	LastEventDate      time.Time `db:"last_event_date"`
+	Events             int
+	UniqueParticipants int
+	TotalRsvps         int
+	TotalCheckIns      int
+	TotalAccepted      int
+	TotalDeclined      int
+	FirstEventDate     time.Time
+	LastEventDate      time.Time
 }
 
 func (q *Queries) GetClubStatsTotals(ctx context.Context, eventClubID string) (GetClubStatsTotalsRow, error) {

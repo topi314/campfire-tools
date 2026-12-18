@@ -17,9 +17,9 @@ SET whitelisted_user_note = EXCLUDED.whitelisted_user_note
 `
 
 type AddWhitelistedUserParams struct {
-	ID      string  `db:"whitelisted_user_id"`
-	Note    string  `db:"whitelisted_user_note"`
-	AddedBy *string `db:"whitelisted_user_added_by"`
+	ID      string
+	Note    string
+	AddedBy *string
 }
 
 func (q *Queries) AddWhitelistedUser(ctx context.Context, arg AddWhitelistedUserParams) error {
@@ -40,11 +40,11 @@ ORDER BY whitelisted_user_added_at
 `
 
 type GetWhitelistedUsersRow struct {
-	WhitelistedUser WhitelistedUser `db:"whitelisted_user"`
-	Username        string          `db:"discord_user_username"`
-	DisplayName     string          `db:"discord_user_display_name"`
-	AvatarURL       string          `db:"discord_user_avatar_url"`
-	AddedByName     string          `db:"added_by_name"`
+	WhitelistedUser WhitelistedUser
+	Username        string
+	DisplayName     string
+	AvatarURL       string
+	AddedByName     string
 }
 
 func (q *Queries) GetWhitelistedUsers(ctx context.Context) ([]GetWhitelistedUsersRow, error) {

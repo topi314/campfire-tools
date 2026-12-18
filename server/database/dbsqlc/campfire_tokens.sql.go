@@ -92,9 +92,9 @@ VALUES ($1, $2, $3)
 `
 
 type InsertCampfireTokenParams struct {
-	Token     string    `db:"campfire_token_token"`
-	ExpiresAt time.Time `db:"campfire_token_expires_at"`
-	Email     string    `db:"campfire_token_email"`
+	Token     string
+	ExpiresAt time.Time
+	Email     string
 }
 
 func (q *Queries) InsertCampfireToken(ctx context.Context, arg InsertCampfireTokenParams) error {

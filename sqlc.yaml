@@ -8,8 +8,6 @@ sql:
         package: "dbsqlc"
         out: "server/database/dbsqlc"
         sql_package: "pgx/v5"
-        # The db tags let the remaining sqlx queries scan into the generated types while the move to sqlc goes on.
-        emit_db_tags: true
         emit_pointers_for_null_types: true
         emit_empty_slices: true
         omit_unused_structs: true

@@ -30,8 +30,8 @@ ORDER BY e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetAcceptedClubEventsByMemberParams struct {
-	ClubID   string `db:"event_club_id"`
-	MemberID string `db:"event_rsvp_member_id"`
+	ClubID   string
+	MemberID string
 }
 
 func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcceptedClubEventsByMemberParams) ([]Event, error) {
@@ -85,8 +85,8 @@ ORDER BY c.club_name, e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetAcceptedEventsByMemberRow struct {
-	Event Event `db:"event"`
-	Club  Club  `db:"club"`
+	Event Event
+	Club  Club
 }
 
 func (q *Queries) GetAcceptedEventsByMember(ctx context.Context, eventRsvpMemberID string) ([]GetAcceptedEventsByMemberRow, error) {
@@ -157,16 +157,16 @@ LIMIT 1
 `
 
 type GetBiggestCheckInEventParams struct {
-	ClubID string    `db:"event_club_id"`
-	From   time.Time `db:"from"`
-	To     time.Time `db:"to"`
-	CaOnly bool      `db:"ca_only"`
+	ClubID string
+	From   time.Time
+	To     time.Time
+	CaOnly bool
 }
 
 type GetBiggestCheckInEventRow struct {
-	Event    Event `db:"event"`
-	Accepted int   `db:"accepted"`
-	CheckIns int   `db:"check_ins"`
+	Event    Event
+	Accepted int
+	CheckIns int
 }
 
 func (q *Queries) GetBiggestCheckInEvent(ctx context.Context, arg GetBiggestCheckInEventParams) (GetBiggestCheckInEventRow, error) {
@@ -213,8 +213,8 @@ ORDER BY e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetCheckedInClubEventsByMemberParams struct {
-	ClubID   string `db:"event_club_id"`
-	MemberID string `db:"event_rsvp_member_id"`
+	ClubID   string
+	MemberID string
 }
 
 func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetCheckedInClubEventsByMemberParams) ([]Event, error) {
@@ -268,8 +268,8 @@ ORDER BY c.club_name, e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetCheckedInEventsByMemberRow struct {
-	Event Event `db:"event"`
-	Club  Club  `db:"club"`
+	Event Event
+	Club  Club
 }
 
 func (q *Queries) GetCheckedInEventsByMember(ctx context.Context, eventRsvpMemberID string) ([]GetCheckedInEventsByMemberRow, error) {
@@ -332,8 +332,8 @@ WHERE events.event_id = $1
 `
 
 type GetEventRow struct {
-	Event  Event  `db:"event"`
-	Member Member `db:"member"`
+	Event  Event
+	Member Member
 }
 
 func (q *Queries) GetEvent(ctx context.Context, eventID string) (GetEventRow, error) {
@@ -386,18 +386,18 @@ ORDER BY event_time DESC, event_name DESC
 `
 
 type GetEventsParams struct {
-	ClubID       string    `db:"event_club_id"`
-	From         time.Time `db:"from"`
-	To           time.Time `db:"to"`
-	CaOnly       bool      `db:"ca_only"`
-	EventCreator string    `db:"event_creator"`
-	Category     string    `db:"event_category"`
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
 }
 
 type GetEventsRow struct {
-	Event    Event `db:"event"`
-	Accepted int   `db:"accepted"`
-	CheckIns int   `db:"check_ins"`
+	Event    Event
+	Accepted int
+	CheckIns int
 }
 
 // A zero from/to, an empty creator or category means no filter.
@@ -459,9 +459,9 @@ GROUP BY event_category, event_campfire_live_event_name
 `
 
 type GetLiveEventCategoryCountsRow struct {
-	Category              string `db:"event_category"`
-	CampfireLiveEventName string `db:"event_campfire_live_event_name"`
-	Events                int    `db:"events"`
+	Category              string
+	CampfireLiveEventName string
+	Events                int
 }
 
 // How many events of each live event are stored with which category, see Database.FixEventCategories.
@@ -587,20 +587,20 @@ LIMIT CASE WHEN $8::int < 0 THEN NULL ELSE $8::int END
 `
 
 type GetTopEventsByClubParams struct {
-	ClubID       string    `db:"event_club_id"`
-	From         time.Time `db:"from"`
-	To           time.Time `db:"to"`
-	CaOnly       bool      `db:"ca_only"`
-	EventCreator string    `db:"event_creator"`
-	Category     string    `db:"event_category"`
-	Sort         string    `db:"sort"`
-	RowLimit     int       `db:"row_limit"`
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+	Sort         string
+	RowLimit     int
 }
 
 type GetTopEventsByClubRow struct {
-	Event    Event `db:"event"`
-	Accepted int   `db:"accepted"`
-	CheckIns int   `db:"check_ins"`
+	Event    Event
+	Accepted int
+	CheckIns int
 }
 
 // sort: "check-ins" (default, also for unknown values), "check-ins-asc", "time", "time-asc", "name", "name-desc".
@@ -676,9 +676,9 @@ ORDER BY e.event_time ASC, e.event_name ASC
 `
 
 type GetUpcomingClubEventsRow struct {
-	Event    Event `db:"event"`
-	Accepted int   `db:"accepted"`
-	CheckIns int   `db:"check_ins"`
+	Event    Event
+	Accepted int
+	CheckIns int
 }
 
 func (q *Queries) GetUpcomingClubEvents(ctx context.Context, eventClubID string) ([]GetUpcomingClubEventsRow, error) {
@@ -774,9 +774,9 @@ AND event_campfire_live_event_name = fixed.name
 `
 
 type ReplaceEventCategoriesParams struct {
-	Before []string `db:"before"`
-	Names  []string `db:"names"`
-	After  []string `db:"after"`
+	Before []string
+	Names  []string
+	After  []string
 }
 
 // Sets the category after[i] on the events of the live event names[i] stored with the category before[i].
@@ -795,8 +795,8 @@ WHERE event_id = $2
 `
 
 type UpdateEventCategoryParams struct {
-	Category string `db:"category"`
-	ID       string `db:"event_id"`
+	Category string
+	ID       string
 }
 
 func (q *Queries) UpdateEventCategory(ctx context.Context, arg UpdateEventCategoryParams) error {
@@ -849,23 +849,23 @@ ON CONFLICT (event_id) DO UPDATE SET
 `
 
 type UpsertEventParams struct {
-	ID                           string          `db:"event_id"`
-	Name                         string          `db:"event_name"`
-	Details                      string          `db:"event_details"`
-	Address                      string          `db:"event_address"`
-	Location                     string          `db:"event_location"`
-	CreatorID                    string          `db:"event_creator_id"`
-	CoverPhotoURL                string          `db:"event_cover_photo_url"`
-	Time                         time.Time       `db:"event_time"`
-	EndTime                      time.Time       `db:"event_end_time"`
-	Finished                     bool            `db:"event_finished"`
-	DiscordInterested            int             `db:"event_discord_interested"`
-	CreatedByCommunityAmbassador bool            `db:"event_created_by_community_ambassador"`
-	CampfireLiveEventID          string          `db:"event_campfire_live_event_id"`
-	CampfireLiveEventName        string          `db:"event_campfire_live_event_name"`
-	Category                     string          `db:"event_category"`
-	ClubID                       string          `db:"event_club_id"`
-	RawJSON                      json.RawMessage `db:"event_raw_json"`
+	ID                           string
+	Name                         string
+	Details                      string
+	Address                      string
+	Location                     string
+	CreatorID                    string
+	CoverPhotoURL                string
+	Time                         time.Time
+	EndTime                      time.Time
+	Finished                     bool
+	DiscordInterested            int
+	CreatedByCommunityAmbassador bool
+	CampfireLiveEventID          string
+	CampfireLiveEventName        string
+	Category                     string
+	ClubID                       string
+	RawJSON                      json.RawMessage
 }
 
 // Keeps the category an event already has, so one somebody picked isn't lost. Only 'No Event'

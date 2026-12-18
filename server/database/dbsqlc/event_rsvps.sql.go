@@ -23,15 +23,15 @@ GROUP BY e.event_club_id, e.event_campfire_live_event_id, m.member_id
 `
 
 type GetLiveEventRSVPsParams struct {
-	ClubIds      []string `db:"club_ids"`
-	LiveEventIds []string `db:"live_event_ids"`
+	ClubIds      []string
+	LiveEventIds []string
 }
 
 type GetLiveEventRSVPsRow struct {
-	ClubID      string `db:"event_club_id"`
-	LiveEventID string `db:"live_event_id"`
-	Member      Member `db:"member"`
-	StatusRank  int    `db:"status_rank"`
+	ClubID      string
+	LiveEventID string
+	Member      Member
+	StatusRank  int
 }
 
 // One row per (club, live event, member) for the given clubs and Campfire live event IDs. StatusRank is the member's
@@ -79,9 +79,9 @@ ON CONFLICT (event_rsvp_event_id, event_rsvp_member_id) DO UPDATE SET
 `
 
 type UpsertEventRSVPsParams struct {
-	EventIds  []string `db:"event_ids"`
-	MemberIds []string `db:"member_ids"`
-	Statuses  []string `db:"statuses"`
+	EventIds  []string
+	MemberIds []string
+	Statuses  []string
 }
 
 // Inserts or updates the RSVPs given as parallel arrays. See Database.InsertEventRSVPs.

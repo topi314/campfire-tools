@@ -19,10 +19,10 @@ WHERE user_setting_user_id = $1
 `
 
 type GetUserSettingsRow struct {
-	UserID    string `db:"user_setting_user_id"`
-	Timezone  string `db:"user_setting_timezone"`
-	HourCycle string `db:"user_setting_hour_cycle"`
-	Theme     string `db:"user_setting_theme"`
+	UserID    string
+	Timezone  string
+	HourCycle string
+	Theme     string
 }
 
 func (q *Queries) GetUserSettings(ctx context.Context, userSettingUserID string) (GetUserSettingsRow, error) {
@@ -50,10 +50,10 @@ SET user_setting_timezone = EXCLUDED.user_setting_timezone,
 `
 
 type SaveUserSettingsParams struct {
-	UserID    string `db:"user_setting_user_id"`
-	Timezone  string `db:"user_setting_timezone"`
-	HourCycle string `db:"user_setting_hour_cycle"`
-	Theme     string `db:"user_setting_theme"`
+	UserID    string
+	Timezone  string
+	HourCycle string
+	Theme     string
 }
 
 func (q *Queries) SaveUserSettings(ctx context.Context, arg SaveUserSettingsParams) error {

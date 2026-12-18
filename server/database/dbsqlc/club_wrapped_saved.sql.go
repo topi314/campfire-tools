@@ -16,8 +16,8 @@ WHERE club_wrapped_club_id = $1 AND club_wrapped_year = $2
 `
 
 type DeleteSavedWrappedParams struct {
-	Club string `db:"club"`
-	Year int    `db:"year"`
+	Club string
+	Year int
 }
 
 func (q *Queries) DeleteSavedWrapped(ctx context.Context, arg DeleteSavedWrappedParams) error {
@@ -42,20 +42,20 @@ WHERE club_wrapped_club_id = $1 AND club_wrapped_year = $2
 `
 
 type GetSavedWrappedParams struct {
-	Club string `db:"club"`
-	Year int    `db:"year"`
+	Club string
+	Year int
 }
 
 type GetSavedWrappedRow struct {
-	ID          string    `db:"club_id"`
-	Name        string    `db:"club_name"`
-	AvatarURL   string    `db:"club_avatar_url"`
-	Year        int       `db:"year"`
-	Version     int       `db:"version"`
-	SavedAt     time.Time `db:"saved_at"`
-	HasPoster   bool      `db:"has_poster"`
-	SavedBy     *string   `db:"saved_by"`
-	SavedByName *string   `db:"saved_by_name"`
+	ID          string
+	Name        string
+	AvatarURL   string
+	Year        int
+	Version     int
+	SavedAt     time.Time
+	HasPoster   bool
+	SavedBy     *string
+	SavedByName *string
 }
 
 // GetSavedWrapped returns what is saved for the club and year, without the content. No row when nothing is saved.
@@ -83,8 +83,8 @@ WHERE club_wrapped_club_id = $1 AND club_wrapped_year = $2 AND club_wrapped_post
 `
 
 type GetSavedWrappedPosterParams struct {
-	Club string `db:"club"`
-	Year int    `db:"year"`
+	Club string
+	Year int
 }
 
 // GetSavedWrappedPoster returns the title picture as JPEG.
@@ -102,8 +102,8 @@ WHERE club_wrapped_club_id = $1 AND club_wrapped_year = $2
 `
 
 type GetSavedWrappedProjectParams struct {
-	Club string `db:"club"`
-	Year int    `db:"year"`
+	Club string
+	Year int
 }
 
 // GetSavedWrappedProject returns the saved project as JSON.
@@ -131,15 +131,15 @@ ORDER BY club_wrapped_saved_at DESC
 `
 
 type GetSavedWrappedsRow struct {
-	ID          string    `db:"club_id"`
-	Name        string    `db:"club_name"`
-	AvatarURL   string    `db:"club_avatar_url"`
-	Year        int       `db:"year"`
-	Version     int       `db:"version"`
-	SavedAt     time.Time `db:"saved_at"`
-	HasPoster   bool      `db:"has_poster"`
-	SavedBy     *string   `db:"saved_by"`
-	SavedByName *string   `db:"saved_by_name"`
+	ID          string
+	Name        string
+	AvatarURL   string
+	Year        int
+	Version     int
+	SavedAt     time.Time
+	HasPoster   bool
+	SavedBy     *string
+	SavedByName *string
 }
 
 // GetSavedWrappeds returns what is saved for all clubs, without the content, the newest first.
@@ -186,12 +186,12 @@ WHERE club_wrapped.club_wrapped_version = $6
 `
 
 type SaveWrappedParams struct {
-	Club        string `db:"club"`
-	Year        int    `db:"year"`
-	Project     string `db:"project"`
-	Poster      []byte `db:"poster"`
-	SavedBy     string `db:"saved_by"`
-	SeenVersion int    `db:"seen_version"`
+	Club        string
+	Year        int
+	Project     string
+	Poster      []byte
+	SavedBy     string
+	SeenVersion int
 }
 
 // SaveWrapped saves the project for the club and year. It replaces the saved one only when that still has the

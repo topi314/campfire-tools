@@ -16,11 +16,11 @@ VALUES ($1, $2::timestamp, $3, $4::text, $5::bool)
 `
 
 type CreateSessionParams struct {
-	ID        string    `db:"session_id"`
-	CreatedAt time.Time `db:"session_created_at"`
-	ExpiresAt time.Time `db:"session_expires_at"`
-	UserID    string    `db:"session_user_id"`
-	Admin     bool      `db:"session_admin"`
+	ID        string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UserID    string
+	Admin     bool
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -65,12 +65,12 @@ WHERE s.session_id = $1
 `
 
 type GetSessionWithUserRow struct {
-	ID          string      `db:"session_id"`
-	CreatedAt   time.Time   `db:"session_created_at"`
-	ExpiresAt   time.Time   `db:"session_expires_at"`
-	UserID      string      `db:"session_user_id"`
-	Admin       bool        `db:"session_admin"`
-	DiscordUser DiscordUser `db:"discord_user"`
+	ID          string
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	UserID      string
+	Admin       bool
+	DiscordUser DiscordUser
 }
 
 func (q *Queries) GetSessionWithUser(ctx context.Context, sessionID string) (GetSessionWithUserRow, error) {

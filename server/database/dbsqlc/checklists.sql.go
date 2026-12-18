@@ -17,8 +17,8 @@ ON CONFLICT DO NOTHING
 `
 
 type AddChecklistUserParams struct {
-	ID     int    `db:"checklist_id"`
-	UserID string `db:"user_id"`
+	ID     int
+	UserID string
 }
 
 func (q *Queries) AddChecklistUser(ctx context.Context, arg AddChecklistUserParams) error {
@@ -35,8 +35,8 @@ WHERE checklist_id = $2
 `
 
 type AppendChecklistEventsParams struct {
-	EventIds []string `db:"event_ids"`
-	ID       int      `db:"checklist_id"`
+	EventIds []string
+	ID       int
 }
 
 func (q *Queries) AppendChecklistEvents(ctx context.Context, arg AppendChecklistEventsParams) error {
@@ -124,18 +124,18 @@ ORDER BY checklist_entry_received ASC, members.member_display_name ASC, members.
 `
 
 type GetChecklistEntriesRow struct {
-	ID                       string     `db:"member_id"`
-	Username                 string     `db:"member_username"`
-	DisplayName              string     `db:"member_display_name"`
-	AvatarURL                string     `db:"member_avatar_url"`
-	ChecklistEntryReceived   bool       `db:"checklist_entry_received"`
-	ChecklistEntryReceivedBy *string    `db:"checklist_entry_received_by"`
-	ChecklistEntryReceivedAt *time.Time `db:"checklist_entry_received_at"`
-	MarkerID                 *string    `db:"marker_id"`
-	MarkerUsername           *string    `db:"marker_username"`
-	MarkerDisplayName        *string    `db:"marker_display_name"`
-	MarkerAvatarUrl          *string    `db:"marker_avatar_url"`
-	CheckIns                 int64      `db:"check_ins"`
+	ID                       string
+	Username                 string
+	DisplayName              string
+	AvatarURL                string
+	ChecklistEntryReceived   bool
+	ChecklistEntryReceivedBy *string
+	ChecklistEntryReceivedAt *time.Time
+	MarkerID                 *string
+	MarkerUsername           *string
+	MarkerDisplayName        *string
+	MarkerAvatarUrl          *string
+	CheckIns                 int64
 }
 
 func (q *Queries) GetChecklistEntries(ctx context.Context, checklistID int) ([]GetChecklistEntriesRow, error) {
@@ -232,9 +232,9 @@ ORDER BY checklists.checklist_created_at DESC, checklists.checklist_id DESC
 `
 
 type GetChecklistsByUserIDRow struct {
-	Checklist Checklist `db:"checklist"`
-	Total     int64     `db:"total"`
-	Received  int64     `db:"received"`
+	Checklist Checklist
+	Total     int64
+	Received  int64
 }
 
 func (q *Queries) GetChecklistsByUserID(ctx context.Context, checklistUserUserID string) ([]GetChecklistsByUserIDRow, error) {
@@ -274,11 +274,11 @@ RETURNING checklist_id
 `
 
 type InsertChecklistParams struct {
-	Token         string   `db:"token"`
-	Title         string   `db:"title"`
-	CreatedBy     *string  `db:"created_by"`
-	OnlyCheckedIn bool     `db:"only_checked_in"`
-	Events        []string `db:"events"`
+	Token         string
+	Title         string
+	CreatedBy     *string
+	OnlyCheckedIn bool
+	Events        []string
 }
 
 func (q *Queries) InsertChecklist(ctx context.Context, arg InsertChecklistParams) (int, error) {
@@ -304,8 +304,8 @@ SELECT EXISTS(
 `
 
 type IsChecklistUserParams struct {
-	ID     int    `db:"checklist_id"`
-	UserID string `db:"user_id"`
+	ID     int
+	UserID string
 }
 
 func (q *Queries) IsChecklistUser(ctx context.Context, arg IsChecklistUserParams) (bool, error) {
@@ -333,10 +333,10 @@ WHERE NOT checklist_entries.checklist_entry_received
 `
 
 type MarkChecklistEntryReceivedParams struct {
-	ID            int        `db:"checklist_id"`
-	EntryMemberID string     `db:"entry_member_id"`
-	UserID        string     `db:"user_id"`
-	ReceivedAt    *time.Time `db:"received_at"`
+	ID            int
+	EntryMemberID string
+	UserID        string
+	ReceivedAt    *time.Time
 }
 
 // Marks a waiting person as received. No row is changed when they were already received.
@@ -365,8 +365,8 @@ WHERE checklist_id = $2
 `
 
 type RemoveChecklistEventsParams struct {
-	EventIds []string `db:"event_ids"`
-	ID       int      `db:"checklist_id"`
+	EventIds []string
+	ID       int
 }
 
 func (q *Queries) RemoveChecklistEvents(ctx context.Context, arg RemoveChecklistEventsParams) error {
@@ -381,8 +381,8 @@ AND checklist_entry_member_id = $2
 `
 
 type UnmarkChecklistEntryReceivedParams struct {
-	ID            int    `db:"checklist_id"`
-	EntryMemberID string `db:"entry_member_id"`
+	ID            int
+	EntryMemberID string
 }
 
 func (q *Queries) UnmarkChecklistEntryReceived(ctx context.Context, arg UnmarkChecklistEntryReceivedParams) error {
@@ -398,9 +398,9 @@ WHERE checklist_id = $3
 `
 
 type UpdateChecklistSettingsParams struct {
-	Title         string `db:"title"`
-	OnlyCheckedIn bool   `db:"only_checked_in"`
-	ID            int    `db:"checklist_id"`
+	Title         string
+	OnlyCheckedIn bool
+	ID            int
 }
 
 func (q *Queries) UpdateChecklistSettings(ctx context.Context, arg UpdateChecklistSettingsParams) error {

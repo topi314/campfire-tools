@@ -17,8 +17,8 @@ ON CONFLICT DO NOTHING
 `
 
 type AddRaffleUserParams struct {
-	ID     int    `db:"raffle_id"`
-	UserID string `db:"user_id"`
+	ID     int
+	UserID string
 }
 
 func (q *Queries) AddRaffleUser(ctx context.Context, arg AddRaffleUserParams) error {
@@ -33,8 +33,8 @@ ON CONFLICT DO NOTHING
 `
 
 type AddRaffleWinnerParams struct {
-	ID             int    `db:"raffle_id"`
-	WinnerMemberID string `db:"winner_member_id"`
+	ID             int
+	WinnerMemberID string
 }
 
 func (q *Queries) AddRaffleWinner(ctx context.Context, arg AddRaffleWinnerParams) error {
@@ -51,8 +51,8 @@ WHERE raffle_id = $2
 `
 
 type AppendRaffleEventsParams struct {
-	EventIds []string `db:"event_ids"`
-	ID       int      `db:"raffle_id"`
+	EventIds []string
+	ID       int
 }
 
 func (q *Queries) AppendRaffleEvents(ctx context.Context, arg AppendRaffleEventsParams) error {
@@ -72,9 +72,9 @@ WHERE raffle_winner_raffle_id = $2
 `
 
 type ConfirmRaffleWinnerParams struct {
-	UserID         string `db:"user_id"`
-	ID             int    `db:"raffle_id"`
-	WinnerMemberID string `db:"winner_member_id"`
+	UserID         string
+	ID             int
+	WinnerMemberID string
 }
 
 func (q *Queries) ConfirmRaffleWinner(ctx context.Context, arg ConfirmRaffleWinnerParams) (int64, error) {
@@ -94,8 +94,8 @@ WHERE raffle_winner_raffle_id = $1
 `
 
 type DeleteCurrentRaffleWinnerParams struct {
-	ID             int    `db:"raffle_id"`
-	WinnerMemberID string `db:"winner_member_id"`
+	ID             int
+	WinnerMemberID string
 }
 
 func (q *Queries) DeleteCurrentRaffleWinner(ctx context.Context, arg DeleteCurrentRaffleWinnerParams) error {
@@ -162,17 +162,17 @@ WHERE members.member_id = $2
 `
 
 type GetRaffleConfirmStateParams struct {
-	ID             int    `db:"raffle_id"`
-	WinnerMemberID string `db:"winner_member_id"`
+	ID             int
+	WinnerMemberID string
 }
 
 type GetRaffleConfirmStateRow struct {
-	DisplayName       string     `db:"member_display_name"`
-	Confirmed         *bool      `db:"raffle_winner_confirmed"`
-	Past              *bool      `db:"raffle_winner_past"`
-	ConfirmedAt       *time.Time `db:"raffle_winner_confirmed_at"`
-	MarkerDisplayName *string    `db:"marker_display_name"`
-	MarkerUsername    *string    `db:"marker_username"`
+	DisplayName       string
+	Confirmed         *bool
+	Past              *bool
+	ConfirmedAt       *time.Time
+	MarkerDisplayName *string
+	MarkerUsername    *string
 }
 
 func (q *Queries) GetRaffleConfirmState(ctx context.Context, arg GetRaffleConfirmStateParams) (GetRaffleConfirmStateRow, error) {
@@ -254,14 +254,14 @@ ORDER BY raffle_winner_created_at DESC
 `
 
 type GetRaffleWinnersRow struct {
-	RaffleWinner      RaffleWinner `db:"raffle_winner"`
-	Member            Member       `db:"member"`
-	CheckIns          int64        `db:"check_ins"`
-	Accepted          int64        `db:"accepted"`
-	MarkerID          *string      `db:"marker_id"`
-	MarkerUsername    *string      `db:"marker_username"`
-	MarkerDisplayName *string      `db:"marker_display_name"`
-	MarkerAvatarUrl   *string      `db:"marker_avatar_url"`
+	RaffleWinner      RaffleWinner
+	Member            Member
+	CheckIns          int64
+	Accepted          int64
+	MarkerID          *string
+	MarkerUsername    *string
+	MarkerDisplayName *string
+	MarkerAvatarUrl   *string
 }
 
 func (q *Queries) GetRaffleWinners(ctx context.Context, raffleWinnerRaffleID int) ([]GetRaffleWinnersRow, error) {
@@ -385,13 +385,13 @@ RETURNING raffle_id
 `
 
 type InsertRaffleParams struct {
-	Token         string   `db:"raffle_token"`
-	UserID        string   `db:"raffle_user_id"`
-	Title         string   `db:"raffle_title"`
-	Events        []string `db:"raffle_events"`
-	WinnerCount   int      `db:"raffle_winner_count"`
-	OnlyCheckedIn bool     `db:"raffle_only_checked_in"`
-	SingleEntry   bool     `db:"raffle_single_entry"`
+	Token         string
+	UserID        string
+	Title         string
+	Events        []string
+	WinnerCount   int
+	OnlyCheckedIn bool
+	SingleEntry   bool
 }
 
 func (q *Queries) InsertRaffle(ctx context.Context, arg InsertRaffleParams) (int, error) {
@@ -415,8 +415,8 @@ SELECT $1, unnest($2::varchar[])
 `
 
 type InsertRaffleWinnersParams struct {
-	ID              int      `db:"raffle_id"`
-	WinnerMemberIds []string `db:"winner_member_ids"`
+	ID              int
+	WinnerMemberIds []string
 }
 
 func (q *Queries) InsertRaffleWinners(ctx context.Context, arg InsertRaffleWinnersParams) error {
@@ -434,8 +434,8 @@ SELECT EXISTS(
 `
 
 type IsRaffleUserParams struct {
-	ID     int    `db:"raffle_id"`
-	UserID string `db:"user_id"`
+	ID     int
+	UserID string
 }
 
 func (q *Queries) IsRaffleUser(ctx context.Context, arg IsRaffleUserParams) (bool, error) {
@@ -491,8 +491,8 @@ WHERE raffle_id = $2
 `
 
 type RemoveRaffleEventsParams struct {
-	EventIds []string `db:"event_ids"`
-	ID       int      `db:"raffle_id"`
+	EventIds []string
+	ID       int
 }
 
 func (q *Queries) RemoveRaffleEvents(ctx context.Context, arg RemoveRaffleEventsParams) error {
@@ -512,8 +512,8 @@ WHERE raffle_winner_raffle_id = $1
 `
 
 type UnconfirmRaffleWinnerParams struct {
-	ID             int    `db:"raffle_id"`
-	WinnerMemberID string `db:"winner_member_id"`
+	ID             int
+	WinnerMemberID string
 }
 
 func (q *Queries) UnconfirmRaffleWinner(ctx context.Context, arg UnconfirmRaffleWinnerParams) (int64, error) {
@@ -534,11 +534,11 @@ WHERE raffle_id = $5
 `
 
 type UpdateRaffleSettingsParams struct {
-	Title         string `db:"title"`
-	WinnerCount   int    `db:"winner_count"`
-	OnlyCheckedIn bool   `db:"only_checked_in"`
-	SingleEntry   bool   `db:"single_entry"`
-	ID            int    `db:"raffle_id"`
+	Title         string
+	WinnerCount   int
+	OnlyCheckedIn bool
+	SingleEntry   bool
+	ID            int
 }
 
 func (q *Queries) UpdateRaffleSettings(ctx context.Context, arg UpdateRaffleSettingsParams) error {

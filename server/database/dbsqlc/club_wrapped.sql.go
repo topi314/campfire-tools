@@ -50,16 +50,16 @@ ORDER BY e.event_time ASC, e.event_id ASC, er.event_rsvp_member_id ASC
 `
 
 type GetClubWrappedCheckInsParams struct {
-	Club     string    `db:"club"`
-	EndTime  time.Time `db:"end_time"`
-	Excluded []string  `db:"excluded"`
+	Club     string
+	EndTime  time.Time
+	Excluded []string
 }
 
 type GetClubWrappedCheckInsRow struct {
-	MemberID                     string    `db:"event_rsvp_member_id"`
-	EventID                      string    `db:"event_rsvp_event_id"`
-	Time                         time.Time `db:"event_time"`
-	CreatedByCommunityAmbassador bool      `db:"event_created_by_community_ambassador"`
+	MemberID                     string
+	EventID                      string
+	Time                         time.Time
+	CreatedByCommunityAmbassador bool
 }
 
 // GetClubWrappedCheckIns returns all check-ins at the club's events before end_time, the oldest first, without the
@@ -118,29 +118,29 @@ ORDER BY e.event_time ASC, e.event_id ASC
 `
 
 type GetClubWrappedEventsParams struct {
-	Excluded  []string  `db:"excluded"`
-	Club      string    `db:"club"`
-	StartTime time.Time `db:"start_time"`
-	EndTime   time.Time `db:"end_time"`
+	Excluded  []string
+	Club      string
+	StartTime time.Time
+	EndTime   time.Time
 }
 
 type GetClubWrappedEventsRow struct {
-	ID                           string    `db:"event_id"`
-	Name                         string    `db:"event_name"`
-	CoverPhotoURL                string    `db:"event_cover_photo_url"`
-	LivePhotoUrl                 string    `db:"live_photo_url"`
-	Time                         time.Time `db:"event_time"`
-	EndTime                      time.Time `db:"event_end_time"`
-	CampfireLiveEventName        string    `db:"event_campfire_live_event_name"`
-	Category                     string    `db:"event_category"`
-	CreatedByCommunityAmbassador bool      `db:"event_created_by_community_ambassador"`
-	Address                      string    `db:"event_address"`
-	CreatorID                    string    `db:"event_creator_id"`
-	CreatorUsername              string    `db:"creator_username"`
-	CreatorDisplayName           string    `db:"creator_display_name"`
-	CreatorAvatarUrl             string    `db:"creator_avatar_url"`
-	CheckIns                     int       `db:"check_ins"`
-	Accepted                     int       `db:"accepted"`
+	ID                           string
+	Name                         string
+	CoverPhotoURL                string
+	LivePhotoUrl                 string
+	Time                         time.Time
+	EndTime                      time.Time
+	CampfireLiveEventName        string
+	Category                     string
+	CreatedByCommunityAmbassador bool
+	Address                      string
+	CreatorID                    string
+	CreatorUsername              string
+	CreatorDisplayName           string
+	CreatorAvatarUrl             string
+	CheckIns                     int
+	Accepted                     int
 }
 
 // GetClubWrappedEvents returns the club's events in [start_time, end_time) with their check-in and accepted counts.
@@ -201,18 +201,18 @@ ORDER BY e.event_time ASC, e.event_id ASC
 `
 
 type GetClubWrappedMemberRSVPsParams struct {
-	Member  string    `db:"member"`
-	Club    string    `db:"club"`
-	EndTime time.Time `db:"end_time"`
+	Member  string
+	Club    string
+	EndTime time.Time
 }
 
 type GetClubWrappedMemberRSVPsRow struct {
-	Time                         time.Time `db:"event_time"`
-	EndTime                      time.Time `db:"event_end_time"`
-	CampfireLiveEventName        string    `db:"event_campfire_live_event_name"`
-	Category                     string    `db:"event_category"`
-	CreatedByCommunityAmbassador bool      `db:"event_created_by_community_ambassador"`
-	Status                       string    `db:"event_rsvp_status"`
+	Time                         time.Time
+	EndTime                      time.Time
+	CampfireLiveEventName        string
+	Category                     string
+	CreatedByCommunityAmbassador bool
+	Status                       string
 }
 
 // GetClubWrappedMemberRSVPs returns all of a member's RSVPs to the club's events before end_time, oldest first.
@@ -276,23 +276,23 @@ GROUP BY m.member_id, f.first_check_in
 `
 
 type GetClubWrappedMembersParams struct {
-	NowTime   time.Time `db:"now_time"`
-	Club      string    `db:"club"`
-	StartTime time.Time `db:"start_time"`
-	EndTime   time.Time `db:"end_time"`
-	Excluded  []string  `db:"excluded"`
-	OnlyCa    bool      `db:"only_ca"`
+	NowTime   time.Time
+	Club      string
+	StartTime time.Time
+	EndTime   time.Time
+	Excluded  []string
+	OnlyCa    bool
 }
 
 type GetClubWrappedMembersRow struct {
-	ID           string     `db:"member_id"`
-	Username     string     `db:"member_username"`
-	DisplayName  string     `db:"member_display_name"`
-	AvatarURL    string     `db:"member_avatar_url"`
-	CheckIns     int        `db:"check_ins"`
-	PastRsvps    int        `db:"past_rsvps"`
-	NoShows      int        `db:"no_shows"`
-	FirstCheckIn *time.Time `db:"first_check_in"`
+	ID           string
+	Username     string
+	DisplayName  string
+	AvatarURL    string
+	CheckIns     int
+	PastRsvps    int
+	NoShows      int
+	FirstCheckIn *time.Time
 }
 
 // GetClubWrappedMembers returns every member with an RSVP to a club event in [start_time, end_time), except for the

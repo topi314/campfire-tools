@@ -18,8 +18,8 @@ ORDER BY club_name ASC
 `
 
 type GetAutoImportClubRefsRow struct {
-	ID   string `db:"club_id"`
-	Name string `db:"club_name"`
+	ID   string
+	Name string
 }
 
 // The id and name of every club with auto import on that Campfire still knows, ordered by name.
@@ -51,8 +51,8 @@ WHERE clubs.club_id = $1
 `
 
 type GetClubRow struct {
-	Club   Club   `db:"club"`
-	Member Member `db:"member"`
+	Club   Club
+	Member Member
 }
 
 func (q *Queries) GetClub(ctx context.Context, clubID string) (GetClubRow, error) {
@@ -122,8 +122,8 @@ ORDER BY club_name ASC
 `
 
 type GetClubOptionsRow struct {
-	ID   string `db:"club_id"`
-	Name string `db:"club_name"`
+	ID   string
+	Name string
 }
 
 // Just the id and name of every club, without the events join and the jsonb columns of GetClubs, which matters with
@@ -159,8 +159,8 @@ ORDER BY
 `
 
 type GetClubsRow struct {
-	Club   Club `db:"club"`
-	Events int  `db:"events"`
+	Club   Club
+	Events int
 }
 
 // sort "events" orders by the number of events first, anything else by name.
@@ -231,12 +231,12 @@ ON CONFLICT (club_id) DO NOTHING
 `
 
 type InsertClubIfMissingParams struct {
-	ID                           string          `db:"club_id"`
-	Name                         string          `db:"club_name"`
-	AvatarURL                    string          `db:"club_avatar_url"`
-	CreatorID                    string          `db:"club_creator_id"`
-	CreatedByCommunityAmbassador bool            `db:"club_created_by_community_ambassador"`
-	RawJSON                      json.RawMessage `db:"club_raw_json"`
+	ID                           string
+	Name                         string
+	AvatarURL                    string
+	CreatorID                    string
+	CreatedByCommunityAmbassador bool
+	RawJSON                      json.RawMessage
 }
 
 // Stores a club only if it isn't stored yet. Unlike UpsertClub it leaves an existing club (and its auto import
@@ -270,9 +270,9 @@ WHERE club_id = $3
 `
 
 type UpdateClubParams struct {
-	AutoEventImport       bool    `db:"auto_event_import"`
-	VerificationChannelID *string `db:"verification_channel_id"`
-	ID                    string  `db:"club_id"`
+	AutoEventImport       bool
+	VerificationChannelID *string
+	ID                    string
 }
 
 func (q *Queries) UpdateClub(ctx context.Context, arg UpdateClubParams) error {
@@ -306,12 +306,12 @@ ON CONFLICT (club_id) DO UPDATE SET
 `
 
 type UpsertClubParams struct {
-	ID                           string          `db:"club_id"`
-	Name                         string          `db:"club_name"`
-	AvatarURL                    string          `db:"club_avatar_url"`
-	CreatorID                    string          `db:"club_creator_id"`
-	CreatedByCommunityAmbassador bool            `db:"club_created_by_community_ambassador"`
-	RawJSON                      json.RawMessage `db:"club_raw_json"`
+	ID                           string
+	Name                         string
+	AvatarURL                    string
+	CreatorID                    string
+	CreatedByCommunityAmbassador bool
+	RawJSON                      json.RawMessage
 }
 
 func (q *Queries) UpsertClub(ctx context.Context, arg UpsertClubParams) error {

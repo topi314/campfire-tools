@@ -15,9 +15,9 @@ VALUES ($1, $2, $3)
 `
 
 type CreateAPITokenParams struct {
-	Hash    string `db:"api_token_hash"`
-	Prefix  string `db:"api_token_prefix"`
-	Comment string `db:"api_token_comment"`
+	Hash    string
+	Prefix  string
+	Comment string
 }
 
 func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) error {
@@ -55,8 +55,8 @@ SET api_token_usage_count = api_token_usage.api_token_usage_count + 1,
 `
 
 type IncrementAPITokenUsageParams struct {
-	TokenID int    `db:"api_token_usage_token_id"`
-	Path    string `db:"api_token_usage_path"`
+	TokenID int
+	Path    string
 }
 
 func (q *Queries) IncrementAPITokenUsage(ctx context.Context, arg IncrementAPITokenUsageParams) error {
@@ -131,9 +131,9 @@ WHERE api_token_id = $3 AND api_token_revoked_at IS NULL
 `
 
 type RegenerateAPITokenParams struct {
-	Hash   string `db:"api_token_hash"`
-	Prefix string `db:"api_token_prefix"`
-	ID     int    `db:"api_token_id"`
+	Hash   string
+	Prefix string
+	ID     int
 }
 
 // RegenerateAPIToken gives an active token a new secret, so the old one stops working. The comment and usage stay.

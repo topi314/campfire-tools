@@ -19,8 +19,8 @@ ON CONFLICT DO NOTHING
 `
 
 type AddDiscordUserRaffleBlockedMemberParams struct {
-	UserID          string `db:"user_id"`
-	BlockedMemberID string `db:"blocked_member_id"`
+	UserID          string
+	BlockedMemberID string
 }
 
 func (q *Queries) AddDiscordUserRaffleBlockedMember(ctx context.Context, arg AddDiscordUserRaffleBlockedMemberParams) error {
@@ -97,8 +97,8 @@ WHERE discord_user_raffle_blocked_member_user_id = $1
 `
 
 type RemoveDiscordUserRaffleBlockedMemberParams struct {
-	UserID          string `db:"user_id"`
-	BlockedMemberID string `db:"blocked_member_id"`
+	UserID          string
+	BlockedMemberID string
 }
 
 func (q *Queries) RemoveDiscordUserRaffleBlockedMember(ctx context.Context, arg RemoveDiscordUserRaffleBlockedMemberParams) error {

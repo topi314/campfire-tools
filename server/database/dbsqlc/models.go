@@ -10,187 +10,144 @@ import (
 )
 
 type ApiToken struct {
-	ID        int        `db:"api_token_id"`
-	Hash      string     `db:"api_token_hash"`
-	Prefix    string     `db:"api_token_prefix"`
-	Comment   string     `db:"api_token_comment"`
-	CreatedAt time.Time  `db:"api_token_created_at"`
-	RevokedAt *time.Time `db:"api_token_revoked_at"`
+	ID        int
+	Hash      string
+	Prefix    string
+	Comment   string
+	CreatedAt time.Time
+	RevokedAt *time.Time
 }
 
 type ApiTokenUsage struct {
-	TokenID    int       `db:"api_token_usage_token_id"`
-	Path       string    `db:"api_token_usage_path"`
-	Count      int       `db:"api_token_usage_count"`
-	LastUsedAt time.Time `db:"api_token_usage_last_used_at"`
+	TokenID    int
+	Path       string
+	Count      int
+	LastUsedAt time.Time
 }
 
 type CampfireToken struct {
-	ID        int       `db:"campfire_token_id"`
-	Token     string    `db:"campfire_token_token"`
-	ExpiresAt time.Time `db:"campfire_token_expires_at"`
-	Email     string    `db:"campfire_token_email"`
+	ID        int
+	Token     string
+	ExpiresAt time.Time
+	Email     string
 }
 
 type Checklist struct {
-	ID            int       `db:"checklist_id"`
-	Token         string    `db:"checklist_token"`
-	Title         string    `db:"checklist_title"`
-	CreatedBy     *string   `db:"checklist_created_by"`
-	OnlyCheckedIn bool      `db:"checklist_only_checked_in"`
-	Events        []string  `db:"checklist_events"`
-	CreatedAt     time.Time `db:"checklist_created_at"`
+	ID            int
+	Token         string
+	Title         string
+	CreatedBy     *string
+	OnlyCheckedIn bool
+	Events        []string
+	CreatedAt     time.Time
 }
 
 type Club struct {
-	ID                           string          `db:"club_id"`
-	Name                         string          `db:"club_name"`
-	AvatarURL                    string          `db:"club_avatar_url"`
-	CreatorID                    string          `db:"club_creator_id"`
-	CreatedByCommunityAmbassador bool            `db:"club_created_by_community_ambassador"`
-	ImportedAt                   time.Time       `db:"club_imported_at"`
-	RawJSON                      json.RawMessage `db:"club_raw_json"`
-	AutoEventImport              bool            `db:"club_auto_event_import"`
-	LastAutoEventImportedAt      time.Time       `db:"club_last_auto_event_imported_at"`
-	ClubVerificationChannelID    *string         `db:"club_verification_channel_id"`
-	UnavailableAt                *time.Time      `db:"club_unavailable_at"`
+	ID                           string
+	Name                         string
+	AvatarURL                    string
+	CreatorID                    string
+	CreatedByCommunityAmbassador bool
+	ImportedAt                   time.Time
+	RawJSON                      json.RawMessage
+	AutoEventImport              bool
+	LastAutoEventImportedAt      time.Time
+	ClubVerificationChannelID    *string
+	UnavailableAt                *time.Time
 }
 
 type ClubImportJob struct {
-	ID          int             `db:"club_import_job_id"`
-	ClubID      string          `db:"club_import_job_club_id"`
-	CreatedAt   time.Time       `db:"club_import_job_created_at"`
-	CompletedAt time.Time       `db:"club_import_job_completed_at"`
-	LastTriedAt time.Time       `db:"club_import_job_last_tried_at"`
-	Status      string          `db:"club_import_job_status"`
-	State       json.RawMessage `db:"club_import_job_state"`
-	Error       string          `db:"club_import_job_error"`
+	ID          int
+	ClubID      string
+	CreatedAt   time.Time
+	CompletedAt time.Time
+	LastTriedAt time.Time
+	Status      string
+	State       json.RawMessage
+	Error       string
 }
 
 type DiscordUser struct {
-	ID          string    `db:"discord_user_id"`
-	Username    string    `db:"discord_user_username"`
-	DisplayName string    `db:"discord_user_display_name"`
-	AvatarURL   string    `db:"discord_user_avatar_url"`
-	ImportedAt  time.Time `db:"discord_user_imported_at"`
+	ID          string
+	Username    string
+	DisplayName string
+	AvatarURL   string
+	ImportedAt  time.Time
 }
 
 type Event struct {
-	ID                           string          `db:"event_id"`
-	Name                         string          `db:"event_name"`
-	Details                      string          `db:"event_details"`
-	Address                      string          `db:"event_address"`
-	Location                     string          `db:"event_location"`
-	CreatorID                    string          `db:"event_creator_id"`
-	CoverPhotoURL                string          `db:"event_cover_photo_url"`
-	Time                         time.Time       `db:"event_time"`
-	EndTime                      time.Time       `db:"event_end_time"`
-	DiscordInterested            int             `db:"event_discord_interested"`
-	CreatedByCommunityAmbassador bool            `db:"event_created_by_community_ambassador"`
-	CampfireLiveEventID          string          `db:"event_campfire_live_event_id"`
-	CampfireLiveEventName        string          `db:"event_campfire_live_event_name"`
-	ClubID                       string          `db:"event_club_id"`
-	RawJSON                      json.RawMessage `db:"event_raw_json"`
-	ImportedAt                   time.Time       `db:"event_imported_at"`
-	Finished                     bool            `db:"event_finished"`
-	LastAutoImportedAt           time.Time       `db:"event_last_auto_imported_at"`
-	Category                     string          `db:"event_category"`
-	UnavailableAt                *time.Time      `db:"event_unavailable_at"`
+	ID                           string
+	Name                         string
+	Details                      string
+	Address                      string
+	Location                     string
+	CreatorID                    string
+	CoverPhotoURL                string
+	Time                         time.Time
+	EndTime                      time.Time
+	DiscordInterested            int
+	CreatedByCommunityAmbassador bool
+	CampfireLiveEventID          string
+	CampfireLiveEventName        string
+	ClubID                       string
+	RawJSON                      json.RawMessage
+	ImportedAt                   time.Time
+	Finished                     bool
+	LastAutoImportedAt           time.Time
+	Category                     string
+	UnavailableAt                *time.Time
 }
 
 type EventRsvp struct {
-	EventID    string    `db:"event_rsvp_event_id"`
-	MemberID   string    `db:"event_rsvp_member_id"`
-	Status     string    `db:"event_rsvp_status"`
-	ImportedAt time.Time `db:"event_rsvp_imported_at"`
+	EventID    string
+	MemberID   string
+	Status     string
+	ImportedAt time.Time
 }
 
 type Member struct {
-	ID          string          `db:"member_id"`
-	Username    string          `db:"member_username"`
-	DisplayName string          `db:"member_display_name"`
-	AvatarURL   string          `db:"member_avatar_url"`
-	ImportedAt  time.Time       `db:"member_imported_at"`
-	RawJSON     json.RawMessage `db:"member_raw_json"`
+	ID          string
+	Username    string
+	DisplayName string
+	AvatarURL   string
+	ImportedAt  time.Time
+	RawJSON     json.RawMessage
 }
 
 type Raffle struct {
-	ID            int       `db:"raffle_id"`
-	UserID        string    `db:"raffle_user_id"`
-	Events        []string  `db:"raffle_events"`
-	WinnerCount   int       `db:"raffle_winner_count"`
-	OnlyCheckedIn bool      `db:"raffle_only_checked_in"`
-	SingleEntry   bool      `db:"raffle_single_entry"`
-	CreatedAt     time.Time `db:"raffle_created_at"`
-	Token         string    `db:"raffle_token"`
-	Title         string    `db:"raffle_title"`
+	ID            int
+	UserID        string
+	Events        []string
+	WinnerCount   int
+	OnlyCheckedIn bool
+	SingleEntry   bool
+	CreatedAt     time.Time
+	Token         string
+	Title         string
 }
 
 type RaffleWinner struct {
-	RaffleID    int        `db:"raffle_winner_raffle_id"`
-	MemberID    string     `db:"raffle_winner_member_id"`
-	Confirmed   bool       `db:"raffle_winner_confirmed"`
-	Past        bool       `db:"raffle_winner_past"`
-	CreatedAt   time.Time  `db:"raffle_winner_created_at"`
-	ConfirmedBy *string    `db:"raffle_winner_confirmed_by"`
-	ConfirmedAt *time.Time `db:"raffle_winner_confirmed_at"`
+	RaffleID    int
+	MemberID    string
+	Confirmed   bool
+	Past        bool
+	CreatedAt   time.Time
+	ConfirmedBy *string
+	ConfirmedAt *time.Time
 }
 
 type Reward struct {
-	ID          int        `db:"reward_id"`
-	Name        string     `db:"reward_name"`
-	Description string     `db:"reward_description"`
-	CreatedBy   *string    `db:"reward_created_by"`
-	CreatedAt   time.Time  `db:"reward_created_at"`
-	ArchivedAt  *time.Time `db:"reward_archived_at"`
-}
-
-type RewardCode struct {
-	ID           int        `db:"reward_code_id"`
-	Code         string     `db:"reward_code_code"`
-	RewardID     *int       `db:"reward_code_reward_id"`
-	ImportedAt   *time.Time `db:"reward_code_imported_at"`
-	ImportedBy   *string    `db:"reward_code_imported_by"`
-	RedeemCode   string     `db:"reward_code_redeem_code"`
-	RedeemedAt   *time.Time `db:"reward_code_redeemed_at"`
-	RedeemedBy   *string    `db:"reward_code_redeemed_by"`
-	VisitedCount int        `db:"reward_code_visited_count"`
-}
-
-type RewardSession struct {
-	ID           int       `db:"reward_session_id"`
-	CreatedAt    time.Time `db:"reward_session_created_at"`
-	ExpiresAt    time.Time `db:"reward_session_expires_at"`
-	RewardUserID *int      `db:"reward_session_reward_user_id"`
-}
-
-type RewardUser struct {
-	ID           int       `db:"reward_user_id"`
-	CreatedAt    time.Time `db:"reward_user_created_at"`
-	MemberID     *string   `db:"reward_user_member_id"`
-	PasswordHash string    `db:"reward_user_password_hash"`
-	PasswordSalt string    `db:"reward_user_password_salt"`
-}
-
-type Session struct {
-	ID        string     `db:"session_id"`
-	CreatedAt *time.Time `db:"session_created_at"`
-	ExpiresAt time.Time  `db:"session_expires_at"`
-	Admin     *bool      `db:"session_admin"`
-	UserID    *string    `db:"session_user_id"`
-}
-
-type UserSetting struct {
-	UserID                  string  `db:"user_setting_user_id"`
-	UserSettingPinnedClubID *string `db:"user_setting_pinned_club_id"`
-	Timezone                *string `db:"user_setting_timezone"`
-	HourCycle               *string `db:"user_setting_hour_cycle"`
-	Theme                   *string `db:"user_setting_theme"`
+	ID          int
+	Name        string
+	Description string
+	CreatedBy   *string
+	CreatedAt   time.Time
+	ArchivedAt  *time.Time
 }
 
 type WhitelistedUser struct {
-	ID      string    `db:"whitelisted_user_id"`
-	Note    string    `db:"whitelisted_user_note"`
-	AddedBy *string   `db:"whitelisted_user_added_by"`
-	AddedAt time.Time `db:"whitelisted_user_added_at"`
+	ID      string
+	Note    string
+	AddedBy *string
+	AddedAt time.Time
 }

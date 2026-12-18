@@ -42,14 +42,14 @@ GROUP BY reward_id
 `
 
 type GetRewardParams struct {
-	ID     int    `db:"reward_id"`
-	UserID string `db:"user_id"`
+	ID     int
+	UserID string
 }
 
 type GetRewardRow struct {
-	Reward        Reward `db:"reward"`
-	TotalCodes    int    `db:"total_codes"`
-	RedeemedCodes int    `db:"redeemed_codes"`
+	Reward        Reward
+	TotalCodes    int
+	RedeemedCodes int
 }
 
 // GetReward returns a reward the user created or that is shared with them, with its code counts.
@@ -94,23 +94,23 @@ WHERE reward_code_id = $1
 `
 
 type GetRewardCodeRow struct {
-	ID                  int        `db:"reward_code_id"`
-	Code                string     `db:"reward_code_code"`
-	RewardID            int        `db:"reward_code_reward_id"`
-	ImportedAt          time.Time  `db:"reward_code_imported_at"`
-	ImportedBy          string     `db:"reward_code_imported_by"`
-	RedeemCode          string     `db:"reward_code_redeem_code"`
-	RedeemedAt          *time.Time `db:"reward_code_redeemed_at"`
-	RedeemedBy          *string    `db:"reward_code_redeemed_by"`
-	VisitedCount        int        `db:"reward_code_visited_count"`
-	ImporterID          string     `db:"importer_id"`
-	ImporterUsername    string     `db:"importer_username"`
-	ImporterDisplayName string     `db:"importer_display_name"`
-	ImporterAvatarUrl   string     `db:"importer_avatar_url"`
-	RedeemerID          *string    `db:"redeemer_id"`
-	RedeemerUsername    *string    `db:"redeemer_username"`
-	RedeemerDisplayName *string    `db:"redeemer_display_name"`
-	RedeemerAvatarUrl   *string    `db:"redeemer_avatar_url"`
+	ID                  int
+	Code                string
+	RewardID            int
+	ImportedAt          time.Time
+	ImportedBy          string
+	RedeemCode          string
+	RedeemedAt          *time.Time
+	RedeemedBy          *string
+	VisitedCount        int
+	ImporterID          string
+	ImporterUsername    string
+	ImporterDisplayName string
+	ImporterAvatarUrl   string
+	RedeemerID          *string
+	RedeemerUsername    *string
+	RedeemerDisplayName *string
+	RedeemerAvatarUrl   *string
 }
 
 func (q *Queries) GetRewardCode(ctx context.Context, rewardCodeID int) (GetRewardCodeRow, error) {
@@ -163,23 +163,23 @@ WHERE reward_code_redeem_code = $1
 `
 
 type GetRewardCodeByRedeemCodeRow struct {
-	ID                  int        `db:"reward_code_id"`
-	Code                string     `db:"reward_code_code"`
-	RewardID            int        `db:"reward_code_reward_id"`
-	ImportedAt          time.Time  `db:"reward_code_imported_at"`
-	ImportedBy          string     `db:"reward_code_imported_by"`
-	RedeemCode          string     `db:"reward_code_redeem_code"`
-	RedeemedAt          *time.Time `db:"reward_code_redeemed_at"`
-	RedeemedBy          *string    `db:"reward_code_redeemed_by"`
-	VisitedCount        int        `db:"reward_code_visited_count"`
-	ImporterID          string     `db:"importer_id"`
-	ImporterUsername    string     `db:"importer_username"`
-	ImporterDisplayName string     `db:"importer_display_name"`
-	ImporterAvatarUrl   string     `db:"importer_avatar_url"`
-	RedeemerID          *string    `db:"redeemer_id"`
-	RedeemerUsername    *string    `db:"redeemer_username"`
-	RedeemerDisplayName *string    `db:"redeemer_display_name"`
-	RedeemerAvatarUrl   *string    `db:"redeemer_avatar_url"`
+	ID                  int
+	Code                string
+	RewardID            int
+	ImportedAt          time.Time
+	ImportedBy          string
+	RedeemCode          string
+	RedeemedAt          *time.Time
+	RedeemedBy          *string
+	VisitedCount        int
+	ImporterID          string
+	ImporterUsername    string
+	ImporterDisplayName string
+	ImporterAvatarUrl   string
+	RedeemerID          *string
+	RedeemerUsername    *string
+	RedeemerDisplayName *string
+	RedeemerAvatarUrl   *string
 }
 
 func (q *Queries) GetRewardCodeByRedeemCode(ctx context.Context, rewardCodeRedeemCode string) (GetRewardCodeByRedeemCodeRow, error) {
@@ -235,28 +235,28 @@ ORDER BY reward_code_imported_at DESC, reward_code_id DESC
 `
 
 type GetRewardCodesParams struct {
-	ID     int    `db:"reward_id"`
-	Filter string `db:"filter"`
+	ID     int
+	Filter string
 }
 
 type GetRewardCodesRow struct {
-	ID                  int        `db:"reward_code_id"`
-	Code                string     `db:"reward_code_code"`
-	RewardID            int        `db:"reward_code_reward_id"`
-	ImportedAt          time.Time  `db:"reward_code_imported_at"`
-	ImportedBy          string     `db:"reward_code_imported_by"`
-	RedeemCode          string     `db:"reward_code_redeem_code"`
-	RedeemedAt          *time.Time `db:"reward_code_redeemed_at"`
-	RedeemedBy          *string    `db:"reward_code_redeemed_by"`
-	VisitedCount        int        `db:"reward_code_visited_count"`
-	ImporterID          string     `db:"importer_id"`
-	ImporterUsername    string     `db:"importer_username"`
-	ImporterDisplayName string     `db:"importer_display_name"`
-	ImporterAvatarUrl   string     `db:"importer_avatar_url"`
-	RedeemerID          *string    `db:"redeemer_id"`
-	RedeemerUsername    *string    `db:"redeemer_username"`
-	RedeemerDisplayName *string    `db:"redeemer_display_name"`
-	RedeemerAvatarUrl   *string    `db:"redeemer_avatar_url"`
+	ID                  int
+	Code                string
+	RewardID            int
+	ImportedAt          time.Time
+	ImportedBy          string
+	RedeemCode          string
+	RedeemedAt          *time.Time
+	RedeemedBy          *string
+	VisitedCount        int
+	ImporterID          string
+	ImporterUsername    string
+	ImporterDisplayName string
+	ImporterAvatarUrl   string
+	RedeemerID          *string
+	RedeemerUsername    *string
+	RedeemerDisplayName *string
+	RedeemerAvatarUrl   *string
 }
 
 // GetRewardCodes returns the codes of a reward, the newest first. filter is all, redeemed or unredeemed.
@@ -312,14 +312,14 @@ ORDER BY (reward_archived_at IS NOT NULL), reward_created_at DESC
 `
 
 type GetRewardsParams struct {
-	UserID          string `db:"user_id"`
-	IncludeArchived bool   `db:"include_archived"`
+	UserID          string
+	IncludeArchived bool
 }
 
 type GetRewardsRow struct {
-	Reward        Reward `db:"reward"`
-	TotalCodes    int    `db:"total_codes"`
-	RedeemedCodes int    `db:"redeemed_codes"`
+	Reward        Reward
+	TotalCodes    int
+	RedeemedCodes int
 }
 
 // GetRewards returns the rewards the user created or that are shared with them, with their code counts. Archived
@@ -371,9 +371,9 @@ RETURNING reward_id
 `
 
 type InsertRewardParams struct {
-	Name        string `db:"reward_name"`
-	Description string `db:"reward_description"`
-	CreatedBy   string `db:"reward_created_by"`
+	Name        string
+	Description string
+	CreatedBy   string
 }
 
 func (q *Queries) InsertReward(ctx context.Context, arg InsertRewardParams) (int, error) {
@@ -390,10 +390,10 @@ ON CONFLICT (reward_code_code) DO NOTHING
 `
 
 type InsertRewardCodeBatchParams struct {
-	Codes       []string `db:"codes"`
-	ID          int      `db:"reward_id"`
-	ImportedBy  string   `db:"imported_by"`
-	RedeemCodes []string `db:"redeem_codes"`
+	Codes       []string
+	ID          int
+	ImportedBy  string
+	RedeemCodes []string
 }
 
 // InsertRewardCodeBatch adds the codes with their redeem codes (same order, same length) to a reward. Codes that exist
@@ -424,9 +424,9 @@ WHERE reward_id = $2
 `
 
 type SetRewardArchivedParams struct {
-	Archived bool   `db:"archived"`
-	ID       int    `db:"reward_id"`
-	UserID   string `db:"user_id"`
+	Archived bool
+	ID       int
+	UserID   string
 }
 
 // SetRewardArchived archives or unarchives a reward the user created or that is shared with them. No row is changed
@@ -447,9 +447,9 @@ WHERE reward_id = $3
 `
 
 type UpdateRewardParams struct {
-	Name        string `db:"reward_name"`
-	Description string `db:"reward_description"`
-	ID          int    `db:"reward_id"`
+	Name        string
+	Description string
+	ID          int
 }
 
 func (q *Queries) UpdateReward(ctx context.Context, arg UpdateRewardParams) error {
@@ -465,9 +465,9 @@ WHERE reward_code_id = $3
 `
 
 type UpdateRewardCodeRedeemedParams struct {
-	RedeemedAt *time.Time `db:"reward_code_redeemed_at"`
-	RedeemedBy *string    `db:"reward_code_redeemed_by"`
-	ID         int        `db:"reward_code_id"`
+	RedeemedAt *time.Time
+	RedeemedBy *string
+	ID         int
 }
 
 func (q *Queries) UpdateRewardCodeRedeemed(ctx context.Context, arg UpdateRewardCodeRedeemedParams) error {

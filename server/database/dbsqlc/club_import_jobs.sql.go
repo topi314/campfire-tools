@@ -19,8 +19,8 @@ ORDER BY club_import_job_created_at DESC
 `
 
 type GetClubImportJobsRow struct {
-	ClubImportJob ClubImportJob `db:"club_import_job"`
-	Club          Club          `db:"club"`
+	ClubImportJob ClubImportJob
+	Club          Club
 }
 
 // club_import_job_club_id references clubs, so every job has its club.
@@ -95,12 +95,12 @@ RETURNING club_import_job_id
 `
 
 type InsertClubImportJobParams struct {
-	ClubID      string          `db:"club_import_job_club_id"`
-	CompletedAt time.Time       `db:"club_import_job_completed_at"`
-	LastTriedAt time.Time       `db:"club_import_job_last_tried_at"`
-	Status      string          `db:"club_import_job_status"`
-	State       json.RawMessage `db:"club_import_job_state"`
-	Error       string          `db:"club_import_job_error"`
+	ClubID      string
+	CompletedAt time.Time
+	LastTriedAt time.Time
+	Status      string
+	State       json.RawMessage
+	Error       string
 }
 
 func (q *Queries) InsertClubImportJob(ctx context.Context, arg InsertClubImportJobParams) (int, error) {
@@ -130,14 +130,14 @@ WHERE club_import_job_id = $1
 `
 
 type UpdateClubImportJobParams struct {
-	ID          int             `db:"club_import_job_id"`
-	ClubID      string          `db:"club_import_job_club_id"`
-	CreatedAt   time.Time       `db:"club_import_job_created_at"`
-	CompletedAt time.Time       `db:"club_import_job_completed_at"`
-	LastTriedAt time.Time       `db:"club_import_job_last_tried_at"`
-	Status      string          `db:"club_import_job_status"`
-	State       json.RawMessage `db:"club_import_job_state"`
-	Error       string          `db:"club_import_job_error"`
+	ID          int
+	ClubID      string
+	CreatedAt   time.Time
+	CompletedAt time.Time
+	LastTriedAt time.Time
+	Status      string
+	State       json.RawMessage
+	Error       string
 }
 
 func (q *Queries) UpdateClubImportJob(ctx context.Context, arg UpdateClubImportJobParams) error {

@@ -20,8 +20,8 @@ ON CONFLICT DO NOTHING
 `
 
 type AddDiscordUserPinnedClubParams struct {
-	UserID       string `db:"user_id"`
-	PinnedClubID string `db:"pinned_club_id"`
+	UserID       string
+	PinnedClubID string
 }
 
 // New pins go to the end.
@@ -65,8 +65,8 @@ WHERE discord_user_pinned_club_user_id = $2
 `
 
 type MovePinnedClubsBehindParams struct {
-	ClubIds []string `db:"club_ids"`
-	UserID  string   `db:"user_id"`
+	ClubIds []string
+	UserID  string
 }
 
 // Moves the pinned clubs of a user that aren't in club_ids behind the ones that are, in their old order.
@@ -82,8 +82,8 @@ WHERE discord_user_pinned_club_user_id = $1 AND discord_user_pinned_club_club_id
 `
 
 type RemoveDiscordUserPinnedClubParams struct {
-	UserID       string `db:"user_id"`
-	PinnedClubID string `db:"pinned_club_id"`
+	UserID       string
+	PinnedClubID string
 }
 
 func (q *Queries) RemoveDiscordUserPinnedClub(ctx context.Context, arg RemoveDiscordUserPinnedClubParams) error {
@@ -100,8 +100,8 @@ WHERE p.discord_user_pinned_club_user_id = $1
 `
 
 type SetPinnedClubPositionsParams struct {
-	UserID  string   `db:"user_id"`
-	ClubIds []string `db:"club_ids"`
+	UserID  string
+	ClubIds []string
 }
 
 // Gives the pinned clubs of a user the positions of their club_ids, starting at 1.
@@ -121,10 +121,10 @@ SET discord_user_username = EXCLUDED.discord_user_username,
 `
 
 type UpsertDiscordUserParams struct {
-	ID          string `db:"discord_user_id"`
-	Username    string `db:"discord_user_username"`
-	DisplayName string `db:"discord_user_display_name"`
-	AvatarURL   string `db:"discord_user_avatar_url"`
+	ID          string
+	Username    string
+	DisplayName string
+	AvatarURL   string
 }
 
 func (q *Queries) UpsertDiscordUser(ctx context.Context, arg UpsertDiscordUserParams) error {

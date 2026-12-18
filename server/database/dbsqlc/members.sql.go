@@ -26,17 +26,17 @@ AND ($6::text = '' OR e.event_category = $6::text)
 `
 
 type GetClubTotalCheckInsAcceptedParams struct {
-	ClubID       string    `db:"event_club_id"`
-	From         time.Time `db:"from"`
-	To           time.Time `db:"to"`
-	CaOnly       bool      `db:"ca_only"`
-	EventCreator string    `db:"event_creator"`
-	Category     string    `db:"event_category"`
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
 }
 
 type GetClubTotalCheckInsAcceptedRow struct {
-	Accepted int `db:"accepted"`
-	CheckIns int `db:"check_ins"`
+	Accepted int
+	CheckIns int
 }
 
 // A zero from/to, an empty creator or category means no filter.
@@ -71,18 +71,18 @@ AND (COALESCE(cardinality($7::text[]), 0) = 0
 `
 
 type GetClubTotalCheckInsAcceptedExcludingLiveEventPatternsParams struct {
-	ClubID                   string    `db:"event_club_id"`
-	From                     time.Time `db:"from"`
-	To                       time.Time `db:"to"`
-	CaOnly                   bool      `db:"ca_only"`
-	EventCreator             string    `db:"event_creator"`
-	Category                 string    `db:"event_category"`
-	ExcludeLiveEventPatterns []string  `db:"exclude_live_event_patterns"`
+	ClubID                   string
+	From                     time.Time
+	To                       time.Time
+	CaOnly                   bool
+	EventCreator             string
+	Category                 string
+	ExcludeLiveEventPatterns []string
 }
 
 type GetClubTotalCheckInsAcceptedExcludingLiveEventPatternsRow struct {
-	Accepted int `db:"accepted"`
-	CheckIns int `db:"check_ins"`
+	Accepted int
+	CheckIns int
 }
 
 // Like GetClubTotalCheckInsAccepted, without the events whose live event name matches one of the ILIKE patterns.
@@ -119,21 +119,21 @@ GROUP BY e.event_id
 `
 
 type GetEventCheckInAcceptedCountsParams struct {
-	ClubID       string    `db:"event_club_id"`
-	From         time.Time `db:"from"`
-	To           time.Time `db:"to"`
-	CaOnly       bool      `db:"ca_only"`
-	EventCreator string    `db:"event_creator"`
-	Category     string    `db:"event_category"`
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
 }
 
 type GetEventCheckInAcceptedCountsRow struct {
-	CampfireLiveEventID   string `db:"event_campfire_live_event_id"`
-	CampfireLiveEventName string `db:"event_campfire_live_event_name"`
-	Category              string `db:"event_category"`
-	Events                int    `db:"events"`
-	Accepted              int    `db:"accepted"`
-	CheckIns              int    `db:"check_ins"`
+	CampfireLiveEventID   string
+	CampfireLiveEventName string
+	Category              string
+	Events                int
+	Accepted              int
+	CheckIns              int
 }
 
 // A zero from/to, an empty creator or category means no filter.
@@ -180,8 +180,8 @@ ORDER BY member_display_name, member_username, member_id
 `
 
 type GetEventMembersRow struct {
-	EventRsvp EventRsvp `db:"event_rsvp"`
-	Member    Member    `db:"member"`
+	EventRsvp EventRsvp
+	Member    Member
 }
 
 func (q *Queries) GetEventMembers(ctx context.Context, eventRsvpEventID string) ([]GetEventMembersRow, error) {
@@ -234,13 +234,13 @@ ORDER BY m.member_display_name, m.member_username, m.member_id
 `
 
 type GetEventMembersWithClubCheckInsParams struct {
-	ID     string `db:"event_id"`
-	Status string `db:"status"`
+	ID     string
+	Status string
 }
 
 type GetEventMembersWithClubCheckInsRow struct {
-	Member   Member `db:"member"`
-	CheckIns int    `db:"check_ins"`
+	Member   Member
+	CheckIns int
 }
 
 // The members with the given RSVP status at an event, each with their all-time check-ins at the club of the event.
@@ -329,20 +329,20 @@ LIMIT CASE WHEN $8::int < 0 THEN NULL ELSE $8::int END
 `
 
 type GetTopMembersByClubParams struct {
-	ClubID       string    `db:"event_club_id"`
-	From         time.Time `db:"from"`
-	To           time.Time `db:"to"`
-	CaOnly       bool      `db:"ca_only"`
-	EventCreator string    `db:"event_creator"`
-	Category     string    `db:"event_category"`
-	Sort         string    `db:"sort"`
-	RowLimit     int       `db:"row_limit"`
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+	Sort         string
+	RowLimit     int
 }
 
 type GetTopMembersByClubRow struct {
-	Member   Member `db:"member"`
-	Accepted int    `db:"accepted"`
-	CheckIns int    `db:"check_ins"`
+	Member   Member
+	Accepted int
+	CheckIns int
 }
 
 // sort: "check-ins" (default, also for unknown values), "check-ins-asc", "name", "name-desc".
@@ -434,18 +434,18 @@ LIMIT $2::int
 `
 
 type SearchMembersByTextParams struct {
-	Query       string `db:"query"`
-	RowLimit    int    `db:"row_limit"`
-	LikePattern string `db:"like_pattern"`
+	Query       string
+	RowLimit    int
+	LikePattern string
 }
 
 type SearchMembersByTextRow struct {
-	ID          string          `db:"member_id"`
-	Username    string          `db:"member_username"`
-	DisplayName string          `db:"member_display_name"`
-	AvatarURL   string          `db:"member_avatar_url"`
-	ImportedAt  time.Time       `db:"member_imported_at"`
-	RawJSON     json.RawMessage `db:"member_raw_json"`
+	ID          string
+	Username    string
+	DisplayName string
+	AvatarURL   string
+	ImportedAt  time.Time
+	RawJSON     json.RawMessage
 }
 
 // ILIKE '%…%' uses the pg_trgm GIN indexes. Keep each predicate in its own UNION branch so Postgres can bitmap-scan
@@ -495,11 +495,11 @@ ON CONFLICT (member_id) DO UPDATE SET
 `
 
 type UpsertMembersParams struct {
-	Ids          []string          `db:"ids"`
-	Usernames    []string          `db:"usernames"`
-	DisplayNames []string          `db:"display_names"`
-	AvatarUrls   []string          `db:"avatar_urls"`
-	RawJsons     []json.RawMessage `db:"raw_jsons"`
+	Ids          []string
+	Usernames    []string
+	DisplayNames []string
+	AvatarUrls   []string
+	RawJsons     []json.RawMessage
 }
 
 // Inserts or updates the members given as parallel arrays. Empty strings (and '{}' raw JSON) don't overwrite stored
