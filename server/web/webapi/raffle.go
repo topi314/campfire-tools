@@ -13,9 +13,9 @@ import (
 
 	"github.com/lib/pq"
 
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 type RaffleNotice struct {
@@ -120,17 +120,17 @@ func (h *handler) raffleWinners(ctx context.Context, raffle database.Raffle, pas
 	return winners, nil
 }
 
-func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, eventIDs []string) ([]models.Event, error) {
+func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, eventIDs []string) ([]Event, error) {
 	if len(eventIDs) == 0 {
 		return nil, nil
 	}
 
 	eg, egCtx := errgroup.WithContext(ctx)
-	results := make([]models.Event, len(eventIDs))
+	results := make([]Event, len(eventIDs))
 	for i, eventID := range eventIDs {
 		eg.Go(func() error {
 			if dbEvent, err := h.DB.GetEvent(egCtx, eventID); err == nil {
-				event := models.NewEvent(dbEvent.Event, 32, "")
+				event := NewEvent(dbEvent.Event, 32, "")
 				results[i] = event
 				return nil
 			}
@@ -140,10 +140,10 @@ func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, ev
 				return fmt.Errorf("failed to fetch event id %q: %w", eventID, err)
 			}
 
-			renderEvent := models.Event{
+			renderEvent := Event{
 				ID:                           event.ID,
 				Name:                         event.Name,
-				CoverPhotoURL:                models.ImageURL(event.CoverPhotoURL, 32),
+				CoverPhotoURL:                server.ImageURL(event.CoverPhotoURL, 32),
 				Details:                      event.Details,
 				Time:                         event.EventTime,
 				EndTime:                      event.EventEndTime,

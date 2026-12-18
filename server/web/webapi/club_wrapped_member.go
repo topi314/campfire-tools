@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // WrappedCandidate is a trainer who can be excluded, or with check-ins also picked as member of the year.
@@ -41,7 +41,7 @@ type WrappedMemberStats struct {
 func buildWrappedMember(member database.Member, rsvps []database.WrappedMemberRSVP, from time.Time, now time.Time, onlyCA bool) WrappedMemberStats {
 	stats := WrappedMemberStats{
 		ID:          member.ID,
-		DisplayName: models.GetDisplayName(member.DisplayName, member.Username),
+		DisplayName: GetDisplayName(member.DisplayName, member.Username),
 		AvatarURL:   wrappedAvatarURL(member.AvatarURL),
 	}
 
@@ -94,8 +94,8 @@ func wrappedCandidates(members []database.WrappedMember) []WrappedCandidate {
 		}
 		candidate := WrappedCandidate{
 			ID:        m.ID,
-			Name:      models.GetDisplayName(m.DisplayName, m.Username),
-			AvatarURL: models.ImageURL(m.AvatarURL, wrappedIconSize),
+			Name:      GetDisplayName(m.DisplayName, m.Username),
+			AvatarURL: server.ImageURL(m.AvatarURL, wrappedIconSize),
 			CheckIns:  m.CheckIns,
 		}
 		if m.Username != candidate.Name {
@@ -110,5 +110,5 @@ func wrappedCandidates(members []database.WrappedMember) []WrappedCandidate {
 }
 
 func wrappedAvatarURL(avatarURL string) string {
-	return cmp.Or(models.ImageURL(avatarURL, wrappedAvatarSize), "/default_avatar.png")
+	return cmp.Or(server.ImageURL(avatarURL, wrappedAvatarSize), "/default_avatar.png")
 }

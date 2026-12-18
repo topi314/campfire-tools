@@ -17,7 +17,6 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 const (
@@ -26,14 +25,14 @@ const (
 )
 
 type ChecklistPerson struct {
-	Member         models.Member
+	Member         Member
 	SearchDisplay  string
 	SearchUsername string
 	Received       bool
 	ReceivedAtUnix int64
 	ReceivedAt     time.Time
 	HasReceivedAt  bool
-	Marker         models.DiscordUser
+	Marker         DiscordUser
 	HasMarker      bool
 	CheckIns       int
 }
@@ -42,18 +41,18 @@ func checklistIsPublic(checklist database.Checklist) bool {
 	return !checklist.CreatedBy.Valid || checklist.CreatedBy.String == ""
 }
 
-func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) []models.Event {
-	events := make([]models.Event, 0, len(eventIDs))
+func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) []Event {
+	events := make([]Event, 0, len(eventIDs))
 	for _, eventID := range eventIDs {
 		dbEvent, err := h.DB.GetEvent(ctx, eventID)
 		if err != nil {
-			events = append(events, models.Event{
+			events = append(events, Event{
 				ID:   eventID,
 				Name: eventID,
 			})
 			continue
 		}
-		event := models.NewEvent(dbEvent.Event, 32, "")
+		event := NewEvent(dbEvent.Event, 32, "")
 		events = append(events, event)
 	}
 	return events
@@ -140,7 +139,7 @@ func (h *handler) insertChecklist(ctx context.Context, checklist database.Checkl
 }
 
 func checklistPersonFromRow(row database.ChecklistEntryRow) ChecklistPerson {
-	member := models.NewImportedMember(database.Member{
+	member := NewImportedMember(database.Member{
 		ID:          row.MemberID,
 		Username:    row.Username,
 		DisplayName: row.DisplayName,
@@ -160,7 +159,7 @@ func checklistPersonFromRow(row database.ChecklistEntryRow) ChecklistPerson {
 	}
 	if row.MarkerID.Valid {
 		person.HasMarker = true
-		person.Marker = models.NewDiscordUser(database.DiscordUser{
+		person.Marker = NewDiscordUser(database.DiscordUser{
 			ID:          row.MarkerID.String,
 			Username:    row.MarkerUsername.String,
 			DisplayName: row.MarkerDisplayName.String,

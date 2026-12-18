@@ -11,7 +11,6 @@ import (
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/api"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 func (h *handler) adminWebRoutes(mux *http.ServeMux) {
@@ -35,7 +34,7 @@ type webAdmin struct {
 	Whitelist          []webWhitelistedUser `json:"whitelist"`
 	OutdatedCategories int                  `json:"outdatedCategories"`
 	Resync             webEventResync       `json:"resync"`
-	CampfireTokens     []models.Token       `json:"campfireTokens"`
+	CampfireTokens     []Token              `json:"campfireTokens"`
 }
 
 type webAPIToken struct {
@@ -168,7 +167,7 @@ func (h *handler) WebAdmin(w http.ResponseWriter, r *http.Request) {
 		Whitelist:          make([]webWhitelistedUser, len(whitelist)),
 		OutdatedCategories: outdatedCategories,
 		Resync:             newWebEventResync(h.EventResyncStatus()),
-		CampfireTokens:     make([]models.Token, len(campfireTokens)),
+		CampfireTokens:     make([]Token, len(campfireTokens)),
 	}
 	for i, token := range apiTokens {
 		res.APITokens[i] = newWebAPIToken(token)
@@ -185,7 +184,7 @@ func (h *handler) WebAdmin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for i, token := range campfireTokens {
-		res.CampfireTokens[i] = models.NewToken(token)
+		res.CampfireTokens[i] = NewToken(token)
 	}
 	writeJSON(w, http.StatusOK, res)
 }

@@ -8,7 +8,6 @@ import (
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 const (
@@ -156,7 +155,7 @@ func wrappedInsights(from time.Time, onlyCA bool, events []database.WrappedEvent
 
 func newWrappedPerson(displayName, username, avatarURL string) WrappedPerson {
 	return WrappedPerson{
-		DisplayName: models.GetDisplayName(displayName, username),
+		DisplayName: GetDisplayName(displayName, username),
 		AvatarURL:   wrappedAvatarURL(avatarURL),
 	}
 }

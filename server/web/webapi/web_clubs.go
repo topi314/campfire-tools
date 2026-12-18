@@ -12,8 +12,8 @@ import (
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/internal/xquery"
 	"github.com/topi314/campfire-tools/internal/xtime"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // The tracker pages were all behind the login, so every route of this area needs a logged-in user.
@@ -54,7 +54,7 @@ type webClubSummary struct {
 }
 
 type webClubDetail struct {
-	models.Club
+	Club
 	Pinned bool `json:"pinned"`
 }
 
@@ -70,7 +70,7 @@ func newWebTotals(events int, accepted int, checkIns int) webTotals {
 		Events:      events,
 		CheckIns:    checkIns,
 		Accepted:    accepted,
-		CheckInRate: models.CalcCheckInRate(accepted, checkIns),
+		CheckInRate: CalcCheckInRate(accepted, checkIns),
 	}
 }
 
@@ -138,7 +138,7 @@ func (h *handler) WebPinnedClubs(w http.ResponseWriter, r *http.Request) {
 		clubs = append(clubs, webClubSummary{
 			ID:        club.Club.ID,
 			Name:      club.Club.Name,
-			AvatarURL: models.ImageURL(club.Club.AvatarURL, 48),
+			AvatarURL: server.ImageURL(club.Club.AvatarURL, 48),
 		})
 	}
 	slices.SortFunc(clubs, func(a, b webClubSummary) int {
@@ -160,7 +160,7 @@ func (h *handler) WebClubs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if clubs == nil {
-		clubs = []models.ClubWithEvents{}
+		clubs = []ClubWithEvents{}
 	}
 	writeJSON(w, http.StatusOK, clubs)
 }
@@ -171,7 +171,7 @@ func (h *handler) webClubDetail(ctx context.Context, userID string, club databas
 		return webClubDetail{}, err
 	}
 	return webClubDetail{
-		Club:   models.NewClub(club),
+		Club:   NewClub(club),
 		Pinned: slices.Contains(pinned, club.Club.ID),
 	}, nil
 }
@@ -272,8 +272,8 @@ func (h *handler) WebRefreshClub(w http.ResponseWriter, r *http.Request) {
 }
 
 type webClubOverview struct {
-	Totals webTotals      `json:"totals"`
-	Events []models.Event `json:"events"`
+	Totals webTotals `json:"totals"`
+	Events []Event   `json:"events"`
 }
 
 // WebClubOverview has the totals and all events of a club, newest first.
@@ -299,10 +299,10 @@ func (h *handler) WebClubOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clubAvatarURL := models.ImageURL(club.Club.AvatarURL, 32)
-	trackerEvents := make([]models.Event, len(events))
+	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
+	trackerEvents := make([]Event, len(events))
 	for i, event := range events {
-		trackerEvents[i] = models.NewEventWithCheckIns(event, 64, clubAvatarURL)
+		trackerEvents[i] = NewEventWithCheckIns(event, 64, clubAvatarURL)
 		// Lists don't show the description, and it makes up most of the size.
 		trackerEvents[i].Details = ""
 	}
@@ -327,7 +327,7 @@ type webCategoryOption struct {
 
 type webEventsFilterOptions struct {
 	Quarters   []webQuarter        `json:"quarters"`
-	Creators   []models.Member     `json:"creators"`
+	Creators   []Member            `json:"creators"`
 	Categories []webCategoryOption `json:"categories"`
 }
 
@@ -376,7 +376,7 @@ func (h *handler) WebClubFilters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if creators == nil {
-		creators = []models.Member{}
+		creators = []Member{}
 	}
 
 	writeJSON(w, http.StatusOK, webEventsFilterOptions{

@@ -5,18 +5,17 @@ import (
 	"sort"
 
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // buildEventStats fills the combined, per-club and "who checked in where"
 // sections of vars from the aggregated (club, live event, member) RSVP rows.
-func buildEventStats(vars *models.EventStatsVars, event ConfiguredEvent, selectedClubs []models.ClubOption, rsvps []database.LiveEventMemberRSVP) {
+func buildEventStats(vars *EventStatsVars, event ConfiguredEvent, selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP) {
 	// Member view models are built once and shared across all sections. The
 	// combined/where sections use a club-agnostic member URL.
-	memberModels := make(map[string]models.Member)
+	memberModels := make(map[string]Member)
 	for _, rsvp := range rsvps {
 		if _, ok := memberModels[rsvp.Member.ID]; !ok {
-			memberModels[rsvp.Member.ID] = models.NewMember(rsvp.Member, "", 32)
+			memberModels[rsvp.Member.ID] = NewMember(rsvp.Member, "", 32)
 		}
 	}
 
@@ -46,7 +45,7 @@ func buildEventStats(vars *models.EventStatsVars, event ConfiguredEvent, selecte
 // buildClubStats computes the per-day, overall and attended-all metrics for a
 // single scope (a club subset or the whole combined set). anchorPrefix keeps
 // the collapsible list anchor IDs unique across scopes.
-func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []database.LiveEventMemberRSVP, memberModels map[string]models.Member) models.ClubStats {
+func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) ClubStats {
 	// byLiveEvent: live event ID -> member ID -> best status rank.
 	byLiveEvent := make(map[string]map[string]int)
 	for _, rsvp := range rsvps {
@@ -60,7 +59,7 @@ func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsv
 		}
 	}
 
-	stats := models.ClubStats{Name: name}
+	stats := ClubStats{Name: name}
 
 	overallCheckIn := make(map[string]bool)
 	overallAccepted := make(map[string]bool)
@@ -86,14 +85,14 @@ func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsv
 			}
 		}
 
-		stats.Days = append(stats.Days, models.DayStat{
+		stats.Days = append(stats.Days, DayStat{
 			Label:    day.Label,
 			CheckIns: metricGroup(fmt.Sprintf("%s-day-%d-checkins", anchorPrefix, i+1), day.Label+" - Check-Ins", checkInIDs, memberModels),
 			Accepted: metricGroup(fmt.Sprintf("%s-day-%d-accepted", anchorPrefix, i+1), day.Label+" - Accepted", acceptedIDs, memberModels),
 		})
 	}
 
-	stats.Overall = models.DayStat{
+	stats.Overall = DayStat{
 		Label:    "Overall (unique)",
 		CheckIns: metricGroup(anchorPrefix+"-overall-checkins", "Overall Unique Check-Ins", keys(overallCheckIn), memberModels),
 		Accepted: metricGroup(anchorPrefix+"-overall-accepted", "Overall Unique Accepted", keys(overallAccepted), memberModels),
@@ -114,7 +113,7 @@ func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsv
 
 // buildWhereRows produces one row per member that checked in at any of the
 // selected clubs, marking which clubs they checked in at (any day).
-func buildWhereRows(selectedClubs []models.ClubOption, rsvps []database.LiveEventMemberRSVP, memberModels map[string]models.Member) []models.WhereRow {
+func buildWhereRows(selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) []WhereRow {
 	clubIndex := make(map[string]int, len(selectedClubs))
 	for i, club := range selectedClubs {
 		clubIndex[club.ID] = i
@@ -137,7 +136,7 @@ func buildWhereRows(selectedClubs []models.ClubOption, rsvps []database.LiveEven
 		row[idx] = true
 	}
 
-	rows := make([]models.WhereRow, 0, len(checkedIn))
+	rows := make([]WhereRow, 0, len(checkedIn))
 	for memberID, marks := range checkedIn {
 		count := 0
 		for _, m := range marks {
@@ -145,7 +144,7 @@ func buildWhereRows(selectedClubs []models.ClubOption, rsvps []database.LiveEven
 				count++
 			}
 		}
-		rows = append(rows, models.WhereRow{
+		rows = append(rows, WhereRow{
 			Member:    memberModels[memberID],
 			CheckedIn: marks,
 			ClubCount: count,
@@ -166,8 +165,8 @@ func buildWhereRows(selectedClubs []models.ClubOption, rsvps []database.LiveEven
 	return rows
 }
 
-func metricGroup(anchorID, title string, memberIDs []string, memberModels map[string]models.Member) models.MetricGroup {
-	members := make([]models.Member, 0, len(memberIDs))
+func metricGroup(anchorID, title string, memberIDs []string, memberModels map[string]Member) MetricGroup {
+	members := make([]Member, 0, len(memberIDs))
 	for _, id := range memberIDs {
 		members = append(members, memberModels[id])
 	}
@@ -178,7 +177,7 @@ func metricGroup(anchorID, title string, memberIDs []string, memberModels map[st
 		return members[i].ID < members[j].ID
 	})
 
-	return models.MetricGroup{
+	return MetricGroup{
 		AnchorID: anchorID,
 		Title:    title,
 		Count:    len(members),

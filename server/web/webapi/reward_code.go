@@ -10,7 +10,6 @@ import (
 
 	"github.com/topi314/campfire-tools/internal/xio"
 	"github.com/topi314/campfire-tools/server/auth"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 func (h *handler) WebRewardCodeQR(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +46,7 @@ func (h *handler) WebRewardCodeQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	qr, err := qrcode.New(models.RewardCodeURL(h.Cfg.Server.PublicRewardsURL, code.RedeemCode))
+	qr, err := qrcode.New(RewardCodeURL(h.Cfg.Server.PublicRewardsURL, code.RedeemCode))
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to create qrcode", slog.String("err", err.Error()))
 		http.Error(w, "Failed to create qrcode", http.StatusInternalServerError)

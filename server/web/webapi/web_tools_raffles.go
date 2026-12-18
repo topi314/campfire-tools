@@ -12,7 +12,6 @@ import (
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 const raffleEventLimit = 50
@@ -32,10 +31,10 @@ type toolRaffle struct {
 
 // toolRaffleLive is the part of a raffle that changes while people use it, which the website polls.
 type toolRaffleLive struct {
-	Winners        []models.Winner      `json:"winners"`
-	PastWinners    []models.Winner      `json:"pastWinners"`
-	BlockedMembers []models.Member      `json:"blockedMembers"`
-	Users          []models.DiscordUser `json:"users"`
+	Winners        []Winner      `json:"winners"`
+	PastWinners    []Winner      `json:"pastWinners"`
+	BlockedMembers []Member      `json:"blockedMembers"`
+	Users          []DiscordUser `json:"users"`
 	// CanBlock is true for the owner, who can block winners from all their raffles.
 	CanBlock bool `json:"canBlock"`
 }
@@ -43,7 +42,7 @@ type toolRaffleLive struct {
 type toolRaffleDetail struct {
 	toolRaffle
 	toolRaffleLive
-	Events []models.Event `json:"events"`
+	Events []Event `json:"events"`
 }
 
 type toolRaffleCreate struct {
@@ -203,21 +202,21 @@ func (h *handler) raffleLive(ctx context.Context, r *http.Request, raffle *datab
 	}
 	winners, _, past := splitRaffleWinners(rows, "", raffle.Token)
 	// The website shows winners on big cards.
-	for _, list := range [][]models.Winner{winners, past} {
+	for _, list := range [][]Winner{winners, past} {
 		for i := range list {
 			list[i].AvatarURL = toolsImageSize(list[i].AvatarURL, 128)
 		}
 	}
 
-	var blocked []models.Member
+	var blocked []Member
 	if raffle.UserID != "" {
 		members, err := h.DB.GetDiscordUserRaffleBlockedMembers(ctx, raffle.UserID)
 		if err != nil {
 			return toolRaffleLive{}, err
 		}
-		blocked = make([]models.Member, len(members))
+		blocked = make([]Member, len(members))
 		for i, member := range members {
-			blocked[i] = models.NewImportedMember(member, 64)
+			blocked[i] = NewImportedMember(member, 64)
 		}
 	}
 
@@ -225,9 +224,9 @@ func (h *handler) raffleLive(ctx context.Context, r *http.Request, raffle *datab
 	if err != nil {
 		return toolRaffleLive{}, err
 	}
-	users := make([]models.DiscordUser, len(access))
+	users := make([]DiscordUser, len(access))
 	for i, user := range access {
-		users[i] = models.NewDiscordUser(user)
+		users[i] = NewDiscordUser(user)
 	}
 
 	return toolRaffleLive{
@@ -536,7 +535,7 @@ func (h *handler) webRaffleBlock(w http.ResponseWriter, r *http.Request, block b
 }
 
 type toolBlockedMember struct {
-	models.Member
+	Member
 	ImportedAt time.Time `json:"importedAt"`
 	// Blocked is set in search results for members who are already on the list.
 	Blocked bool `json:"blocked"`
@@ -555,7 +554,7 @@ func (h *handler) raffleBlocklist(ctx context.Context, userID string) ([]toolBlo
 	}
 	out := make([]toolBlockedMember, len(blocked))
 	for i, member := range blocked {
-		out[i] = toolBlockedMember{Member: models.NewImportedMember(member, 64), ImportedAt: member.ImportedAt, Blocked: true}
+		out[i] = toolBlockedMember{Member: NewImportedMember(member, 64), ImportedAt: member.ImportedAt, Blocked: true}
 	}
 	return out, nil
 }
@@ -608,7 +607,7 @@ func (h *handler) WebRaffleBlocklistSearch(w http.ResponseWriter, r *http.Reques
 
 	out := make([]toolBlockedMember, len(members))
 	for i, member := range members {
-		out[i] = toolBlockedMember{Member: models.NewImportedMember(member, 64), ImportedAt: member.ImportedAt, Blocked: blocked[member.ID]}
+		out[i] = toolBlockedMember{Member: NewImportedMember(member, 64), ImportedAt: member.ImportedAt, Blocked: blocked[member.ID]}
 	}
 	writeJSON(w, http.StatusOK, toolBlockSearch{Members: out, Limited: len(members) >= raffleBlockedSearchLimit})
 }

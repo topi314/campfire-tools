@@ -14,21 +14,21 @@ import (
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/internal/xerrors"
 	"github.com/topi314/campfire-tools/internal/xpgtype"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 type webEventDetail struct {
-	Event models.Event `json:"event"`
+	Event Event `json:"event"`
 	// Status is upcoming, running or finished.
-	Status     string                      `json:"status"`
-	Club       models.Club                 `json:"club"`
-	Categories []webCategoryOption         `json:"categories"`
-	CheckedIn  []models.MemberWithCheckIns `json:"checkedIn"`
+	Status     string               `json:"status"`
+	Club       Club                 `json:"club"`
+	Categories []webCategoryOption  `json:"categories"`
+	CheckedIn  []MemberWithCheckIns `json:"checkedIn"`
 	// Missed are the members who accepted but didn't check in.
-	Missed []models.MemberWithCheckIns `json:"missed"`
-	Totals webTotals                   `json:"totals"`
+	Missed []MemberWithCheckIns `json:"missed"`
+	Totals webTotals            `json:"totals"`
 }
 
 // WebEvent has a tracked event with its members. The check-ins of the members count all meets of the club.
@@ -83,25 +83,25 @@ func (h *handler) WebEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clubModel := models.NewClub(*club)
-	eventModel := models.NewEventWithCreator(*event, clubModel.AvatarURL)
+	clubModel := NewClub(*club)
+	eventModel := NewEventWithCreator(*event, clubModel.AvatarURL)
 	// The page shows the cover photo large.
-	eventModel.CoverPhotoURL = models.ImageURL(event.CoverPhotoURL, 512)
+	eventModel.CoverPhotoURL = server.ImageURL(event.CoverPhotoURL, 512)
 
 	result := webEventDetail{
 		Event:      eventModel,
 		Status:     strings.ToLower(eventModel.Status()),
 		Club:       clubModel,
 		Categories: newWebCategoryOptions(categories),
-		CheckedIn:  make([]models.MemberWithCheckIns, len(checkedIn)),
-		Missed:     make([]models.MemberWithCheckIns, len(missed)),
+		CheckedIn:  make([]MemberWithCheckIns, len(checkedIn)),
+		Missed:     make([]MemberWithCheckIns, len(missed)),
 	}
 	for i, member := range checkedIn {
-		result.CheckedIn[i] = models.NewMemberWithCheckIns(member, event.ClubID, 32)
+		result.CheckedIn[i] = NewMemberWithCheckIns(member, event.ClubID, 32)
 	}
 	sortEventMembersWithCheckIns(result.CheckedIn, "name")
 	for i, member := range missed {
-		result.Missed[i] = models.NewMemberWithCheckIns(member, event.ClubID, 32)
+		result.Missed[i] = NewMemberWithCheckIns(member, event.ClubID, 32)
 	}
 	sortEventMembersWithCheckIns(result.Missed, "name")
 
@@ -301,7 +301,7 @@ func (h *handler) WebClubImports(w http.ResponseWriter, r *http.Request) {
 			Club: webClubSummary{
 				ID:        job.Club.ID,
 				Name:      job.Club.Name,
-				AvatarURL: models.ImageURL(job.Club.AvatarURL, 32),
+				AvatarURL: server.ImageURL(job.Club.AvatarURL, 32),
 			},
 			CreatedAt:   job.CreatedAt,
 			CompletedAt: job.CompletedAt,
@@ -409,14 +409,14 @@ func (h *handler) WebImportClub(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, webClubImportJob{
 		ID:        jobID,
-		Club:      webClubSummary{ID: club.ID, Name: club.Name, AvatarURL: models.ImageURL(club.AvatarURL, 32)},
+		Club:      webClubSummary{ID: club.ID, Name: club.Name, AvatarURL: server.ImageURL(club.AvatarURL, 32)},
 		CreatedAt: time.Now(),
 		Status:    string(database.ClubImportJobStatusPending),
 	})
 }
 
 type webMemberSearch struct {
-	Members []models.ImportedMember `json:"members"`
+	Members []ImportedMember `json:"members"`
 	// Limit is the most results a search returns.
 	Limit int `json:"limit"`
 }
@@ -428,7 +428,7 @@ func (h *handler) WebMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 
-	result := webMemberSearch{Members: []models.ImportedMember{}, Limit: searchMembersLimit}
+	result := webMemberSearch{Members: []ImportedMember{}, Limit: searchMembersLimit}
 	if len([]rune(query)) < 2 {
 		writeJSON(w, http.StatusOK, result)
 		return
@@ -440,8 +440,8 @@ func (h *handler) WebMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, member := range members {
-		result.Members = append(result.Members, models.ImportedMember{
-			Member:     models.NewImportedMember(member, 32),
+		result.Members = append(result.Members, ImportedMember{
+			Member:     NewImportedMember(member, 32),
 			ImportedAt: member.ImportedAt,
 		})
 	}
@@ -449,10 +449,10 @@ func (h *handler) WebMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 type webMemberDetail struct {
-	Member    models.ImportedMember     `json:"member"`
-	CheckedIn []models.ClubMemberEvents `json:"checkedIn"`
-	Missed    []models.ClubMemberEvents `json:"missed"`
-	Totals    webMemberTotals           `json:"totals"`
+	Member    ImportedMember     `json:"member"`
+	CheckedIn []ClubMemberEvents `json:"checkedIn"`
+	Missed    []ClubMemberEvents `json:"missed"`
+	Totals    webMemberTotals    `json:"totals"`
 }
 
 // WebMember has the events of all clubs a member checked in to or missed, grouped by club.
@@ -484,11 +484,11 @@ func (h *handler) WebMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checkedInByClub := withoutEventDetails(models.GroupEventsByClub(checkedIn, 64))
-	missedByClub := withoutEventDetails(models.GroupEventsByClub(missed, 64))
+	checkedInByClub := withoutEventDetails(GroupEventsByClub(checkedIn, 64))
+	missedByClub := withoutEventDetails(GroupEventsByClub(missed, 64))
 	writeJSON(w, http.StatusOK, webMemberDetail{
-		Member: models.ImportedMember{
-			Member:     models.NewImportedMember(*member, 96),
+		Member: ImportedMember{
+			Member:     NewImportedMember(*member, 96),
 			ImportedAt: member.ImportedAt,
 		},
 		CheckedIn: checkedInByClub,
@@ -497,7 +497,7 @@ func (h *handler) WebMember(w http.ResponseWriter, r *http.Request) {
 			CheckIns:    len(checkedIn),
 			Missed:      len(missed),
 			Clubs:       countUniqueClubs(checkedInByClub, missedByClub),
-			CheckInRate: models.CalcCheckInRate(len(checkedIn)+len(missed), len(checkedIn)),
+			CheckInRate: CalcCheckInRate(len(checkedIn)+len(missed), len(checkedIn)),
 		},
 	})
 }
@@ -509,12 +509,12 @@ type webEventStatsEvent struct {
 }
 
 type webEventStatsResult struct {
-	EventName string             `json:"eventName"`
-	MultiClub bool               `json:"multiClub"`
-	ClubNames []string           `json:"clubNames"`
-	Combined  models.ClubStats   `json:"combined"`
-	PerClub   []models.ClubStats `json:"perClub"`
-	Where     []models.WhereRow  `json:"where"`
+	EventName string      `json:"eventName"`
+	MultiClub bool        `json:"multiClub"`
+	ClubNames []string    `json:"clubNames"`
+	Combined  ClubStats   `json:"combined"`
+	PerClub   []ClubStats `json:"perClub"`
+	Where     []WhereRow  `json:"where"`
 }
 
 type webEventStats struct {
@@ -585,11 +585,11 @@ func (h *handler) WebEventStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Selected clubs in the order of the club list, so the tables keep their order.
-	vars := models.EventStatsVars{SelectedEventKey: eventKey}
-	var selectedClubs []models.ClubOption
+	vars := EventStatsVars{SelectedEventKey: eventKey}
+	var selectedClubs []ClubOption
 	for _, club := range clubRefs {
 		if seen[club.ID] {
-			selectedClubs = append(selectedClubs, models.ClubOption{ID: club.ID, Name: club.Name, Selected: true})
+			selectedClubs = append(selectedClubs, ClubOption{ID: club.ID, Name: club.Name, Selected: true})
 			vars.ClubNames = append(vars.ClubNames, club.Name)
 		}
 	}
@@ -617,7 +617,7 @@ func (h *handler) WebEventStats(w http.ResponseWriter, r *http.Request) {
 }
 
 // withoutEventDetails drops the descriptions of the events, which lists don't show and which make up most of the size.
-func withoutEventDetails(groups []models.ClubMemberEvents) []models.ClubMemberEvents {
+func withoutEventDetails(groups []ClubMemberEvents) []ClubMemberEvents {
 	for _, group := range groups {
 		for i := range group.Events {
 			group.Events[i].Details = ""

@@ -6,7 +6,6 @@ import (
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 func (h *handler) raffleConfirmNotice(ctx context.Context, raffleID int, memberID string) RaffleNotice {
@@ -32,9 +31,9 @@ func (h *handler) raffleConfirmNotice(ctx context.Context, raffleID int, memberI
 	return notice
 }
 
-func splitRaffleWinners(rows []database.RaffleWinnerWithMember, clubID, token string) (current, confirmed, past []models.Winner) {
+func splitRaffleWinners(rows []database.RaffleWinnerWithMember, clubID, token string) (current, confirmed, past []Winner) {
 	for _, row := range rows {
-		winner := models.NewWinner(row, clubID, token)
+		winner := NewWinner(row, clubID, token)
 		switch {
 		case row.Past:
 			past = append(past, winner)

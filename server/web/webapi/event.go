@@ -2,11 +2,10 @@ package webapi
 
 import (
 	"github.com/topi314/campfire-tools/server/campfire"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
-func getEventMembers(event campfire.Event, status string, sortBy string) []models.Member {
-	var members []models.Member
+func getEventMembers(event campfire.Event, status string, sortBy string) []Member {
+	var members []Member
 	for _, rsvpStatus := range event.RSVPStatuses {
 		if rsvpStatus.RSVPStatus != status {
 			continue
@@ -15,7 +14,7 @@ func getEventMembers(event campfire.Event, status string, sortBy string) []model
 		if !ok {
 			continue
 		}
-		members = append(members, models.NewMemberFromCampfire(member, event.ClubID, 32))
+		members = append(members, NewMemberFromCampfire(member, event.ClubID, 32))
 	}
 	sortEventMembers(members, sortBy)
 	return members

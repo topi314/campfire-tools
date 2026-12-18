@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // exportFields are the columns the export knows, in the order the website offers them.
@@ -122,13 +122,13 @@ type toolLookupClub struct {
 }
 
 type toolLookup struct {
-	Event         models.Event    `json:"event"`
-	Club          toolLookupClub  `json:"club"`
-	CheckedIn     []models.Member `json:"checkedIn"`
-	Accepted      []models.Member `json:"accepted"`
-	TotalAccepted int             `json:"totalAccepted"`
-	TotalCheckIns int             `json:"totalCheckIns"`
-	CheckInRate   float64         `json:"checkInRate"`
+	Event         Event          `json:"event"`
+	Club          toolLookupClub `json:"club"`
+	CheckedIn     []Member       `json:"checkedIn"`
+	Accepted      []Member       `json:"accepted"`
+	TotalAccepted int            `json:"totalAccepted"`
+	TotalCheckIns int            `json:"totalCheckIns"`
+	CheckInRate   float64        `json:"checkInRate"`
 }
 
 // WebLookupEvent shows who accepted and checked in to any event, without login. The event is the id in the path, or
@@ -167,7 +167,7 @@ func (h *handler) WebLookupEvent(w http.ResponseWriter, r *http.Request) {
 
 	checkedIn := getEventMembers(*event, "CHECKED_IN", "name")
 	accepted := getEventMembers(*event, "ACCEPTED", "name")
-	for _, list := range [][]models.Member{checkedIn, accepted} {
+	for _, list := range [][]Member{checkedIn, accepted} {
 		for i := range list {
 			list[i].AvatarURL = toolsImageSize(list[i].AvatarURL, 64)
 		}
@@ -176,28 +176,28 @@ func (h *handler) WebLookupEvent(w http.ResponseWriter, r *http.Request) {
 	totalAccepted := totalCheckIns + len(accepted)
 
 	writeJSON(w, http.StatusOK, toolLookup{
-		Event: models.Event{
+		Event: Event{
 			ID:                           event.ID,
 			Name:                         event.Name,
-			CoverPhotoURL:                models.ImageURL(event.CoverPhotoURL, 128),
-			ClubAvatarURL:                models.ImageURL(event.Club.AvatarURL, 128),
+			CoverPhotoURL:                server.ImageURL(event.CoverPhotoURL, 128),
+			ClubAvatarURL:                server.ImageURL(event.Club.AvatarURL, 128),
 			Details:                      event.Details,
 			Address:                      event.Address,
 			Location:                     event.Location,
-			MapURL:                       models.EventMapURL(event.Location, event.Address),
+			MapURL:                       EventMapURL(event.Location, event.Address),
 			Time:                         event.EventTime,
 			EndTime:                      event.EventEndTime,
 			Finished:                     !event.EventEndTime.IsZero() && event.EventEndTime.Before(time.Now()),
 			DiscordInterested:            event.DiscordInterested,
 			CampfireLiveEventID:          event.CampfireLiveEventID,
 			CampfireLiveEventName:        event.CampfireLiveEvent.EventName,
-			Creator:                      models.NewMemberFromCampfire(event.Creator, event.ClubID, 64),
+			Creator:                      NewMemberFromCampfire(event.Creator, event.ClubID, 64),
 			CreatedByCommunityAmbassador: event.CreatedByCommunityAmbassador,
 		},
 		Club: toolLookupClub{
 			ID:                           event.ClubID,
 			Name:                         event.Club.Name,
-			AvatarURL:                    models.ImageURL(event.Club.AvatarURL, 64),
+			AvatarURL:                    server.ImageURL(event.Club.AvatarURL, 64),
 			CreatedByCommunityAmbassador: event.Club.CreatedByCommunityAmbassador,
 			Tracked:                      tracked,
 		},
@@ -205,7 +205,7 @@ func (h *handler) WebLookupEvent(w http.ResponseWriter, r *http.Request) {
 		Accepted:      toolsNonNil(accepted),
 		TotalAccepted: totalAccepted,
 		TotalCheckIns: totalCheckIns,
-		CheckInRate:   models.CalcCheckInRate(totalAccepted, totalCheckIns),
+		CheckInRate:   CalcCheckInRate(totalAccepted, totalCheckIns),
 	})
 }
 
@@ -215,10 +215,10 @@ type toolCategory struct {
 }
 
 type toolClubEvents struct {
-	Club       toolLookupClub  `json:"club"`
-	Events     []models.Event  `json:"events"`
-	Creators   []models.Member `json:"creators"`
-	Categories []toolCategory  `json:"categories"`
+	Club       toolLookupClub `json:"club"`
+	Events     []Event        `json:"events"`
+	Creators   []Member       `json:"creators"`
+	Categories []toolCategory `json:"categories"`
 }
 
 // WebToolClubEvents lists all events of a club for the event pickers of the raffle, checklist and export pages. The
@@ -255,21 +255,21 @@ func (h *handler) WebToolClubEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clubAvatarURL := models.ImageURL(club.Club.AvatarURL, 64)
+	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 64)
 	out := toolClubEvents{
 		Club: toolLookupClub{
 			ID:                           club.Club.ID,
 			Name:                         club.Club.Name,
 			AvatarURL:                    clubAvatarURL,
-			CreatedByCommunityAmbassador: models.NewClub(*club).CreatedByCommunityAmbassador,
+			CreatedByCommunityAmbassador: NewClub(*club).CreatedByCommunityAmbassador,
 			Tracked:                      true,
 		},
-		Events:     make([]models.Event, len(events)),
+		Events:     make([]Event, len(events)),
 		Creators:   toolsNonNil(creators),
 		Categories: make([]toolCategory, len(categories)),
 	}
 	for i, event := range events {
-		e := models.NewEventWithCheckIns(event, 64, clubAvatarURL)
+		e := NewEventWithCheckIns(event, 64, clubAvatarURL)
 		// Pickers only show names, dates and counts; descriptions would make the list many times larger.
 		e.Details, e.Address, e.Location, e.MapURL = "", "", "", ""
 		out.Events[i] = e

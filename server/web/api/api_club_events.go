@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/xquery"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 type UpcomingClubEvent struct {
@@ -155,7 +155,7 @@ func (h *handler) apiClubUpcomingEvents(ctx context.Context, w http.ResponseWrit
 }
 
 func (h *handler) absoluteImageURL(imageURL string) string {
-	proxied := models.ImageURL(imageURL, 0)
+	proxied := server.ImageURL(imageURL, 0)
 	if proxied == "" {
 		return ""
 	}

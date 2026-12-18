@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // The routes of Wrapped all start with /api/web/clubs/{club_id}/wrapped/, so they never clash with other club routes.
@@ -35,8 +35,8 @@ const (
 
 // WebWrappedGallery is what the Wrapped page shows: the saved Wrappeds and the clubs one can be made for.
 type WebWrappedGallery struct {
-	Clubs []models.ClubWithEvents `json:"clubs"`
-	Saved []WebSavedWrapped       `json:"saved"`
+	Clubs []ClubWithEvents  `json:"clubs"`
+	Saved []WebSavedWrapped `json:"saved"`
 }
 
 // WebSavedWrapped is a saved Wrapped in the gallery.
@@ -53,7 +53,7 @@ type WebSavedWrapped struct {
 
 // WebWrappedInfo tells which years a club has and what is saved for one of them.
 type WebWrappedInfo struct {
-	Club  models.Club   `json:"club"`
+	Club  Club          `json:"club"`
 	Year  int           `json:"year"`
 	Years []int         `json:"years"`
 	Saved *WrappedSaved `json:"saved"`
@@ -78,7 +78,7 @@ func (h *handler) WebWrappedGallery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Without events there is nothing to look back at.
-	clubs = slices.DeleteFunc(clubs, func(c models.ClubWithEvents) bool { return c.Events == 0 })
+	clubs = slices.DeleteFunc(clubs, func(c ClubWithEvents) bool { return c.Events == 0 })
 
 	saved, err := h.DB.GetSavedWrappeds(ctx)
 	if err != nil {
@@ -90,7 +90,7 @@ func (h *handler) WebWrappedGallery(w http.ResponseWriter, r *http.Request) {
 		card := WebSavedWrapped{
 			ClubID:    s.ClubID,
 			ClubName:  s.ClubName,
-			AvatarURL: models.ImageURL(s.ClubAvatarURL, wrappedAvatarSize),
+			AvatarURL: server.ImageURL(s.ClubAvatarURL, wrappedAvatarSize),
 			Year:      s.Year,
 			Version:   s.Version,
 			SavedAt:   s.SavedAt,
@@ -194,7 +194,7 @@ func (h *handler) WebClubWrappedInfo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, WebWrappedInfo{
-		Club:  models.NewClub(*club),
+		Club:  NewClub(*club),
 		Year:  year,
 		Years: years,
 		Saved: saved,

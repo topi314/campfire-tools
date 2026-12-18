@@ -1,15 +1,15 @@
-package models
+package webapi
 
 import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
 )
@@ -18,7 +18,7 @@ func NewClub(club database.ClubWithCreator) Club {
 	c := Club{
 		ID:                           club.Club.ID,
 		Name:                         club.Club.Name,
-		AvatarURL:                    ImageURL(club.Club.AvatarURL, 48),
+		AvatarURL:                    server.ImageURL(club.Club.AvatarURL, 48),
 		Creator:                      NewMember(club.Member, club.Club.ID, 32),
 		CreatedByCommunityAmbassador: campfire.ClubCreatedByCommunityAmbassadorFromRaw(club.Club.CreatedByCommunityAmbassador, club.Club.RawJSON),
 		AutoEventImport:              club.Club.AutoEventImport,
@@ -82,7 +82,7 @@ func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
 	return Event{
 		ID:            event.ID,
 		Name:          event.Name,
-		CoverPhotoURL: ImageURL(event.CoverPhotoURL, iconSize),
+		CoverPhotoURL: server.ImageURL(event.CoverPhotoURL, iconSize),
 		ClubAvatarURL: clubAvatarURL,
 		Creator: Member{
 			ID: event.CreatorID,
@@ -221,7 +221,7 @@ func NewMember(member database.Member, clubID string, iconSize int) Member {
 		ID:          member.ID,
 		Username:    member.Username,
 		DisplayName: displayName,
-		AvatarURL:   ImageURL(member.AvatarURL, iconSize),
+		AvatarURL:   server.ImageURL(member.AvatarURL, iconSize),
 	}
 }
 
@@ -230,7 +230,7 @@ func NewMemberFromCampfire(member campfire.Member, clubID string, iconSize int) 
 		ID:          member.ID,
 		Username:    member.Username,
 		DisplayName: GetDisplayName(member.DisplayName, member.Username),
-		AvatarURL:   ImageURL(member.AvatarURL, iconSize),
+		AvatarURL:   server.ImageURL(member.AvatarURL, iconSize),
 		IsCommunityAmbassador: slices.ContainsFunc(member.Badges, func(badge campfire.Badge) bool {
 			return badge.Alias == "PGO_COMMUNITY_AMBASSADOR"
 		}),
@@ -251,7 +251,7 @@ func NewImportedMember(member database.Member, iconSize int) Member {
 		ID:          member.ID,
 		Username:    member.Username,
 		DisplayName: displayName,
-		AvatarURL:   ImageURL(member.AvatarURL, iconSize),
+		AvatarURL:   server.ImageURL(member.AvatarURL, iconSize),
 	}
 
 	if len(member.RawJSON) > 0 && string(member.RawJSON) != "{}" {
@@ -294,7 +294,7 @@ func GroupEventsByClub(rows []database.EventWithClub, iconSize int) []ClubMember
 	index := make(map[string]int)
 
 	for _, row := range rows {
-		clubAvatarURL := ImageURL(row.Club.AvatarURL, iconSize)
+		clubAvatarURL := server.ImageURL(row.Club.AvatarURL, iconSize)
 
 		if i, ok := index[row.Club.ID]; ok {
 			groups[i].Events = append(groups[i].Events, NewEvent(row.Event, iconSize, clubAvatarURL))
@@ -396,7 +396,7 @@ type Token struct {
 }
 
 func EventMapURL(location string, address string) string {
-	if lat, lng, ok := ParseLocationCoords(location); ok {
+	if lat, lng, ok := campfire.ParseLocation(location); ok {
 		return fmt.Sprintf("https://www.google.com/maps?q=%s,%s",
 			strconv.FormatFloat(lat, 'f', -1, 64),
 			strconv.FormatFloat(lng, 'f', -1, 64),
@@ -406,46 +406,6 @@ func EventMapURL(location string, address string) string {
 		return "https://www.google.com/maps/search/?api=1&query=" + url.QueryEscape(address)
 	}
 	return ""
-}
-
-// ParseLocationCoords parses Campfire's location string as [longitude, latitude].
-func ParseLocationCoords(location string) (lat float64, lng float64, ok bool) {
-	location = strings.TrimSpace(location)
-	if location == "" {
-		return 0, 0, false
-	}
-
-	// Campfire stores location as [longitude, latitude].
-	var coords []float64
-	if err := json.Unmarshal([]byte(location), &coords); err == nil && len(coords) >= 2 {
-		return coords[1], coords[0], true
-	}
-
-	trimmed := strings.Trim(location, "[]() ")
-	parts := strings.Split(trimmed, ",")
-	if len(parts) < 2 {
-		return 0, 0, false
-	}
-
-	lng, errLng := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
-	lat, errLat := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
-	if errLat != nil || errLng != nil {
-		return 0, 0, false
-	}
-	return lat, lng, true
-}
-
-func ImageURL(imageURL string, size int) string {
-	if imageURL == "" {
-		return ""
-	}
-
-	imageURL = path.Join("/images", path.Base(imageURL))
-	if size > 0 {
-		imageURL = fmt.Sprintf("%s?size=%d", imageURL, size)
-	}
-
-	return imageURL
 }
 
 // liveImageHost has the pictures of Campfire's live events.

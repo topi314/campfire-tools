@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 type toolChecklistSummary struct {
@@ -23,11 +22,11 @@ type toolChecklistSummary struct {
 }
 
 type toolChecklistPerson struct {
-	Member     models.Member       `json:"member"`
-	Received   bool                `json:"received"`
-	ReceivedAt *time.Time          `json:"receivedAt"`
-	Marker     *models.DiscordUser `json:"marker"`
-	CheckIns   int                 `json:"checkIns"`
+	Member     Member       `json:"member"`
+	Received   bool         `json:"received"`
+	ReceivedAt *time.Time   `json:"receivedAt"`
+	Marker     *DiscordUser `json:"marker"`
+	CheckIns   int          `json:"checkIns"`
 }
 
 type toolChecklist struct {
@@ -40,8 +39,8 @@ type toolChecklist struct {
 	Received      int                   `json:"received"`
 	Total         int                   `json:"total"`
 	People        []toolChecklistPerson `json:"people"`
-	Events        []models.Event        `json:"events"`
-	Users         []models.DiscordUser  `json:"users"`
+	Events        []Event               `json:"events"`
+	Users         []DiscordUser         `json:"users"`
 	// SyncError is set when the people of the events could not be updated from Campfire; the list is still usable.
 	SyncError string `json:"syncError,omitempty"`
 }
@@ -182,9 +181,9 @@ func (h *handler) writeChecklist(w http.ResponseWriter, r *http.Request, checkli
 		writeServerError(w, r, "Failed to load checklist", err)
 		return
 	}
-	users := make([]models.DiscordUser, len(access))
+	users := make([]DiscordUser, len(access))
 	for i, user := range access {
-		users[i] = models.NewDiscordUser(user)
+		users[i] = NewDiscordUser(user)
 	}
 
 	out := toolChecklist{

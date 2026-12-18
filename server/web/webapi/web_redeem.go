@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"github.com/topi314/campfire-tools/server"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 // RewardsRoutes serves the rewards site: the redeem page of the website, which people reach by scanning the QR code
@@ -75,6 +74,6 @@ func (h *handler) lookupRedeemCode(ctx context.Context, redeem string) (*redeemC
 
 	return &redeemCode{
 		Code:     code.Code,
-		StoreURL: models.CodeURL(code.Code),
+		StoreURL: CodeURL(code.Code),
 	}, nil
 }

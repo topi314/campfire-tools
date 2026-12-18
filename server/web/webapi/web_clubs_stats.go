@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/xtime"
-	"github.com/topi314/campfire-tools/server/web/models"
+	"github.com/topi314/campfire-tools/server"
 )
 
 func compareFold(a, b string) int {
@@ -24,9 +24,9 @@ type webMonth struct {
 }
 
 type webClubStats struct {
-	Categories []models.EventCategory `json:"categories"`
-	Total      models.EventCategory   `json:"total"`
-	Months     []webMonth             `json:"months"`
+	Categories []EventCategory `json:"categories"`
+	Total      EventCategory   `json:"total"`
+	Months     []webMonth      `json:"months"`
 }
 
 // WebClubStats has the event categories and the check-ins per month of a club, for the events of the filter.
@@ -220,8 +220,8 @@ func (h *handler) WebClubLeagueGoals(w http.ResponseWriter, r *http.Request) {
 }
 
 type webClubEvents struct {
-	Events []models.TopEvent `json:"events"`
-	Totals webTotals         `json:"totals"`
+	Events []TopEvent `json:"events"`
+	Totals webTotals  `json:"totals"`
 }
 
 // WebClubEvents lists the events of the filter, most check-ins first.
@@ -248,21 +248,21 @@ func (h *handler) WebClubEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clubAvatarURL := models.ImageURL(club.Club.AvatarURL, 32)
+	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	result := webClubEvents{
-		Events: make([]models.TopEvent, len(events)),
+		Events: make([]TopEvent, len(events)),
 		Totals: newWebTotals(len(events), totalAccepted, totalCheckIns),
 	}
 	for i, event := range events {
-		result.Events[i] = models.NewTopEvent(event, 64, clubAvatarURL)
+		result.Events[i] = NewTopEvent(event, 64, clubAvatarURL)
 		result.Events[i].Details = ""
 	}
 	writeJSON(w, http.StatusOK, result)
 }
 
 type webClubMembers struct {
-	Members []models.TopMember `json:"members"`
-	Totals  webTotals          `json:"totals"`
+	Members []TopMember `json:"members"`
+	Totals  webTotals   `json:"totals"`
 }
 
 // WebClubMembers lists the members who went to the events of the filter, most check-ins first.
@@ -283,10 +283,10 @@ func (h *handler) WebClubMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result := webClubMembers{Members: make([]models.TopMember, len(members))}
+	result := webClubMembers{Members: make([]TopMember, len(members))}
 	var totalAccepted, totalCheckIns int
 	for i, member := range members {
-		result.Members[i] = models.NewTopMember(member, clubID, 32)
+		result.Members[i] = NewTopMember(member, clubID, 32)
 		totalAccepted += member.Accepted
 		totalCheckIns += member.CheckIns
 	}
@@ -303,11 +303,11 @@ type webMemberTotals struct {
 }
 
 type webClubMember struct {
-	Member     models.Member   `json:"member"`
+	Member     Member          `json:"member"`
 	ImportedAt time.Time       `json:"importedAt"`
-	Club       models.Club     `json:"club"`
-	CheckedIn  []models.Event  `json:"checkedIn"`
-	Missed     []models.Event  `json:"missed"`
+	Club       Club            `json:"club"`
+	CheckedIn  []Event         `json:"checkedIn"`
+	Missed     []Event         `json:"missed"`
 	Totals     webMemberTotals `json:"totals"`
 }
 
@@ -345,25 +345,25 @@ func (h *handler) WebClubMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clubAvatarURL := models.ImageURL(club.Club.AvatarURL, 32)
+	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	result := webClubMember{
-		Member:     models.NewMember(*member, clubID, 96),
+		Member:     NewMember(*member, clubID, 96),
 		ImportedAt: member.ImportedAt,
-		Club:       models.NewClub(*club),
-		CheckedIn:  make([]models.Event, len(checkedIn)),
-		Missed:     make([]models.Event, len(missed)),
+		Club:       NewClub(*club),
+		CheckedIn:  make([]Event, len(checkedIn)),
+		Missed:     make([]Event, len(missed)),
 		Totals: webMemberTotals{
 			CheckIns:    len(checkedIn),
 			Missed:      len(missed),
-			CheckInRate: models.CalcCheckInRate(len(checkedIn)+len(missed), len(checkedIn)),
+			CheckInRate: CalcCheckInRate(len(checkedIn)+len(missed), len(checkedIn)),
 		},
 	}
 	for i, event := range checkedIn {
-		result.CheckedIn[i] = models.NewEvent(event, 64, clubAvatarURL)
+		result.CheckedIn[i] = NewEvent(event, 64, clubAvatarURL)
 		result.CheckedIn[i].Details = ""
 	}
 	for i, event := range missed {
-		result.Missed[i] = models.NewEvent(event, 64, clubAvatarURL)
+		result.Missed[i] = NewEvent(event, 64, clubAvatarURL)
 		result.Missed[i].Details = ""
 	}
 	writeJSON(w, http.StatusOK, result)

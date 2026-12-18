@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
-	"github.com/topi314/campfire-tools/server/web/models"
+	"github.com/topi314/campfire-tools/server"
 )
 
 const (
@@ -47,7 +47,7 @@ type LeagueGoals struct {
 	DaysElapsed        int
 	DaysRemaining      int
 	DaysElapsedPercent float64
-	BiggestEvent       *models.TopEvent
+	BiggestEvent       *TopEvent
 }
 
 type LeagueGoal struct {
@@ -78,7 +78,7 @@ type DigitalCodeNote struct {
 	Text string
 }
 
-func (h *handler) calculateEventCategories(ctx context.Context, clubID string, from time.Time, to time.Time, onlyCAEvents bool, eventCreator string, eventCategory string, sort string, categoriesClosed bool) (*models.EventCategories, error) {
+func (h *handler) calculateEventCategories(ctx context.Context, clubID string, from time.Time, to time.Time, onlyCAEvents bool, eventCreator string, eventCategory string, sort string, categoriesClosed bool) (*EventCategories, error) {
 	totalAccepted, totalCheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, from, to, onlyCAEvents, eventCreator, eventCategory)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch total check-ins and accepted members: %w", err)
@@ -88,7 +88,7 @@ func (h *handler) calculateEventCategories(ctx context.Context, clubID string, f
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch event check-in and accepted counts: %w", err)
 	}
-	eventCategories := make(map[string]models.EventCategory)
+	eventCategories := make(map[string]EventCategory)
 	for _, event := range events {
 		category := event.Category
 		if category == "" {
@@ -97,7 +97,7 @@ func (h *handler) calculateEventCategories(ctx context.Context, clubID string, f
 
 		cat, ok := eventCategories[category]
 		if !ok {
-			cat = models.EventCategory{
+			cat = EventCategory{
 				Name:     category,
 				Events:   0,
 				CheckIns: 0,
@@ -108,13 +108,13 @@ func (h *handler) calculateEventCategories(ctx context.Context, clubID string, f
 		cat.Events++
 		cat.Accepted += event.Accepted
 		cat.CheckIns += event.CheckIns
-		cat.CheckInRate = models.CalcCheckInRate(cat.Accepted, cat.CheckIns)
-		cat.TotalCheckInRate = models.CalcCheckInRate(totalCheckIns, cat.CheckIns)
+		cat.CheckInRate = CalcCheckInRate(cat.Accepted, cat.CheckIns)
+		cat.TotalCheckInRate = CalcCheckInRate(totalCheckIns, cat.CheckIns)
 		eventCategories[category] = cat
 	}
 
 	categories := slices.Collect(maps.Values(eventCategories))
-	slices.SortFunc(categories, func(a, b models.EventCategory) int {
+	slices.SortFunc(categories, func(a, b EventCategory) int {
 		switch sort {
 		case "check-ins-asc":
 			if a.CheckIns == b.CheckIns {
@@ -142,16 +142,16 @@ func (h *handler) calculateEventCategories(ctx context.Context, clubID string, f
 			return b.CheckIns - a.CheckIns
 		}
 	})
-	categories = append(categories, models.EventCategory{
+	categories = append(categories, EventCategory{
 		Name:             "Total",
 		Events:           len(events),
 		Accepted:         totalAccepted,
 		CheckIns:         totalCheckIns,
-		CheckInRate:      models.CalcCheckInRate(totalAccepted, totalCheckIns),
+		CheckInRate:      CalcCheckInRate(totalAccepted, totalCheckIns),
 		TotalCheckInRate: 100,
 	})
 
-	return &models.EventCategories{
+	return &EventCategories{
 		Open:       !categoriesClosed,
 		Categories: categories,
 	}, nil
@@ -180,7 +180,7 @@ func (h *handler) calculateDigitalCodes(ctx context.Context, clubID string, digi
 			return nil, fmt.Errorf("failed to fetch total check-ins and accepted members for digital codes: %w", err)
 		}
 
-		predictedCheckIns, _, daysRemaining := models.CalcCAProjectedCheckIns(from, to, checkIns)
+		predictedCheckIns, _, daysRemaining := CalcCAProjectedCheckIns(from, to, checkIns)
 		rate := digitalCodeRate
 		if date.Month() == digitalCodeRateExceptionMonth.Month() && date.Year() == digitalCodeRateExceptionMonth.Year() {
 			rate = digitalCodeSpecialRate
@@ -246,51 +246,51 @@ func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("failed to fetch biggest check-in event: %w", err)
 	}
-	var trackerBiggestEvent *models.TopEvent
+	var trackerBiggestEvent *TopEvent
 	if biggestEvent != nil {
-		trackerBiggestEvent = &models.TopEvent{
-			Event: models.Event{
+		trackerBiggestEvent = &TopEvent{
+			Event: Event{
 				ID:            biggestEvent.ID,
 				Name:          biggestEvent.Name,
-				CoverPhotoURL: models.ImageURL(biggestEvent.CoverPhotoURL, 60),
+				CoverPhotoURL: server.ImageURL(biggestEvent.CoverPhotoURL, 60),
 			},
 			Accepted:    biggestEvent.Accepted,
 			CheckIns:    biggestEvent.CheckIns,
-			CheckInRate: models.CalcCheckInRate(biggestEvent.Accepted, biggestEvent.CheckIns),
+			CheckInRate: CalcCheckInRate(biggestEvent.Accepted, biggestEvent.CheckIns),
 		}
 	}
 
-	totalCAProjectedCheckIns, quarterDays, quarterDaysRemaining := models.CalcCAProjectedCheckIns(from, to, totalCACheckIns)
+	totalCAProjectedCheckIns, quarterDays, quarterDaysRemaining := CalcCAProjectedCheckIns(from, to, totalCACheckIns)
 
 	leagueGoals := []LeagueGoal{
 		{
 			Name:       "Origin League",
 			Goal:       OriginLeagueGoal,
-			Progress:   models.CalcCheckInProgress(OriginLeagueGoal, totalCACheckIns),
+			Progress:   CalcCheckInProgress(OriginLeagueGoal, totalCACheckIns),
 			Projection: OriginLeagueGoal <= totalCAProjectedCheckIns,
 		},
 		{
 			Name:       "Great League",
 			Goal:       GreatLeagueGoal,
-			Progress:   models.CalcCheckInProgress(GreatLeagueGoal, totalCACheckIns),
+			Progress:   CalcCheckInProgress(GreatLeagueGoal, totalCACheckIns),
 			Projection: GreatLeagueGoal <= totalCAProjectedCheckIns,
 		},
 		{
 			Name:       "Ultra League",
 			Goal:       UltraLeagueGoal,
-			Progress:   models.CalcCheckInProgress(UltraLeagueGoal, totalCACheckIns),
+			Progress:   CalcCheckInProgress(UltraLeagueGoal, totalCACheckIns),
 			Projection: UltraLeagueGoal <= totalCAProjectedCheckIns,
 		},
 		{
 			Name:       "Master League",
 			Goal:       MasterLeagueGoal,
-			Progress:   models.CalcCheckInProgress(MasterLeagueGoal, totalCACheckIns),
+			Progress:   CalcCheckInProgress(MasterLeagueGoal, totalCACheckIns),
 			Projection: MasterLeagueGoal <= totalCAProjectedCheckIns,
 		},
 		{
 			Name:       "Legendary League",
 			Goal:       LegendaryLeagueGoal,
-			Progress:   models.CalcCheckInProgress(LegendaryLeagueGoal, totalCACheckIns),
+			Progress:   CalcCheckInProgress(LegendaryLeagueGoal, totalCACheckIns),
 			Projection: LegendaryLeagueGoal <= totalCAProjectedCheckIns,
 		},
 	}
@@ -304,7 +304,7 @@ func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from 
 		Days:               quarterDays,
 		DaysElapsed:        quarterDays - quarterDaysRemaining,
 		DaysRemaining:      quarterDaysRemaining,
-		DaysElapsedPercent: models.CalcQuarterProgress(quarterDays, quarterDaysRemaining),
+		DaysElapsedPercent: CalcQuarterProgress(quarterDays, quarterDaysRemaining),
 		BiggestEvent:       trackerBiggestEvent,
 	}, nil
 }

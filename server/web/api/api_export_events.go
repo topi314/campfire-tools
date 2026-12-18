@@ -10,7 +10,6 @@ import (
 	"github.com/topi314/campfire-tools/internal/xquery"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 type ExportEvent struct {
@@ -133,7 +132,7 @@ func toExportEvent(event campfire.Event, loc *time.Location) ExportEvent {
 		},
 	}
 
-	if lat, lng, ok := models.ParseLocationCoords(event.Location); ok {
+	if lat, lng, ok := campfire.ParseLocation(event.Location); ok {
 		exportEvent.Lat = &lat
 		exportEvent.Long = &lng
 	}

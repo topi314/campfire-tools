@@ -11,7 +11,6 @@ import (
 
 	"github.com/topi314/campfire-tools/internal/middlewares"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 func (h *handler) rewardWebRoutes(mux *http.ServeMux) {
@@ -35,7 +34,7 @@ func (h *handler) rewardWebRoutes(mux *http.ServeMux) {
 
 // webRewardCode is a reward code with the links the website shows for it.
 type webRewardCode struct {
-	models.RewardCode
+	RewardCode
 	// StoreURL opens the redemption page of the web store with the code filled in.
 	StoreURL string `json:"storeUrl"`
 	// RewardURL is the public link to the redeem page, the one in the QR code.
@@ -43,13 +42,13 @@ type webRewardCode struct {
 }
 
 type webRewardDetail struct {
-	Reward models.Reward   `json:"reward"`
+	Reward Reward          `json:"reward"`
 	Codes  []webRewardCode `json:"codes"`
 	Filter string          `json:"filter"`
 }
 
 type webRewardHandOut struct {
-	Reward models.Reward `json:"reward"`
+	Reward Reward `json:"reward"`
 	// Code is the next code to hand out, null when all are handed out.
 	Code *webRewardCode `json:"code"`
 }
@@ -74,9 +73,9 @@ func (h *handler) newWebRewardCode(code database.RewardCodeWithUser) webRewardCo
 		}
 	}
 	return webRewardCode{
-		RewardCode: models.NewRewardCode(code.RewardCode, code.ImportedByUser, redeemedBy),
-		StoreURL:   models.CodeURL(code.Code),
-		RewardURL:  models.RewardCodeURL(h.Cfg.Server.PublicRewardsURL, code.RedeemCode),
+		RewardCode: NewRewardCode(code.RewardCode, code.ImportedByUser, redeemedBy),
+		StoreURL:   CodeURL(code.Code),
+		RewardURL:  RewardCodeURL(h.Cfg.Server.PublicRewardsURL, code.RedeemCode),
 	}
 }
 
@@ -139,9 +138,9 @@ func (h *handler) WebRewards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list := make([]models.Reward, len(dbRewards))
+	list := make([]Reward, len(dbRewards))
 	for i, reward := range dbRewards {
-		list[i] = models.NewReward(reward)
+		list[i] = NewReward(reward)
 	}
 	writeJSON(w, http.StatusOK, list)
 }
@@ -188,7 +187,7 @@ func (h *handler) WebCreateReward(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to load the reward", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, models.NewReward(*reward))
+	writeJSON(w, http.StatusCreated, NewReward(*reward))
 }
 
 // WebReward returns a reward with its codes. ?filter= is all, redeemed or unredeemed (the default).
@@ -218,7 +217,7 @@ func (h *handler) WebReward(w http.ResponseWriter, r *http.Request) {
 		list[i] = h.newWebRewardCode(code)
 	}
 	writeJSON(w, http.StatusOK, webRewardDetail{
-		Reward: models.NewReward(*reward),
+		Reward: NewReward(*reward),
 		Codes:  list,
 		Filter: filter,
 	})
@@ -331,7 +330,7 @@ func (h *handler) WebRewardHandOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res := webRewardHandOut{Reward: models.NewReward(*reward)}
+	res := webRewardHandOut{Reward: NewReward(*reward)}
 	if len(codes) > 0 {
 		code := h.newWebRewardCode(codes[0])
 		res.Code = &code
@@ -410,5 +409,5 @@ func (h *handler) writeWebReward(w http.ResponseWriter, r *http.Request, id int,
 		writeServerError(w, r, "Failed to load the reward", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, models.NewReward(*reward))
+	writeJSON(w, http.StatusOK, NewReward(*reward))
 }

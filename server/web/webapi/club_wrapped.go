@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
 const (
@@ -222,7 +222,7 @@ func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator
 	data.Club = WrappedClub{
 		ID:        club.Club.ID,
 		Name:      club.Club.Name,
-		AvatarURL: models.ImageURL(club.Club.AvatarURL, wrappedClubAvatarSize),
+		AvatarURL: server.ImageURL(club.Club.AvatarURL, wrappedClubAvatarSize),
 	}
 	data.Music = h.wrappedMusicTracks()
 	return data, nil
@@ -422,8 +422,8 @@ func wrappedEventCategory(event database.WrappedEvent) string {
 // wrappedCoverURL returns the picture of an event. Without one it is what Campfire shows for this type of event.
 func wrappedCoverURL(event database.WrappedEvent) string {
 	return cmp.Or(
-		models.ImageURL(event.CoverPhotoURL, wrappedCoverSize),
-		models.LiveImageURL(event.LivePhotoURL),
+		server.ImageURL(event.CoverPhotoURL, wrappedCoverSize),
+		LiveImageURL(event.LivePhotoURL),
 		wrappedNoCover,
 	)
 }
@@ -445,7 +445,7 @@ func newWrappedEvent(event database.WrappedEvent) WrappedEvent {
 func newWrappedTrainer(member database.WrappedMember) WrappedTrainer {
 	return WrappedTrainer{
 		ID:          member.ID,
-		DisplayName: models.GetDisplayName(member.DisplayName, member.Username),
+		DisplayName: GetDisplayName(member.DisplayName, member.Username),
 		AvatarURL:   wrappedAvatarURL(member.AvatarURL),
 		CheckIns:    member.CheckIns,
 		RSVPs:       member.PastRSVPs,

@@ -1,4 +1,4 @@
-package models
+package webapi
 
 // EventStatsVars is the view model for the /tracker/event-stats page.
 type EventStatsVars struct {

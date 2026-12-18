@@ -4,18 +4,16 @@ import (
 	"cmp"
 	"slices"
 	"strings"
-
-	"github.com/topi314/campfire-tools/server/web/models"
 )
 
-func sortEventMembers(members []models.Member, sortBy string) {
-	slices.SortFunc(members, func(a, b models.Member) int {
+func sortEventMembers(members []Member, sortBy string) {
+	slices.SortFunc(members, func(a, b Member) int {
 		return compareEventMemberNames(a, b, sortBy)
 	})
 }
 
-func sortEventMembersWithCheckIns(members []models.MemberWithCheckIns, sortBy string) {
-	slices.SortFunc(members, func(a, b models.MemberWithCheckIns) int {
+func sortEventMembersWithCheckIns(members []MemberWithCheckIns, sortBy string) {
+	slices.SortFunc(members, func(a, b MemberWithCheckIns) int {
 		switch sortBy {
 		case "check-ins":
 			if c := cmp.Compare(b.CheckIns, a.CheckIns); c != 0 {
@@ -30,7 +28,7 @@ func sortEventMembersWithCheckIns(members []models.MemberWithCheckIns, sortBy st
 	})
 }
 
-func compareEventMemberNames(a, b models.Member, sortBy string) int {
+func compareEventMemberNames(a, b Member, sortBy string) int {
 	if a.IsCommunityAmbassador != b.IsCommunityAmbassador {
 		if a.IsCommunityAmbassador {
 			return -1
