@@ -15,7 +15,6 @@ import (
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
-	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
@@ -172,7 +171,7 @@ type WrappedTrack struct {
 
 // wrappedData fetches and calculates everything a club's Wrapped shows. The excluded members count nowhere.
 // onlyCA only counts events by Community Ambassadors, unless the club has none of them in this year.
-func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator, year int, onlyCA bool, excluded []string) (WrappedData, error) {
+func (h *handler) wrappedData(ctx context.Context, club dbsqlc.GetClubRow, year int, onlyCA bool, excluded []string) (WrappedData, error) {
 	clubID := club.Club.ID
 	now := time.Now().UTC()
 	from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)

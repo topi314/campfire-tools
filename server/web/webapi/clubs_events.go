@@ -1,13 +1,13 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
-	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 type clubEvents struct {
@@ -28,12 +28,28 @@ func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 	clubID := club.Club.ID
 	filter := parseEventsFilter(r.URL.Query())
 
-	events, err := h.DB.GetTopEventsByClub(ctx, clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category, "check-ins", -1)
+	events, err := h.DB.GetTopEventsByClub(ctx, dbsqlc.GetTopEventsByClubParams{
+		ClubID:       clubID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+		Sort:         "check-ins",
+		RowLimit:     -1,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the events", err)
 		return
 	}
-	totalAccepted, totalCheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category)
+	total, err := h.DB.GetClubTotalCheckInsAccepted(ctx, dbsqlc.GetClubTotalCheckInsAcceptedParams{
+		ClubID:       clubID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the totals", err)
 		return
@@ -42,7 +58,7 @@ func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	result := clubEvents{
 		Events: make([]TopEvent, len(events)),
-		Totals: newTotals(len(events), totalAccepted, totalCheckIns),
+		Totals: newTotals(len(events), total.Accepted, total.CheckIns),
 	}
 	for i, event := range events {
 		result.Events[i] = NewTopEvent(event, 64, clubAvatarURL)
@@ -69,14 +85,14 @@ func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 
 	club, err := h.DB.GetClub(ctx, clubID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Club not found")
 			return
 		}
 		writeServerError(w, r, "Failed to get club", err)
 		return
 	}
-	events, err := h.DB.GetEvents(ctx, clubID, time.Time{}, time.Time{}, false, "", "")
+	events, err := h.DB.GetEvents(ctx, dbsqlc.GetEventsParams{ClubID: clubID})
 	if err != nil {
 		writeServerError(w, r, "Failed to get the events of the club", err)
 		return
@@ -98,7 +114,7 @@ func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 			ID:                           club.Club.ID,
 			Name:                         club.Club.Name,
 			AvatarURL:                    clubAvatarURL,
-			CreatedByCommunityAmbassador: NewClub(*club).CreatedByCommunityAmbassador,
+			CreatedByCommunityAmbassador: NewClub(club.Club, club.Member).CreatedByCommunityAmbassador,
 			Tracked:                      true,
 		},
 		Events:     make([]Event, len(events)),
@@ -106,7 +122,7 @@ func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 		Categories: make([]categoryOption, len(categories)),
 	}
 	for i, event := range events {
-		e := NewEventWithCheckIns(event, 64, clubAvatarURL)
+		e := NewEventWithCheckIns(event.Event, event.Accepted, event.CheckIns, 64, clubAvatarURL)
 		// Pickers only show names, dates and counts; descriptions would make the list many times larger.
 		e.Details, e.Address, e.Location, e.MapURL = "", "", "", ""
 		out.Events[i] = e

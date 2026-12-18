@@ -12,7 +12,6 @@ import (
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/topi314/campfire-tools/server/auth"
-	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 	"golang.org/x/oauth2"
 )
@@ -83,7 +82,7 @@ func (h *handler) loginCallback(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	expiration := now.AddDate(1, 0, 0)
 	session := auth.RandomStr(32)
-	if err = h.DB.UpsertDiscordUser(ctx, database.DiscordUser{
+	if err = h.DB.UpsertDiscordUser(ctx, dbsqlc.UpsertDiscordUserParams{
 		ID:          user.ID.String(),
 		Username:    user.Username,
 		DisplayName: user.EffectiveName(),

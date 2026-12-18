@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,8 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/eventcategory"
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -271,7 +271,7 @@ func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 
 	response, err := h.computeClubStats(ctx, clubID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
 			return
 		}
@@ -322,7 +322,7 @@ func (h *handler) computeClubStats(ctx context.Context, clubID string) (ClubStat
 		GeneratedFrom: fmt.Sprintf("%d events", totals.Events),
 		DataAsOf:      now.Format("2006-01-02"),
 		Club: ClubStatsClub{
-			Name: club.Name,
+			Name: club.Club.Name,
 		},
 		Totals:     buildClubStatsTotals(totals, events),
 		Monthly:    buildClubStatsMonthly(monthlyRows),
@@ -337,11 +337,11 @@ func (h *handler) computeClubStats(ctx context.Context, clubID string) (ClubStat
 	}, nil
 }
 
-func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.ClubStatsEventRow) ClubStatsTotals {
+func buildClubStatsTotals(totals dbsqlc.GetClubStatsTotalsRow, events []dbsqlc.GetClubStatsEventsRow) ClubStatsTotals {
 	result := ClubStatsTotals{
 		Events:             totals.Events,
 		UniqueParticipants: totals.UniqueParticipants,
-		TotalRSVPs:         totals.TotalRSVPs,
+		TotalRSVPs:         totals.TotalRsvps,
 		TotalCheckIns:      totals.TotalCheckIns,
 		TotalAccepted:      totals.TotalAccepted,
 		TotalDeclined:      totals.TotalDeclined,
@@ -351,8 +351,8 @@ func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.Cl
 		result.AvgCheckInsPerEvent = int(math.Round(float64(totals.TotalCheckIns) / float64(totals.Events)))
 	}
 
-	if totals.TotalRSVPs > 0 {
-		result.CheckInRate = math.Round(float64(totals.TotalCheckIns)/float64(totals.TotalRSVPs)*1000) / 1000
+	if totals.TotalRsvps > 0 {
+		result.CheckInRate = math.Round(float64(totals.TotalCheckIns)/float64(totals.TotalRsvps)*1000) / 1000
 	}
 
 	if !totals.FirstEventDate.IsZero() {
@@ -372,7 +372,7 @@ func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.Cl
 		biggest := events[0]
 		for _, event := range events[1:] {
 			if event.CheckIns > biggest.CheckIns ||
-				(event.CheckIns == biggest.CheckIns && event.RSVPs > biggest.RSVPs) {
+				(event.CheckIns == biggest.CheckIns && event.Rsvps > biggest.Rsvps) {
 				biggest = event
 			}
 		}
@@ -383,33 +383,33 @@ func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.Cl
 	return result
 }
 
-func buildClubStatsMonthly(rows []database.ClubStatsMonthRow) []ClubStatsMonth {
+func buildClubStatsMonthly(rows []dbsqlc.GetClubStatsMonthlyRow) []ClubStatsMonth {
 	monthly := make([]ClubStatsMonth, len(rows))
 	cumulative := 0
 	for i, row := range rows {
-		cumulative += row.NewPeople
+		cumulative += row.NewParticipants
 		monthly[i] = ClubStatsMonth{
 			Month:                  row.Month,
 			Events:                 row.Events,
 			CheckIns:               row.CheckIns,
-			RSVPs:                  row.RSVPs,
-			NewParticipants:        row.NewPeople,
+			RSVPs:                  row.Rsvps,
+			NewParticipants:        row.NewParticipants,
 			CumulativeParticipants: cumulative,
 		}
 	}
 	return monthly
 }
 
-func buildTopEvents(events []database.ClubStatsEventRow) []ClubStatsEvent {
+func buildTopEvents(events []dbsqlc.GetClubStatsEventsRow) []ClubStatsEvent {
 	sorted := slices.Clone(events)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].CheckIns != sorted[j].CheckIns {
 			return sorted[i].CheckIns > sorted[j].CheckIns
 		}
-		if sorted[i].RSVPs != sorted[j].RSVPs {
-			return sorted[i].RSVPs > sorted[j].RSVPs
+		if sorted[i].Rsvps != sorted[j].Rsvps {
+			return sorted[i].Rsvps > sorted[j].Rsvps
 		}
-		return sorted[i].Time.After(sorted[j].Time)
+		return sorted[i].Event.Time.After(sorted[j].Event.Time)
 	})
 
 	limit := min(topEventsLimit, len(sorted))
@@ -420,7 +420,7 @@ func buildTopEvents(events []database.ClubStatsEventRow) []ClubStatsEvent {
 	return topEvents
 }
 
-func buildEventTypes(events []database.ClubStatsEventRow) []ClubStatsType {
+func buildEventTypes(events []dbsqlc.GetClubStatsEventsRow) []ClubStatsType {
 	typeAgg := make(map[string]*ClubStatsType)
 	for _, event := range events {
 		eventType := eventTypeFromCategory(eventCategoryForStats(event))
@@ -451,9 +451,9 @@ func buildEventTypes(events []database.ClubStatsEventRow) []ClubStatsType {
 	return types
 }
 
-func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) ClubStatsLoyalty {
+func buildLoyalty(memberCheckIns []dbsqlc.GetClubMemberCheckInCountsRow) ClubStatsLoyalty {
 	sorted := slices.Clone(memberCheckIns)
-	slices.SortFunc(sorted, func(a, b database.ClubMemberCheckInCount) int {
+	slices.SortFunc(sorted, func(a, b dbsqlc.GetClubMemberCheckInCountsRow) int {
 		if a.CheckIns != b.CheckIns {
 			return b.CheckIns - a.CheckIns
 		}
@@ -561,13 +561,13 @@ func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) ClubStatsLoy
 	}
 }
 
-func newClubStatsEvent(event database.ClubStatsEventRow) ClubStatsEvent {
+func newClubStatsEvent(event dbsqlc.GetClubStatsEventsRow) ClubStatsEvent {
 	return ClubStatsEvent{
-		ID:       event.ID,
-		Name:     event.Name,
-		Date:     event.Time.UTC(),
-		Address:  event.Address,
-		RSVPs:    event.RSVPs,
+		ID:       event.Event.ID,
+		Name:     event.Event.Name,
+		Date:     event.Event.Time.UTC(),
+		Address:  event.Event.Address,
+		RSVPs:    event.Rsvps,
 		CheckIns: event.CheckIns,
 		Accepted: event.Accepted,
 		Declined: event.Declined,
@@ -575,11 +575,11 @@ func newClubStatsEvent(event database.ClubStatsEventRow) ClubStatsEvent {
 	}
 }
 
-func eventCategoryForStats(event database.ClubStatsEventRow) string {
-	if event.Category != "" {
-		return event.Category
+func eventCategoryForStats(event dbsqlc.GetClubStatsEventsRow) string {
+	if event.Event.Category != "" {
+		return event.Event.Category
 	}
-	return eventcategory.FromName(event.CampfireLiveEventName)
+	return eventcategory.FromName(event.Event.CampfireLiveEventName)
 }
 
 func eventTypeFromCategory(category string) string {

@@ -2,12 +2,12 @@ package webapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
@@ -50,7 +50,7 @@ func (h *handler) setRaffleBlock(w http.ResponseWriter, r *http.Request, block b
 
 	if block {
 		if _, err := h.DB.GetMember(ctx, memberID); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "Member not found")
 				return
 			}
@@ -168,7 +168,7 @@ func (h *handler) addToBlocklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.DB.GetMember(ctx, memberID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Member not found")
 			return
 		}

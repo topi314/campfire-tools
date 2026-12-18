@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // buildEventStats fills the combined, per-club and "who checked in where"
 // sections of vars from the aggregated (club, live event, member) RSVP rows.
-func buildEventStats(vars *EventStats, event ConfiguredEvent, selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP) {
+func buildEventStats(vars *EventStats, event ConfiguredEvent, selectedClubs []ClubOption, rsvps []dbsqlc.GetLiveEventRSVPsRow) {
 	// Member view models are built once and shared across all sections. The
 	// combined/where sections use a club-agnostic member URL.
 	memberModels := make(map[string]Member)
@@ -26,7 +26,7 @@ func buildEventStats(vars *EventStats, event ConfiguredEvent, selectedClubs []Cl
 
 	if vars.MultiClub {
 		for i, club := range selectedClubs {
-			var clubRows []database.LiveEventMemberRSVP
+			var clubRows []dbsqlc.GetLiveEventRSVPsRow
 			for _, rsvp := range rsvps {
 				if rsvp.ClubID == club.ID {
 					clubRows = append(clubRows, rsvp)
@@ -46,7 +46,7 @@ func buildEventStats(vars *EventStats, event ConfiguredEvent, selectedClubs []Cl
 // buildClubStats computes the per-day, overall and attended-all metrics for a
 // single scope (a club subset or the whole combined set). anchorPrefix keeps
 // the collapsible list anchor IDs unique across scopes.
-func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) EventStatsClub {
+func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []dbsqlc.GetLiveEventRSVPsRow, memberModels map[string]Member) EventStatsClub {
 	// byLiveEvent: live event ID -> member ID -> best status rank.
 	byLiveEvent := make(map[string]map[string]int)
 	for _, rsvp := range rsvps {
@@ -114,7 +114,7 @@ func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsv
 
 // buildWhereRows produces one row per member that checked in at any of the
 // selected clubs, marking which clubs they checked in at (any day).
-func buildWhereRows(selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) []WhereRow {
+func buildWhereRows(selectedClubs []ClubOption, rsvps []dbsqlc.GetLiveEventRSVPsRow, memberModels map[string]Member) []WhereRow {
 	clubIndex := make(map[string]int, len(selectedClubs))
 	for i, club := range selectedClubs {
 		clubIndex[club.ID] = i
@@ -357,7 +357,7 @@ func (h *handler) getEventStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rsvps, err := h.DB.GetLiveEventRSVPs(ctx, clubIDs, liveEventIDs)
+	rsvps, err := h.DB.GetLiveEventRSVPs(ctx, dbsqlc.GetLiveEventRSVPsParams{ClubIds: clubIDs, LiveEventIds: liveEventIDs})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the event stats", err)
 		return

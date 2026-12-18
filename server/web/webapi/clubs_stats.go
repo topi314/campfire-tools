@@ -2,7 +2,6 @@ package webapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"maps"
@@ -11,9 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/internal/xtime"
 	"github.com/topi314/campfire-tools/server"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const (
@@ -80,12 +81,27 @@ type DigitalCodeNote struct {
 }
 
 func (h *handler) calculateEventCategories(ctx context.Context, clubID string, from time.Time, to time.Time, onlyCAEvents bool, eventCreator string, eventCategory string, sort string, categoriesClosed bool) (*EventCategories, error) {
-	totalAccepted, totalCheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, from, to, onlyCAEvents, eventCreator, eventCategory)
+	total, err := h.DB.GetClubTotalCheckInsAccepted(ctx, dbsqlc.GetClubTotalCheckInsAcceptedParams{
+		ClubID:       clubID,
+		From:         from,
+		To:           to,
+		CaOnly:       onlyCAEvents,
+		EventCreator: eventCreator,
+		Category:     eventCategory,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch total check-ins and accepted members: %w", err)
 	}
+	totalAccepted, totalCheckIns := total.Accepted, total.CheckIns
 
-	events, err := h.DB.GetEventCheckInAcceptedCounts(ctx, clubID, from, to, onlyCAEvents, eventCreator, eventCategory)
+	events, err := h.DB.GetEventCheckInAcceptedCounts(ctx, dbsqlc.GetEventCheckInAcceptedCountsParams{
+		ClubID:       clubID,
+		From:         from,
+		To:           to,
+		CaOnly:       onlyCAEvents,
+		EventCreator: eventCreator,
+		Category:     eventCategory,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch event check-in and accepted counts: %w", err)
 	}
@@ -176,10 +192,17 @@ func (h *handler) calculateDigitalCodes(ctx context.Context, clubID string, digi
 		if !date.Before(friendshipFridayCountsFrom) {
 			excludePatterns = nil
 		}
-		_, checkIns, err := h.DB.GetClubTotalCheckInsAcceptedExcludingLiveEventPatterns(ctx, clubID, from, to, true, "", "", excludePatterns)
+		total, err := h.DB.GetClubTotalCheckInsAcceptedExcludingLiveEventPatterns(ctx, dbsqlc.GetClubTotalCheckInsAcceptedExcludingLiveEventPatternsParams{
+			ClubID:                   clubID,
+			From:                     from,
+			To:                       to,
+			CaOnly:                   true,
+			ExcludeLiveEventPatterns: excludePatterns,
+		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch total check-ins and accepted members for digital codes: %w", err)
 		}
+		checkIns := total.CheckIns
 
 		predictedCheckIns, _, daysRemaining := CalcCAProjectedCheckIns(from, to, checkIns)
 		rate := digitalCodeRate
@@ -238,22 +261,35 @@ func sameYearMonth(a, b time.Time) bool {
 }
 
 func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from time.Time, to time.Time, eventCreator string, eventCategory string, leagueGoalQuarter string, leagueGoalsClosed bool) (*LeagueGoals, error) {
-	_, totalCACheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, from, to, true, eventCreator, eventCategory)
+	caTotal, err := h.DB.GetClubTotalCheckInsAccepted(ctx, dbsqlc.GetClubTotalCheckInsAcceptedParams{
+		ClubID:       clubID,
+		From:         from,
+		To:           to,
+		CaOnly:       true,
+		EventCreator: eventCreator,
+		Category:     eventCategory,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch total check-ins and accepted members: %w", err)
 	}
+	totalCACheckIns := caTotal.CheckIns
 
-	biggestEvent, err := h.DB.GetBiggestCheckInEvent(ctx, clubID, from, to, true)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	biggestEvent, err := h.DB.GetBiggestCheckInEvent(ctx, dbsqlc.GetBiggestCheckInEventParams{
+		ClubID: clubID,
+		From:   from,
+		To:     to,
+		CaOnly: true,
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("failed to fetch biggest check-in event: %w", err)
 	}
 	var trackerBiggestEvent *TopEvent
-	if biggestEvent != nil {
+	if err == nil {
 		trackerBiggestEvent = &TopEvent{
 			Event: Event{
-				ID:            biggestEvent.ID,
-				Name:          biggestEvent.Name,
-				CoverPhotoURL: server.ImageURL(biggestEvent.CoverPhotoURL, 60),
+				ID:            biggestEvent.Event.ID,
+				Name:          biggestEvent.Event.Name,
+				CoverPhotoURL: server.ImageURL(biggestEvent.Event.CoverPhotoURL, 60),
 			},
 			Accepted:    biggestEvent.Accepted,
 			CheckIns:    biggestEvent.CheckIns,
@@ -346,14 +382,23 @@ func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 	total := rows[len(rows)-1]
 	rows = rows[:len(rows)-1]
 
-	events, err := h.DB.GetTopEventsByClub(ctx, clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category, "time-asc", -1)
+	events, err := h.DB.GetTopEventsByClub(ctx, dbsqlc.GetTopEventsByClubParams{
+		ClubID:       clubID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+		Sort:         "time-asc",
+		RowLimit:     -1,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the events", err)
 		return
 	}
 	months := make([]statsMonth, 0)
 	for _, event := range events {
-		month := event.Time.UTC().Format("2006-01")
+		month := event.Event.Time.UTC().Format("2006-01")
 		if len(months) == 0 || months[len(months)-1].Month != month {
 			months = append(months, statsMonth{Month: month})
 		}

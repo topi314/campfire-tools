@@ -2,6 +2,7 @@ package webapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -9,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/topi314/campfire-tools/internal/xpgtype"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // Regex matching urls like: https://campfire.onelink.me/ with query parameters
@@ -51,13 +52,13 @@ func (h *handler) listClubImports(w http.ResponseWriter, r *http.Request) {
 				Name:      job.Club.Name,
 				AvatarURL: server.ImageURL(job.Club.AvatarURL, 32),
 			},
-			CreatedAt:   job.CreatedAt,
-			CompletedAt: job.CompletedAt,
-			LastTriedAt: job.LastTriedAt,
-			Status:      string(job.Status),
+			CreatedAt:   job.ClubImportJob.CreatedAt,
+			CompletedAt: job.ClubImportJob.CompletedAt,
+			LastTriedAt: job.ClubImportJob.LastTriedAt,
+			Status:      job.ClubImportJob.Status,
 		}
 		if session.Admin {
-			result[i].Error = job.Error
+			result[i].Error = job.ClubImportJob.Error
 		}
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -144,10 +145,15 @@ func (h *handler) importClub(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to save the club", err)
 		return
 	}
-	jobID, err := h.DB.InsertClubImportJob(ctx, database.ClubImportJob{
+	state, err := json.Marshal(database.ClubImportJobState{})
+	if err != nil {
+		writeServerError(w, r, "Failed to start the import", err)
+		return
+	}
+	jobID, err := h.DB.InsertClubImportJob(ctx, dbsqlc.InsertClubImportJobParams{
 		ClubID: club.ID,
 		Status: database.ClubImportJobStatusPending,
-		State:  xpgtype.NewJSON(database.ClubImportJobState{}),
+		State:  state,
 	})
 	if err != nil {
 		writeServerError(w, r, "Failed to start the import", err)
@@ -159,6 +165,6 @@ func (h *handler) importClub(w http.ResponseWriter, r *http.Request) {
 		ID:        jobID,
 		Club:      clubSummary{ID: club.ID, Name: club.Name, AvatarURL: server.ImageURL(club.AvatarURL, 32)},
 		CreatedAt: time.Now(),
-		Status:    string(database.ClubImportJobStatusPending),
+		Status:    database.ClubImportJobStatusPending,
 	})
 }

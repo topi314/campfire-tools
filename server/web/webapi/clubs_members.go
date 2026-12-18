@@ -1,12 +1,13 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 type clubMembers struct {
@@ -26,7 +27,16 @@ func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 	clubID := club.Club.ID
 	filter := parseEventsFilter(r.URL.Query())
 
-	members, err := h.DB.GetTopMembersByClub(r.Context(), clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category, "check-ins", -1)
+	members, err := h.DB.GetTopMembersByClub(r.Context(), dbsqlc.GetTopMembersByClubParams{
+		ClubID:       clubID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+		Sort:         "check-ins",
+		RowLimit:     -1,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the members", err)
 		return
@@ -75,7 +85,7 @@ func (h *handler) getClubMember(w http.ResponseWriter, r *http.Request) {
 
 	member, err := h.DB.GetMember(ctx, memberID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Member not found")
 			return
 		}
@@ -83,12 +93,18 @@ func (h *handler) getClubMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checkedIn, err := h.DB.GetCheckedInClubEventsByMember(ctx, clubID, memberID)
+	checkedIn, err := h.DB.GetCheckedInClubEventsByMember(ctx, dbsqlc.GetCheckedInClubEventsByMemberParams{
+		ClubID:   clubID,
+		MemberID: memberID,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the events of the member", err)
 		return
 	}
-	missed, err := h.DB.GetAcceptedClubEventsByMember(ctx, clubID, memberID)
+	missed, err := h.DB.GetAcceptedClubEventsByMember(ctx, dbsqlc.GetAcceptedClubEventsByMemberParams{
+		ClubID:   clubID,
+		MemberID: memberID,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the events of the member", err)
 		return
@@ -96,9 +112,9 @@ func (h *handler) getClubMember(w http.ResponseWriter, r *http.Request) {
 
 	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	result := clubMember{
-		Member:     NewMember(*member, clubID, 96),
+		Member:     NewMember(member, clubID, 96),
 		ImportedAt: member.ImportedAt,
-		Club:       NewClub(*club),
+		Club:       NewClub(club.Club, club.Member),
 		CheckedIn:  make([]Event, len(checkedIn)),
 		Missed:     make([]Event, len(missed)),
 		Totals: memberTotals{

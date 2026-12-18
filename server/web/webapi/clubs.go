@@ -2,14 +2,13 @@ package webapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server"
-	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 // userClubs returns all clubs in the given order, with the ones the user pinned first.
@@ -26,8 +25,8 @@ func (h *handler) userClubs(ctx context.Context, userID string, sort string) ([]
 
 	trackerClubs := make([]ClubWithEvents, 0, len(clubs))
 	for _, club := range pinnedClubs {
-		i := slices.IndexFunc(clubs, func(c database.ClubWithEvents) bool {
-			return c.ID == club
+		i := slices.IndexFunc(clubs, func(c dbsqlc.GetClubsRow) bool {
+			return c.Club.ID == club
 		})
 		if i == -1 {
 			continue
@@ -56,17 +55,17 @@ type clubDetail struct {
 }
 
 // clubFromPath loads the club of the path, or answers 404/500 and returns false.
-func (h *handler) clubFromPath(w http.ResponseWriter, r *http.Request) (*database.ClubWithCreator, bool) {
+func (h *handler) clubFromPath(w http.ResponseWriter, r *http.Request) (*dbsqlc.GetClubRow, bool) {
 	club, err := h.DB.GetClub(r.Context(), r.PathValue("club_id"))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Club not found")
 			return nil, false
 		}
 		writeServerError(w, r, "Failed to load the club", err)
 		return nil, false
 	}
-	return club, true
+	return &club, true
 }
 
 // listPinnedClubs lists the pinned clubs of the user in their order.
@@ -113,7 +112,7 @@ func (h *handler) writePinnedClubs(w http.ResponseWriter, r *http.Request, userI
 	for _, clubID := range pinned {
 		club, err := h.DB.GetClub(ctx, clubID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
 			writeServerError(w, r, "Failed to load pinned clubs", err)
@@ -146,13 +145,13 @@ func (h *handler) listClubs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, clubs)
 }
 
-func (h *handler) loadClubDetail(ctx context.Context, userID string, club database.ClubWithCreator) (clubDetail, error) {
+func (h *handler) loadClubDetail(ctx context.Context, userID string, club dbsqlc.GetClubRow) (clubDetail, error) {
 	pinned, err := h.DB.GetDiscordUserPinnedClubs(ctx, userID)
 	if err != nil {
 		return clubDetail{}, err
 	}
 	return clubDetail{
-		Club:   NewClub(club),
+		Club:   NewClub(club.Club, club.Member),
 		Pinned: slices.Contains(pinned, club.Club.ID),
 	}, nil
 }
@@ -199,9 +198,15 @@ func (h *handler) updateClub(w http.ResponseWriter, r *http.Request) {
 	if body.Pinned != nil {
 		var err error
 		if *body.Pinned {
-			err = h.DB.AddDiscordUserPinnedClub(ctx, session.UserID, club.Club.ID)
+			err = h.DB.AddDiscordUserPinnedClub(ctx, dbsqlc.AddDiscordUserPinnedClubParams{
+				UserID:       session.UserID,
+				PinnedClubID: club.Club.ID,
+			})
 		} else {
-			err = h.DB.RemoveDiscordUserPinnedClub(ctx, session.UserID, club.Club.ID)
+			err = h.DB.RemoveDiscordUserPinnedClub(ctx, dbsqlc.RemoveDiscordUserPinnedClubParams{
+				UserID:       session.UserID,
+				PinnedClubID: club.Club.ID,
+			})
 		}
 		if err != nil {
 			writeServerError(w, r, "Failed to pin the club", err)
@@ -211,7 +216,11 @@ func (h *handler) updateClub(w http.ResponseWriter, r *http.Request) {
 
 	if body.AutoEventImport != nil {
 		// The verification channel is set elsewhere, so it is kept.
-		if err := h.DB.UpdateClub(ctx, club.Club.ID, *body.AutoEventImport, club.Club.ClubVerificationChannelID); err != nil {
+		if err := h.DB.UpdateClub(ctx, dbsqlc.UpdateClubParams{
+			ID:                    club.Club.ID,
+			AutoEventImport:       *body.AutoEventImport,
+			VerificationChannelID: club.Club.ClubVerificationChannelID,
+		}); err != nil {
 			writeServerError(w, r, "Failed to save the club settings", err)
 			return
 		}
@@ -269,12 +278,16 @@ func (h *handler) getClubOverview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	clubID := club.Club.ID
 
-	events, err := h.DB.GetTopEventsByClub(ctx, clubID, time.Time{}, time.Time{}, false, "", "", "time", -1)
+	events, err := h.DB.GetTopEventsByClub(ctx, dbsqlc.GetTopEventsByClubParams{
+		ClubID:   clubID,
+		Sort:     "time",
+		RowLimit: -1,
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the events", err)
 		return
 	}
-	totalAccepted, totalCheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, time.Time{}, time.Time{}, false, "", "")
+	total, err := h.DB.GetClubTotalCheckInsAccepted(ctx, dbsqlc.GetClubTotalCheckInsAcceptedParams{ClubID: clubID})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the club totals", err)
 		return
@@ -283,13 +296,13 @@ func (h *handler) getClubOverview(w http.ResponseWriter, r *http.Request) {
 	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	trackerEvents := make([]Event, len(events))
 	for i, event := range events {
-		trackerEvents[i] = NewEventWithCheckIns(event, 64, clubAvatarURL)
+		trackerEvents[i] = NewEventWithCheckIns(event.Event, event.Accepted, event.CheckIns, 64, clubAvatarURL)
 		// Lists don't show the description, and it makes up most of the size.
 		trackerEvents[i].Details = ""
 	}
 
 	writeJSON(w, http.StatusOK, clubOverview{
-		Totals: newTotals(len(events), totalAccepted, totalCheckIns),
+		Totals: newTotals(len(events), total.Accepted, total.CheckIns),
 		Events: trackerEvents,
 	})
 }

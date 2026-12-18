@@ -55,8 +55,8 @@ func (s *Server) FetchEvent(ctx context.Context, event string) (*campfire.Event,
 	}
 
 	dbEvent, dbErr := s.DB.GetEvent(ctx, event)
-	if dbErr == nil && dbEvent.Finished {
-		return s.storedEvent(ctx, *dbEvent)
+	if dbErr == nil && dbEvent.Event.Finished {
+		return s.storedEvent(ctx, dbEvent.Event)
 	}
 
 	// Not stored, or not finished yet: fetch from Campfire. For an event that has just ended this is
@@ -65,7 +65,7 @@ func (s *Server) FetchEvent(ctx context.Context, event string) (*campfire.Event,
 	if err != nil {
 		if dbErr == nil && !errors.Is(err, campfire.ErrEventNotFound) {
 			slog.WarnContext(ctx, "Failed to fetch event from Campfire, serving stored copy", slog.String("event_id", event), slog.Any("err", err))
-			return s.storedEvent(ctx, *dbEvent)
+			return s.storedEvent(ctx, dbEvent.Event)
 		}
 		return nil, err
 	}
@@ -76,13 +76,13 @@ func (s *Server) FetchEvent(ctx context.Context, event string) (*campfire.Event,
 }
 
 // storedEvent rebuilds a Campfire event with its members from the database.
-func (s *Server) storedEvent(ctx context.Context, event database.EventWithCreator) (*campfire.Event, error) {
+func (s *Server) storedEvent(ctx context.Context, event database.Event) (*campfire.Event, error) {
 	var fullEvent campfire.Event
-	if err := json.Unmarshal(event.Event.RawJSON, &fullEvent); err != nil {
+	if err := json.Unmarshal(event.RawJSON, &fullEvent); err != nil {
 		return nil, err
 	}
 
-	members, err := s.DB.GetEventMembers(ctx, event.Event.ID)
+	members, err := s.DB.GetEventMembers(ctx, event.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,13 +93,13 @@ func (s *Server) storedEvent(ctx context.Context, event database.EventWithCreato
 
 	for _, member := range members {
 		fullEvent.RSVPStatuses = append(fullEvent.RSVPStatuses, campfire.RSVPStatus{
-			UserID:     member.ID,
-			RSVPStatus: member.Status,
+			UserID:     member.Member.ID,
+			RSVPStatus: member.EventRsvp.Status,
 		})
 		fullEvent.Members.TotalCount++
 
 		var fullMember campfire.Member
-		if err = json.Unmarshal(member.RawJSON, &fullMember); err != nil {
+		if err = json.Unmarshal(member.Member.RawJSON, &fullMember); err != nil {
 			return nil, err
 		}
 		fullEvent.Members.Edges = append(fullEvent.Members.Edges, campfire.Edge[campfire.Member]{

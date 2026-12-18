@@ -2,16 +2,17 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 func (s *Server) importEvents() {
@@ -33,7 +34,7 @@ func (s *Server) doImportEvents() {
 func (s *Server) doImportNextEvent(ctx context.Context) error {
 	club, err := s.DB.GetNextClubImport(ctx)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return err
@@ -206,7 +207,7 @@ func (s *Server) ensureClub(ctx context.Context, club campfire.Club) error {
 		return fmt.Errorf("failed to insert club creator: %w", err)
 	}
 
-	if err := s.DB.InsertClubIfMissing(ctx, database.Club{
+	if err := s.DB.InsertClubIfMissing(ctx, dbsqlc.InsertClubIfMissingParams{
 		ID:                           club.ID,
 		Name:                         club.Name,
 		AvatarURL:                    club.AvatarURL,

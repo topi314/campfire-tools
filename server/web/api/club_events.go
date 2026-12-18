@@ -10,6 +10,7 @@ import (
 	"github.com/topi314/campfire-tools/internal/xquery"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 type UpcomingEvent struct {
@@ -75,7 +76,11 @@ func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	events, err := h.DB.GetEvents(ctx, clubID, from, to, false, "", "")
+	events, err := h.DB.GetEvents(ctx, dbsqlc.GetEventsParams{
+		ClubID: clubID,
+		From:   from,
+		To:     to,
+	})
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to get events for club", slog.Any("error", err), slog.String("club_id", clubID))
 		http.Error(w, "Failed to get events: "+err.Error(), http.StatusInternalServerError)
@@ -90,8 +95,8 @@ func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 	var campfireEvents []campfire.Event
 	for _, event := range events {
 		var campfireEvent campfire.Event
-		if err = json.Unmarshal(event.RawJSON, &campfireEvent); err != nil {
-			slog.ErrorContext(ctx, "Failed to unmarshal event", slog.Any("error", err), slog.String("event_id", event.ID))
+		if err = json.Unmarshal(event.Event.RawJSON, &campfireEvent); err != nil {
+			slog.ErrorContext(ctx, "Failed to unmarshal event", slog.Any("error", err), slog.String("event_id", event.Event.ID))
 			http.Error(w, "Failed to process event data: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -112,8 +117,8 @@ func (h *handler) upcomingClubEvents(ctx context.Context, w http.ResponseWriter,
 	upcomingEvents := make([]UpcomingEvent, 0, len(events))
 	for _, event := range events {
 		var campfireEvent campfire.Event
-		if err = json.Unmarshal(event.RawJSON, &campfireEvent); err != nil {
-			slog.ErrorContext(ctx, "Failed to unmarshal event", slog.Any("error", err), slog.String("event_id", event.ID))
+		if err = json.Unmarshal(event.Event.RawJSON, &campfireEvent); err != nil {
+			slog.ErrorContext(ctx, "Failed to unmarshal event", slog.Any("error", err), slog.String("event_id", event.Event.ID))
 			http.Error(w, "Failed to process event data: "+err.Error(), http.StatusInternalServerError)
 			return
 		}

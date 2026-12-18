@@ -1,10 +1,12 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/topi314/campfire-tools/server/database"
 )
 
 const searchMembersLimit = 100
@@ -69,7 +71,7 @@ func (h *handler) getMember(w http.ResponseWriter, r *http.Request) {
 
 	member, err := h.DB.GetMember(ctx, memberID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Member not found")
 			return
 		}
@@ -88,11 +90,20 @@ func (h *handler) getMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checkedInByClub := withoutEventDetails(GroupEventsByClub(checkedIn, 64))
-	missedByClub := withoutEventDetails(GroupEventsByClub(missed, 64))
+	checkedInEvents, checkedInClubs := make([]database.Event, len(checkedIn)), make([]database.Club, len(checkedIn))
+	for i, row := range checkedIn {
+		checkedInEvents[i], checkedInClubs[i] = row.Event, row.Club
+	}
+	missedEvents, missedClubs := make([]database.Event, len(missed)), make([]database.Club, len(missed))
+	for i, row := range missed {
+		missedEvents[i], missedClubs[i] = row.Event, row.Club
+	}
+
+	checkedInByClub := withoutEventDetails(GroupEventsByClub(checkedInEvents, checkedInClubs, 64))
+	missedByClub := withoutEventDetails(GroupEventsByClub(missedEvents, missedClubs, 64))
 	writeJSON(w, http.StatusOK, memberDetail{
 		Member: ImportedMember{
-			Member:     NewImportedMember(*member, 96),
+			Member:     NewImportedMember(member, 96),
 			ImportedAt: member.ImportedAt,
 		},
 		CheckedIn: checkedInByClub,

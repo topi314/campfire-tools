@@ -1,7 +1,6 @@
 package webapi
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server"
-	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
@@ -118,9 +116,9 @@ func wrappedYear(w http.ResponseWriter, r *http.Request, optional bool) (int, bo
 }
 
 // loadWrappedClub fetches the club of the request. It answers the request itself and returns false when that fails.
-func (h *handler) loadWrappedClub(w http.ResponseWriter, r *http.Request) (*database.ClubWithCreator, bool) {
+func (h *handler) loadWrappedClub(w http.ResponseWriter, r *http.Request) (*dbsqlc.GetClubRow, bool) {
 	club, err := h.DB.GetClub(r.Context(), r.PathValue("club_id"))
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "Club not found")
 		return nil, false
 	}
@@ -128,7 +126,7 @@ func (h *handler) loadWrappedClub(w http.ResponseWriter, r *http.Request) (*data
 		writeServerError(w, r, "Failed to fetch the club", err)
 		return nil, false
 	}
-	return club, true
+	return &club, true
 }
 
 // wrappedYears returns the years of a club with events and year, newest first.
@@ -183,7 +181,7 @@ func (h *handler) getWrappedInfo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, wrappedInfo{
-		Club:  NewClub(*club),
+		Club:  NewClub(club.Club, club.Member),
 		Year:  year,
 		Years: years,
 		Saved: saved,
@@ -246,7 +244,7 @@ func (h *handler) getWrappedMember(w http.ResponseWriter, r *http.Request) {
 	from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 	member, err := h.DB.GetMember(ctx, memberID)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "Trainer not found")
 		return
 	}
@@ -260,7 +258,7 @@ func (h *handler) getWrappedMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stats := buildWrappedMember(*member, rsvps, from, time.Now().UTC(), r.URL.Query().Get("only_ca") == "true")
+	stats := buildWrappedMember(member, rsvps, from, time.Now().UTC(), r.URL.Query().Get("only_ca") == "true")
 	if stats.CheckIns == 0 {
 		writeError(w, http.StatusNotFound, "This trainer has no check-ins at this club in that year")
 		return

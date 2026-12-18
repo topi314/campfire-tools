@@ -13,24 +13,26 @@ import (
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
-func NewClub(club database.ClubWithCreator) Club {
+// NewClub builds the view of a club. creator may be empty when it isn't loaded.
+func NewClub(club database.Club, creator database.Member) Club {
 	c := Club{
-		ID:                           club.Club.ID,
-		Name:                         club.Club.Name,
-		AvatarURL:                    server.ImageURL(club.Club.AvatarURL, 48),
-		Creator:                      NewMember(club.Member, club.Club.ID, 32),
-		CreatedByCommunityAmbassador: campfire.ClubCreatedByCommunityAmbassadorFromRaw(club.Club.CreatedByCommunityAmbassador, club.Club.RawJSON),
-		AutoEventImport:              club.Club.AutoEventImport,
-		LastAutoEventImportedAt:      club.Club.LastAutoEventImportedAt,
-		UnavailableAt:                club.Club.UnavailableAt,
-		ImportedAt:                   club.Club.ImportedAt,
+		ID:                           club.ID,
+		Name:                         club.Name,
+		AvatarURL:                    server.ImageURL(club.AvatarURL, 48),
+		Creator:                      NewMember(creator, club.ID, 32),
+		CreatedByCommunityAmbassador: campfire.ClubCreatedByCommunityAmbassadorFromRaw(club.CreatedByCommunityAmbassador, club.RawJSON),
+		AutoEventImport:              club.AutoEventImport,
+		LastAutoEventImportedAt:      club.LastAutoEventImportedAt,
+		UnavailableAt:                club.UnavailableAt,
+		ImportedAt:                   club.ImportedAt,
 	}
 
-	if len(club.Club.RawJSON) > 0 {
+	if len(club.RawJSON) > 0 {
 		var raw campfire.Club
-		if err := json.Unmarshal(club.Club.RawJSON, &raw); err == nil {
+		if err := json.Unmarshal(club.RawJSON, &raw); err == nil {
 			c.Address = raw.Address
 			c.Location = raw.Location
 			c.Members = raw.Members.TotalCount
@@ -58,16 +60,14 @@ type Club struct {
 	Members       int        `json:"members"`
 }
 
-func NewClubWithEvents(club database.ClubWithEvents) ClubWithEvents {
+func NewClubWithEvents(club dbsqlc.GetClubsRow) ClubWithEvents {
 	return ClubWithEvents{
-		Club: NewClub(database.ClubWithCreator{
-			Club: club.Club,
-		}),
+		Club:   NewClub(club.Club, database.Member{}),
 		Events: club.Events,
 	}
 }
 
-func NewPinnedClubWithEvents(club database.ClubWithEvents) ClubWithEvents {
+func NewPinnedClubWithEvents(club dbsqlc.GetClubsRow) ClubWithEvents {
 	c := NewClubWithEvents(club)
 	c.Pinned = true
 	return c
@@ -104,16 +104,16 @@ func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
 	}
 }
 
-func NewEventWithCheckIns(event database.EventWithCheckIns, iconSize int, clubAvatarURL string) Event {
-	e := NewEvent(event.Event, iconSize, clubAvatarURL)
-	e.Accepted = event.Accepted
-	e.CheckIns = event.CheckIns
+func NewEventWithCheckIns(event database.Event, accepted int, checkIns int, iconSize int, clubAvatarURL string) Event {
+	e := NewEvent(event, iconSize, clubAvatarURL)
+	e.Accepted = accepted
+	e.CheckIns = checkIns
 	return e
 }
 
-func NewEventWithCreator(event database.EventWithCreator, clubAvatarURL string) Event {
-	e := NewEvent(event.Event, 48, clubAvatarURL)
-	e.Creator = NewMember(event.Member, event.Event.ClubID, 32)
+func NewEventWithCreator(event database.Event, creator database.Member, clubAvatarURL string) Event {
+	e := NewEvent(event, 48, clubAvatarURL)
+	e.Creator = NewMember(creator, event.ClubID, 32)
 	return e
 }
 
@@ -186,7 +186,7 @@ func GetDisplayName(displayName string, username string) string {
 	return displayName
 }
 
-func NewMemberWithCheckIns(member database.MemberWithCheckIns, clubID string, iconSize int) MemberWithCheckIns {
+func NewMemberWithCheckIns(member dbsqlc.GetEventMembersWithClubCheckInsRow, clubID string, iconSize int) MemberWithCheckIns {
 	return MemberWithCheckIns{
 		Member:   NewMember(member.Member, clubID, iconSize),
 		CheckIns: member.CheckIns,
@@ -290,29 +290,31 @@ type ClubMemberEvents struct {
 	Events []Event `json:"events"`
 }
 
-func GroupEventsByClub(rows []database.EventWithClub, iconSize int) []ClubMemberEvents {
+// GroupEventsByClub groups events by their club, in the order they come. clubs[i] is the club of events[i].
+func GroupEventsByClub(events []database.Event, clubs []database.Club, iconSize int) []ClubMemberEvents {
 	groups := make([]ClubMemberEvents, 0)
 	index := make(map[string]int)
 
-	for _, row := range rows {
-		clubAvatarURL := server.ImageURL(row.Club.AvatarURL, iconSize)
+	for i, event := range events {
+		club := clubs[i]
+		clubAvatarURL := server.ImageURL(club.AvatarURL, iconSize)
 
-		if i, ok := index[row.Club.ID]; ok {
-			groups[i].Events = append(groups[i].Events, NewEvent(row.Event, iconSize, clubAvatarURL))
+		if g, ok := index[club.ID]; ok {
+			groups[g].Events = append(groups[g].Events, NewEvent(event, iconSize, clubAvatarURL))
 			continue
 		}
 
-		index[row.Club.ID] = len(groups)
+		index[club.ID] = len(groups)
 		groups = append(groups, ClubMemberEvents{
-			Club:   NewClub(database.ClubWithCreator{Club: row.Club}),
-			Events: []Event{NewEvent(row.Event, iconSize, clubAvatarURL)},
+			Club:   NewClub(club, database.Member{}),
+			Events: []Event{NewEvent(event, iconSize, clubAvatarURL)},
 		})
 	}
 
 	return groups
 }
 
-func NewTopMember(member database.TopMember, clubID string, size int) TopMember {
+func NewTopMember(member dbsqlc.GetTopMembersByClubRow, clubID string, size int) TopMember {
 	return TopMember{
 		Member:      NewMember(member.Member, clubID, size),
 		Accepted:    member.Accepted,
@@ -328,7 +330,7 @@ type TopMember struct {
 	CheckInRate float64 `json:"checkInRate"`
 }
 
-func NewTopEvent(event database.EventWithCheckIns, iconSize int, clubAvatarURL string) TopEvent {
+func NewTopEvent(event dbsqlc.GetTopEventsByClubRow, iconSize int, clubAvatarURL string) TopEvent {
 	return TopEvent{
 		Event:       NewEvent(event.Event, iconSize, clubAvatarURL),
 		Accepted:    event.Accepted,

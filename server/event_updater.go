@@ -2,11 +2,11 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server/campfire"
 )
 
@@ -29,7 +29,7 @@ func (s *Server) doUpdateEvents() {
 func (s *Server) doUpdateNextEvent(ctx context.Context) error {
 	event, err := s.DB.GetNextUpdateEvent(ctx)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return err

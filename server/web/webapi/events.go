@@ -3,16 +3,17 @@ package webapi
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 func sortEventMembers(members []Member, sortBy string) {
@@ -104,7 +105,7 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 
 	event, err := h.DB.GetEvent(ctx, eventID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Event not found")
 			return
 		}
@@ -112,9 +113,9 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	club, err := h.DB.GetClub(ctx, event.ClubID)
+	club, err := h.DB.GetClub(ctx, event.Event.ClubID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Club of the event not found")
 			return
 		}
@@ -122,34 +123,40 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	categories, err := h.DB.GetClubEventCategories(ctx, event.ClubID)
+	categories, err := h.DB.GetClubEventCategories(ctx, event.Event.ClubID)
 	if err != nil {
 		writeServerError(w, r, "Failed to load the event categories", err)
 		return
 	}
 	// Every preset can be picked, also one no meet of the club has yet.
 	categories = append(categories, eventcategory.Presets()...)
-	if event.Category != "" {
-		categories = append(categories, event.Category)
+	if event.Event.Category != "" {
+		categories = append(categories, event.Event.Category)
 	}
 	slices.Sort(categories)
 	categories = eventcategory.Sort(slices.Compact(categories))
 
-	checkedIn, err := h.DB.GetCheckedInMembersByEvent(ctx, eventID)
+	checkedIn, err := h.DB.GetEventMembersWithClubCheckIns(ctx, dbsqlc.GetEventMembersWithClubCheckInsParams{
+		ID:     eventID,
+		Status: "CHECKED_IN",
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the members", err)
 		return
 	}
-	missed, err := h.DB.GetAcceptedMembersByEvent(ctx, eventID)
+	missed, err := h.DB.GetEventMembersWithClubCheckIns(ctx, dbsqlc.GetEventMembersWithClubCheckInsParams{
+		ID:     eventID,
+		Status: "ACCEPTED",
+	})
 	if err != nil {
 		writeServerError(w, r, "Failed to load the members", err)
 		return
 	}
 
-	clubModel := NewClub(*club)
-	eventModel := NewEventWithCreator(*event, clubModel.AvatarURL)
+	clubModel := NewClub(club.Club, club.Member)
+	eventModel := NewEventWithCreator(event.Event, event.Member, clubModel.AvatarURL)
 	// The page shows the cover photo large.
-	eventModel.CoverPhotoURL = server.ImageURL(event.CoverPhotoURL, 512)
+	eventModel.CoverPhotoURL = server.ImageURL(event.Event.CoverPhotoURL, 512)
 
 	result := eventDetail{
 		Event:      eventModel,
@@ -160,11 +167,11 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 		Missed:     make([]MemberWithCheckIns, len(missed)),
 	}
 	for i, member := range checkedIn {
-		result.CheckedIn[i] = NewMemberWithCheckIns(member, event.ClubID, 32)
+		result.CheckedIn[i] = NewMemberWithCheckIns(member, event.Event.ClubID, 32)
 	}
 	sortEventMembersWithCheckIns(result.CheckedIn, "name")
 	for i, member := range missed {
-		result.Missed[i] = NewMemberWithCheckIns(member, event.ClubID, 32)
+		result.Missed[i] = NewMemberWithCheckIns(member, event.Event.ClubID, 32)
 	}
 	sortEventMembersWithCheckIns(result.Missed, "name")
 
@@ -200,7 +207,7 @@ func (h *handler) setEventCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := h.DB.GetEvent(ctx, eventID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Event not found")
 			return
 		}
@@ -208,7 +215,10 @@ func (h *handler) setEventCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.DB.UpdateEventCategory(ctx, eventID, category); err != nil {
+	if err := h.DB.UpdateEventCategory(ctx, dbsqlc.UpdateEventCategoryParams{
+		ID:       eventID,
+		Category: category,
+	}); err != nil {
 		writeServerError(w, r, "Failed to save the category", err)
 		return
 	}
@@ -252,7 +262,7 @@ func (h *handler) refreshEvent(w http.ResponseWriter, r *http.Request) {
 
 	dbEvent, err := h.DB.GetEvent(ctx, eventID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "Event not found")
 			return
 		}
@@ -267,7 +277,7 @@ func (h *handler) refreshEvent(w http.ResponseWriter, r *http.Request) {
 				writeServerError(w, r, "Failed to delete the event", err)
 				return
 			}
-			writeJSON(w, http.StatusOK, refreshedEvent{Deleted: true, ClubID: dbEvent.ClubID})
+			writeJSON(w, http.StatusOK, refreshedEvent{Deleted: true, ClubID: dbEvent.Event.ClubID})
 			return
 		}
 		slog.ErrorContext(ctx, "Failed to fetch event", slog.String("event_id", eventID), slog.Any("err", err))
@@ -279,7 +289,7 @@ func (h *handler) refreshEvent(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to save the event", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, refreshedEvent{ClubID: dbEvent.ClubID})
+	writeJSON(w, http.StatusOK, refreshedEvent{ClubID: dbEvent.Event.ClubID})
 }
 
 // withoutEventDetails drops the descriptions of the events, which lists don't show and which make up most of the size.
