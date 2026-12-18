@@ -26,6 +26,15 @@ const tabs = computed(() => [
   { label: "Missed", value: "missed", icon: "i-lucide-map-pin-x", badge: data.value?.totals.missed ?? 0 },
 ]);
 const groups = computed(() => (tab.value === "missed" ? data.value?.missed : data.value?.checkedIn) ?? []);
+
+// A club with hundreds of events would push the other clubs far down, so each card starts with the latest ones.
+const PREVIEW = 8;
+const expanded = ref(new Set<string>());
+function toggle(clubId: string) {
+  const next = new Set(expanded.value);
+  if (!next.delete(clubId)) next.add(clubId);
+  expanded.value = next;
+}
 </script>
 
 <template>
@@ -51,7 +60,7 @@ const groups = computed(() => (tab.value === "missed" ? data.value?.missed : dat
       :title="tab === 'missed' ? 'No missed events' : 'No check-ins yet'"
     />
 
-    <div v-else class="grid gap-6 xl:grid-cols-2">
+    <div v-else class="flex flex-col gap-6">
       <UCard v-for="group in groups" :key="group.club.id">
         <template #header>
           <div class="flex items-center justify-between gap-3">
@@ -74,8 +83,25 @@ const groups = computed(() => (tab.value === "missed" ? data.value?.missed : dat
           </div>
         </template>
         <div class="flex flex-col">
-          <ClubsEventRow v-for="event in group.events" :key="event.id" :event="event" category no-counts />
+          <ClubsEventRow
+            v-for="event in expanded.has(group.club.id) ? group.events : group.events.slice(0, PREVIEW)"
+            :key="event.id"
+            :event="event"
+            category
+            no-counts
+          />
         </div>
+        <template v-if="group.events.length > PREVIEW" #footer>
+          <UButton
+            :label="expanded.has(group.club.id) ? 'Show fewer' : `Show all ${group.events.length} events`"
+            :trailing-icon="expanded.has(group.club.id) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            block
+            @click="toggle(group.club.id)"
+          />
+        </template>
       </UCard>
     </div>
   </AppPage>
