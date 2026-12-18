@@ -11,7 +11,23 @@ import (
 	"strings"
 )
 
-func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
+// liveImageHost has the pictures of Campfire's live events.
+const liveImageHost = "social.nianticlabs.com"
+
+// LiveImageURL returns where our server has a picture of a Campfire live event, or an empty string for any other picture.
+func LiveImageURL(imageURL string) string {
+	u, err := url.Parse(imageURL)
+	if err != nil || u.Host != liveImageHost {
+		return ""
+	}
+	name, ok := strings.CutPrefix(u.EscapedPath(), "/images/")
+	if !ok {
+		return ""
+	}
+	return "/images/live/" + name
+}
+
+func (h *handler) getImage(w http.ResponseWriter, r *http.Request) {
 	imageID := r.PathValue("image_id")
 
 	remoteImageURL := fmt.Sprintf("https://niantic-social-api.nianticlabs.com/images/%s", imageID)
@@ -24,7 +40,7 @@ func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
 
 // LiveImage returns a picture of a Campfire live event. They come from our server, because a browser doesn't export
 // videos with pictures from others.
-func (h *handler) LiveImage(w http.ResponseWriter, r *http.Request) {
+func (h *handler) getLiveImage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !fs.ValidPath(name) {
 		http.NotFound(w, r)

@@ -5,15 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
+	"syscall"
 
 	"github.com/topi314/campfire-tools/server/auth"
+	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
 )
-
-// The website talks to the backend through /api/web. Those routes use the login session, unlike the public /api
-// routes, which use API tokens.
 
 const webAPIPrefix = "/api/web/"
 
@@ -84,36 +82,6 @@ func requireAdmin(w http.ResponseWriter, r *http.Request) (database.SessionWithU
 	return session, true
 }
 
-// sameOrigin guards the website API against requests from other sites, which would carry the session cookie.
-// Browsers send Origin with every request that changes something.
-func (h *handler) sameOrigin(next http.Handler) http.Handler {
-	allowed := map[string]bool{}
-	for _, raw := range []string{h.Cfg.Server.PublicTrackerURL, h.Cfg.Server.PublicRewardsURL} {
-		if u, err := url.Parse(raw); err == nil && u.Host != "" {
-			allowed[u.Host] = true
-		}
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isWebAPIPath(r.URL.Path) && r.URL.Path != "/auth/logout" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		switch r.Method {
-		case http.MethodGet, http.MethodHead, http.MethodOptions:
-			next.ServeHTTP(w, r)
-			return
-		}
-		if origin := r.Header.Get("Origin"); origin != "" {
-			parsed, err := url.Parse(origin)
-			if err != nil || (parsed.Host != r.Host && !allowed[parsed.Host]) {
-				writeError(w, http.StatusForbidden, "Cross-site requests are not allowed")
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // localRedirect returns rd when it is a path on this site, otherwise fallback. It keeps the login from sending people
 // to other sites.
 func localRedirect(rd string, fallback string) string {
@@ -121,4 +89,18 @@ func localRedirect(rd string, fallback string) string {
 		return fallback
 	}
 	return rd
+}
+
+// clientGone reports whether a response write failed because the client closed the connection.
+func clientGone(err error) bool {
+	return errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET)
+}
+
+// logLevelFor logs errors caused by user input (a pasted link that isn't an event) as warnings:
+// the user already sees the message, and there is nothing to fix on our side.
+func logLevelFor(err error) slog.Level {
+	if errors.Is(err, campfire.ErrInvalidEventURL) || errors.Is(err, campfire.ErrUnsupportedMeetup) {
+		return slog.LevelWarn
+	}
+	return slog.LevelError
 }

@@ -142,7 +142,7 @@ export interface ToolClubEvents {
   categories: { value: string; label: string }[];
 }
 
-// The body of POST /api/web/export and /api/web/tools/clubs/{id}/export.
+// The body of POST /api/web/export and /api/web/clubs/{id}/export.
 export interface ExportRequest {
   events: string;
   eventIds: string[];

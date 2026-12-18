@@ -71,7 +71,7 @@ async function submit() {
     combine: form.combine,
   };
   try {
-    await download(props.clubId ? `/api/web/tools/clubs/${props.clubId}/export` : "/api/web/export", body);
+    await download(props.clubId ? `/api/web/clubs/${props.clubId}/export` : "/api/web/export", body);
     toast.add({ title: "Export downloaded", icon: "i-lucide-file-check", color: "success" });
   } catch (error) {
     toast.add({ title: "Could not export", description: errorMessage(error), color: "error" });

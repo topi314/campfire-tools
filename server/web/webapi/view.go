@@ -1,12 +1,13 @@
 package webapi
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/server"
@@ -343,58 +344,6 @@ type TopEvent struct {
 	CheckInRate float64 `json:"checkInRate"`
 }
 
-func NewWinner(winner database.RaffleWinnerWithMember, clubID, raffleToken string) Winner {
-	view := Winner{
-		Member:    NewMember(winner.Member, clubID, 32),
-		Accepted:  winner.Accepted,
-		CheckIns:  winner.CheckIns,
-		Confirmed: winner.Confirmed,
-		Previous:  winner.Past,
-	}
-	if winner.ConfirmedAt.Valid {
-		view.HasConfirmedAt = true
-		view.ConfirmedAt = winner.ConfirmedAt.Time
-	}
-	if winner.MarkerID.Valid {
-		view.HasMarker = true
-		view.Marker = NewDiscordUser(database.DiscordUser{
-			ID:          winner.MarkerID.String,
-			Username:    winner.MarkerUsername.String,
-			DisplayName: winner.MarkerDisplayName.String,
-			AvatarURL:   winner.MarkerAvatarURL.String,
-		})
-	}
-	return view
-}
-
-type Winner struct {
-	Member
-	Accepted       int         `json:"accepted"`
-	CheckIns       int         `json:"checkIns"`
-	Confirmed      bool        `json:"confirmed"`
-	ConfirmedAt    time.Time   `json:"confirmedAt"`
-	HasConfirmedAt bool        `json:"hasConfirmedAt"`
-	Marker         DiscordUser `json:"marker"`
-	HasMarker      bool        `json:"hasMarker"`
-	Previous       bool        `json:"previous"`
-}
-
-func NewToken(token database.CampfireToken) Token {
-	return Token{
-		ID:        token.ID,
-		Token:     token.Token,
-		ExpiresAt: token.ExpiresAt,
-		Email:     token.Email,
-	}
-}
-
-type Token struct {
-	ID        int       `json:"id"`
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expiresAt"`
-	Email     string    `json:"email"`
-}
-
 func EventMapURL(location string, address string) string {
 	if lat, lng, ok := campfire.ParseLocation(location); ok {
 		return fmt.Sprintf("https://www.google.com/maps?q=%s,%s",
@@ -408,38 +357,97 @@ func EventMapURL(location string, address string) string {
 	return ""
 }
 
-// liveImageHost has the pictures of Campfire's live events.
-const liveImageHost = "social.nianticlabs.com"
-
-// LiveImageURL returns where our server has a picture of a Campfire live event, or an empty string for any other picture.
-func LiveImageURL(imageURL string) string {
-	u, err := url.Parse(imageURL)
-	if err != nil || u.Host != liveImageHost {
-		return ""
+func CalcCheckInRate(accepted int, checkIns int) float64 {
+	if checkIns == 0 {
+		return 0
 	}
-	name, ok := strings.CutPrefix(u.EscapedPath(), "/images/")
-	if !ok {
-		return ""
-	}
-	return "/images/live/" + name
+	return math.RoundToEven(float64(checkIns) / float64(accepted) * 100)
 }
 
-func NewReward(reward database.Reward) Reward {
-	return Reward{
-		ID:            reward.ID,
-		Name:          reward.Name,
-		Description:   reward.Description,
-		Archived:      reward.ArchivedAt != nil,
-		RedeemedCodes: reward.RedeemedCodes,
-		TotalCodes:    reward.TotalCodes,
+func CalcQuarterProgress(days int, daysRemaining int) float64 {
+	if days == 0 {
+		return 0
+	}
+	if daysRemaining <= 0 {
+		return 100
+	}
+	return math.RoundToEven(float64(days-daysRemaining) / float64(days) * 100)
+}
+
+func CalcCheckInProgress(goal int, checkIns int) float64 {
+	if goal == 0 {
+		return 0
+	}
+	if checkIns >= goal {
+		return 100
+	}
+	return math.RoundToEven(float64(checkIns) / float64(goal) * 100)
+}
+
+func CalcCAProjectedCheckIns(from time.Time, to time.Time, totalCheckIns int) (int, int, int) {
+	duration := to.Sub(from)
+	if duration <= 0 {
+		return 0, 0, 0 // No projection if the duration is zero or negative
+	}
+
+	days := int(duration.Hours() / 24)
+	if days == 0 {
+		return totalCheckIns, 0, 0 // No projection if the duration is less than a day
+	}
+
+	now := time.Now()
+	nowDuration := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location()).Sub(from)
+
+	daysElapsed := int(nowDuration.Hours() / 24)
+
+	daysRemaining := int(max(float64(days-daysElapsed), 0))
+
+	// project for the remaining days in the quarter
+	projectedCheckIns := totalCheckIns
+	if daysRemaining > 0 {
+		projectedCheckIns = int(math.Round(float64(totalCheckIns) / float64(daysElapsed) * float64(days)))
+	}
+
+	return projectedCheckIns, days, daysRemaining
+}
+
+func NewDiscordUser(user database.DiscordUser) DiscordUser {
+	return DiscordUser{
+		ID:          user.ID,
+		Username:    user.Username,
+		DisplayName: cmp.Or(user.DisplayName, user.Username),
+		AvatarURL:   user.AvatarURL,
+		ImportedAt:  user.ImportedAt,
 	}
 }
 
-type Reward struct {
-	ID            int    `json:"id"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	Archived      bool   `json:"archived"`
-	RedeemedCodes int    `json:"redeemedCodes"`
-	TotalCodes    int    `json:"totalCodes"`
+type DiscordUser struct {
+	ID          string    `json:"id"`
+	Username    string    `json:"username"`
+	DisplayName string    `json:"displayName"`
+	AvatarURL   string    `json:"avatarUrl"`
+	ImportedAt  time.Time `json:"importedAt"`
+}
+
+func (u DiscordUser) EffectiveName() string {
+	if u.DisplayName == "" {
+		return u.Username
+	}
+	return u.DisplayName
+}
+
+type totals struct {
+	Events      int     `json:"events"`
+	CheckIns    int     `json:"checkIns"`
+	Accepted    int     `json:"accepted"`
+	CheckInRate float64 `json:"checkInRate"`
+}
+
+func newTotals(events int, accepted int, checkIns int) totals {
+	return totals{
+		Events:      events,
+		CheckIns:    checkIns,
+		Accepted:    accepted,
+		CheckInRate: CalcCheckInRate(accepted, checkIns),
+	}
 }

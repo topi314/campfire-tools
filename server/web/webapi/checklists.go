@@ -1,18 +1,213 @@
 package webapi
 
 import (
+	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/topi314/campfire-tools/server/database"
+	"golang.org/x/sync/errgroup"
 )
 
-type toolChecklistSummary struct {
+const (
+	checklistEventLimit = 50
+	checklistTitleLimit = 200
+)
+
+type ChecklistPerson struct {
+	Member         Member
+	SearchDisplay  string
+	SearchUsername string
+	Received       bool
+	ReceivedAtUnix int64
+	ReceivedAt     time.Time
+	HasReceivedAt  bool
+	Marker         DiscordUser
+	HasMarker      bool
+	CheckIns       int
+}
+
+func checklistIsPublic(checklist database.Checklist) bool {
+	return !checklist.CreatedBy.Valid || checklist.CreatedBy.String == ""
+}
+
+func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) []Event {
+	events := make([]Event, 0, len(eventIDs))
+	for _, eventID := range eventIDs {
+		dbEvent, err := h.DB.GetEvent(ctx, eventID)
+		if err != nil {
+			events = append(events, Event{
+				ID:   eventID,
+				Name: eventID,
+			})
+			continue
+		}
+		event := NewEvent(dbEvent.Event, 32, "")
+		events = append(events, event)
+	}
+	return events
+}
+
+func (h *handler) syncChecklistPeople(ctx context.Context, checklist database.Checklist) string {
+	if err := h.refreshChecklistEvents(ctx, checklist); err != nil {
+		slog.ErrorContext(ctx, "Failed to refresh checklist people", slog.Int("checklist_id", checklist.ID), slog.Any("err", err))
+		return "Failed to update people from events"
+	}
+	return ""
+}
+
+func (h *handler) refreshChecklistEvents(ctx context.Context, checklist database.Checklist) error {
+	if len(checklist.Events) == 0 {
+		return nil
+	}
+
+	eg, egCtx := errgroup.WithContext(ctx)
+	for _, eventID := range checklist.Events {
+		eg.Go(func() error {
+			if _, err := h.FetchEvent(egCtx, eventID); err != nil {
+				return fmt.Errorf("failed to fetch event id %q: %w", eventID, err)
+			}
+			return nil
+		})
+	}
+	return eg.Wait()
+}
+
+func (h *handler) resolveChecklistEventIDs(ctx context.Context, raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+
+	eg, egCtx := errgroup.WithContext(ctx)
+	var mu sync.Mutex
+	var ids []string
+	for _, event := range raw {
+		eg.Go(func() error {
+			eventID, err := h.FetchEventID(egCtx, event)
+			if err != nil {
+				return fmt.Errorf("failed to fetch event id %q: %w", event, err)
+			}
+			mu.Lock()
+			ids = append(ids, eventID)
+			mu.Unlock()
+			return nil
+		})
+	}
+	if err := eg.Wait(); err != nil {
+		return nil, err
+	}
+	return uniqueStrings(ids), nil
+}
+
+func (h *handler) insertChecklist(ctx context.Context, checklist database.Checklist) (int, error) {
+	if checklist.Events == nil {
+		checklist.Events = pq.StringArray{}
+	}
+
+	var lastErr error
+	for range 3 {
+		token, err := newChecklistToken()
+		if err != nil {
+			return 0, err
+		}
+		checklist.Token = token
+		id, err := h.DB.InsertChecklist(ctx, checklist)
+		if err == nil {
+			return id, nil
+		}
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+			lastErr = err
+			continue
+		}
+		return 0, err
+	}
+	if lastErr == nil {
+		lastErr = errors.New("failed to create checklist")
+	}
+	return 0, lastErr
+}
+
+func checklistPersonFromRow(row database.ChecklistEntryRow) ChecklistPerson {
+	member := NewImportedMember(database.Member{
+		ID:          row.MemberID,
+		Username:    row.Username,
+		DisplayName: row.DisplayName,
+		AvatarURL:   row.AvatarURL,
+	}, 32)
+	person := ChecklistPerson{
+		Member:         member,
+		SearchDisplay:  strings.ToLower(member.DisplayName),
+		SearchUsername: strings.ToLower(member.Username),
+		Received:       row.Received,
+		CheckIns:       row.CheckIns,
+	}
+	if row.ReceivedAt.Valid {
+		person.HasReceivedAt = true
+		person.ReceivedAt = row.ReceivedAt.Time
+		person.ReceivedAtUnix = row.ReceivedAt.Time.Unix()
+	}
+	if row.MarkerID.Valid {
+		person.HasMarker = true
+		person.Marker = NewDiscordUser(database.DiscordUser{
+			ID:          row.MarkerID.String,
+			Username:    row.MarkerUsername.String,
+			DisplayName: row.MarkerDisplayName.String,
+			AvatarURL:   row.MarkerAvatarURL.String,
+		})
+	}
+	return person
+}
+
+func cleanChecklistTitle(title string) (string, string) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return "", "Name is required"
+	}
+	if len([]rune(title)) > checklistTitleLimit {
+		return "", fmt.Sprintf("Name must be %d characters or fewer", checklistTitleLimit)
+	}
+	return title, ""
+}
+
+func newChecklistToken() (string, error) {
+	const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	for i, b := range buf {
+		buf[i] = alphabet[int(b)%len(alphabet)]
+	}
+	return string(buf), nil
+}
+
+func checklistPathID(r *http.Request) int {
+	id, _ := strconv.Atoi(r.PathValue("checklist_id"))
+	return id
+}
+
+func (h *handler) checklistByPath(ctx context.Context, r *http.Request) (*database.Checklist, error) {
+	value := strings.TrimSpace(r.PathValue("checklist_id"))
+	if value == "" {
+		return nil, sql.ErrNoRows
+	}
+	if _, err := strconv.Atoi(value); err == nil {
+		return h.DB.GetChecklistByID(ctx, checklistPathID(r))
+	}
+	return h.DB.GetChecklistByToken(ctx, value)
+}
+
+type checklistSummary struct {
 	ID        int       `json:"id"`
 	Token     string    `json:"token"`
 	Title     string    `json:"title"`
@@ -21,7 +216,7 @@ type toolChecklistSummary struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-type toolChecklistPerson struct {
+type checklistEntry struct {
 	Member     Member       `json:"member"`
 	Received   bool         `json:"received"`
 	ReceivedAt *time.Time   `json:"receivedAt"`
@@ -29,35 +224,35 @@ type toolChecklistPerson struct {
 	CheckIns   int          `json:"checkIns"`
 }
 
-type toolChecklist struct {
-	ID            int                   `json:"id"`
-	Token         string                `json:"token"`
-	Title         string                `json:"title"`
-	Public        bool                  `json:"public"`
-	OnlyCheckedIn bool                  `json:"onlyCheckedIn"`
-	CreatedAt     time.Time             `json:"createdAt"`
-	Received      int                   `json:"received"`
-	Total         int                   `json:"total"`
-	People        []toolChecklistPerson `json:"people"`
-	Events        []Event               `json:"events"`
-	Users         []DiscordUser         `json:"users"`
+type checklistDetail struct {
+	ID            int              `json:"id"`
+	Token         string           `json:"token"`
+	Title         string           `json:"title"`
+	Public        bool             `json:"public"`
+	OnlyCheckedIn bool             `json:"onlyCheckedIn"`
+	CreatedAt     time.Time        `json:"createdAt"`
+	Received      int              `json:"received"`
+	Total         int              `json:"total"`
+	People        []checklistEntry `json:"people"`
+	Events        []Event          `json:"events"`
+	Users         []DiscordUser    `json:"users"`
 	// SyncError is set when the people of the events could not be updated from Campfire; the list is still usable.
 	SyncError string `json:"syncError,omitempty"`
 }
 
-type toolChecklistCreate struct {
+type createChecklistRequest struct {
 	Title         string   `json:"title"`
 	Events        string   `json:"events"`
 	EventIDs      []string `json:"eventIds"`
 	OnlyCheckedIn bool     `json:"onlyCheckedIn"`
 }
 
-type toolChecklistSettings struct {
+type checklistSettingsRequest struct {
 	Title         string `json:"title"`
 	OnlyCheckedIn bool   `json:"onlyCheckedIn"`
 }
 
-func (h *handler) WebChecklists(w http.ResponseWriter, r *http.Request) {
+func (h *handler) listChecklists(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
 		return
@@ -67,9 +262,9 @@ func (h *handler) WebChecklists(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to get checklists", err)
 		return
 	}
-	out := make([]toolChecklistSummary, len(rows))
+	out := make([]checklistSummary, len(rows))
 	for i, row := range rows {
-		out[i] = toolChecklistSummary{
+		out[i] = checklistSummary{
 			ID:        row.ID,
 			Token:     row.Token,
 			Title:     row.Title,
@@ -82,13 +277,13 @@ func (h *handler) WebChecklists(w http.ResponseWriter, r *http.Request) {
 }
 
 // WebCreateChecklist creates a checklist, imports the people of its events and gives the creator access.
-func (h *handler) WebCreateChecklist(w http.ResponseWriter, r *http.Request) {
+func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
-	var req toolChecklistCreate
+	var req createChecklistRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -97,7 +292,7 @@ func (h *handler) WebCreateChecklist(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, titleErr)
 		return
 	}
-	_, all := toolsEventInputs(req.Events, req.EventIDs)
+	_, all := eventInputs(req.Events, req.EventIDs)
 	if len(all) > checklistEventLimit {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("Please limit the number of events to %d, got %d", checklistEventLimit, len(all)))
 		return
@@ -132,7 +327,7 @@ func (h *handler) WebCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	if err = h.refreshChecklistEvents(ctx, *checklist); err != nil {
 		slog.ErrorContext(ctx, "Failed to import checklist people", slog.Any("err", err))
 	}
-	writeJSON(w, http.StatusCreated, toolChecklistSummary{
+	writeJSON(w, http.StatusCreated, checklistSummary{
 		ID:        checklist.ID,
 		Token:     checklist.Token,
 		Title:     checklist.Title,
@@ -142,7 +337,7 @@ func (h *handler) WebCreateChecklist(w http.ResponseWriter, r *http.Request) {
 
 // webChecklist loads the checklist of the path for a user who has access to it. Like before, checklists without
 // access answer 404.
-func (h *handler) webChecklist(w http.ResponseWriter, r *http.Request) (*database.Checklist, string, bool) {
+func (h *handler) loadChecklist(w http.ResponseWriter, r *http.Request) (*database.Checklist, string, bool) {
 	session, ok := requireUser(w, r)
 	if !ok {
 		return nil, "", false
@@ -186,15 +381,15 @@ func (h *handler) writeChecklist(w http.ResponseWriter, r *http.Request, checkli
 		users[i] = NewDiscordUser(user)
 	}
 
-	out := toolChecklist{
+	out := checklistDetail{
 		ID:            checklist.ID,
 		Token:         checklist.Token,
 		Title:         checklist.Title,
 		Public:        checklistIsPublic(checklist),
 		OnlyCheckedIn: checklist.OnlyCheckedIn,
 		CreatedAt:     checklist.CreatedAt,
-		People:        make([]toolChecklistPerson, 0, len(rows)),
-		Events:        toolsNonNil(h.checklistEventModels(ctx, checklist.Events)),
+		People:        make([]checklistEntry, 0, len(rows)),
+		Events:        nonNil(h.checklistEventModels(ctx, checklist.Events)),
 		Users:         users,
 		SyncError:     syncError,
 	}
@@ -204,12 +399,12 @@ func (h *handler) writeChecklist(w http.ResponseWriter, r *http.Request, checkli
 		if person.Received {
 			out.Received++
 		}
-		p := toolChecklistPerson{
+		p := checklistEntry{
 			Member:   person.Member,
 			Received: person.Received,
 			CheckIns: person.CheckIns,
 		}
-		p.Member.AvatarURL = toolsImageSize(p.Member.AvatarURL, 64)
+		p.Member.AvatarURL = avatarImageSize(p.Member.AvatarURL, 64)
 		if person.HasReceivedAt {
 			at := person.ReceivedAt
 			p.ReceivedAt = &at
@@ -225,8 +420,8 @@ func (h *handler) writeChecklist(w http.ResponseWriter, r *http.Request, checkli
 
 // WebChecklist returns the checklist. Like the old page and its polling, it first updates the people of events that
 // are still running.
-func (h *handler) WebChecklist(w http.ResponseWriter, r *http.Request) {
-	checklist, _, ok := h.webChecklist(w, r)
+func (h *handler) getChecklist(w http.ResponseWriter, r *http.Request) {
+	checklist, _, ok := h.loadChecklist(w, r)
 	if !ok {
 		return
 	}
@@ -234,7 +429,7 @@ func (h *handler) WebChecklist(w http.ResponseWriter, r *http.Request) {
 	h.writeChecklist(w, r, *checklist, syncErr)
 }
 
-func (h *handler) WebJoinChecklist(w http.ResponseWriter, r *http.Request) {
+func (h *handler) joinChecklist(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
 		return
@@ -253,12 +448,12 @@ func (h *handler) WebJoinChecklist(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to open the checklist", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toolChecklistSummary{ID: checklist.ID, Token: checklist.Token, Title: checklist.Title, CreatedAt: checklist.CreatedAt})
+	writeJSON(w, http.StatusOK, checklistSummary{ID: checklist.ID, Token: checklist.Token, Title: checklist.Title, CreatedAt: checklist.CreatedAt})
 }
 
 // WebChecklistToggle marks a person as received or not. When someone else marked them first, it answers 409 with who.
-func (h *handler) WebChecklistToggle(w http.ResponseWriter, r *http.Request) {
-	checklist, userID, ok := h.webChecklist(w, r)
+func (h *handler) toggleChecklistEntry(w http.ResponseWriter, r *http.Request) {
+	checklist, userID, ok := h.loadChecklist(w, r)
 	if !ok {
 		return
 	}
@@ -310,13 +505,13 @@ func (h *handler) WebChecklistToggle(w http.ResponseWriter, r *http.Request) {
 }
 
 // WebUpdateChecklist saves the name and whether only checked-in people count, then imports the people again.
-func (h *handler) WebUpdateChecklist(w http.ResponseWriter, r *http.Request) {
-	checklist, _, ok := h.webChecklist(w, r)
+func (h *handler) updateChecklist(w http.ResponseWriter, r *http.Request) {
+	checklist, _, ok := h.loadChecklist(w, r)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
-	var req toolChecklistSettings
+	var req checklistSettingsRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -332,17 +527,17 @@ func (h *handler) WebUpdateChecklist(w http.ResponseWriter, r *http.Request) {
 	h.writeRefreshedChecklist(w, r, checklist.ID)
 }
 
-func (h *handler) WebAddChecklistEvents(w http.ResponseWriter, r *http.Request) {
-	checklist, _, ok := h.webChecklist(w, r)
+func (h *handler) addChecklistEvents(w http.ResponseWriter, r *http.Request) {
+	checklist, _, ok := h.loadChecklist(w, r)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
-	var req toolEventsChange
+	var req eventsChangeRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	_, all := toolsEventInputs(req.Events, req.EventIDs)
+	_, all := eventInputs(req.Events, req.EventIDs)
 	if len(all) == 0 {
 		writeError(w, http.StatusBadRequest, "Add at least one event")
 		return
@@ -368,12 +563,12 @@ func (h *handler) WebAddChecklistEvents(w http.ResponseWriter, r *http.Request) 
 	h.writeRefreshedChecklist(w, r, checklist.ID)
 }
 
-func (h *handler) WebRemoveChecklistEvents(w http.ResponseWriter, r *http.Request) {
-	checklist, _, ok := h.webChecklist(w, r)
+func (h *handler) removeChecklistEvents(w http.ResponseWriter, r *http.Request) {
+	checklist, _, ok := h.loadChecklist(w, r)
 	if !ok {
 		return
 	}
-	var req toolEventsChange
+	var req eventsChangeRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}

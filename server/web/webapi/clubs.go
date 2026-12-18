@@ -2,8 +2,13 @@ package webapi
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"net/http"
 	"slices"
+	"time"
 
+	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/database"
 )
 
@@ -37,4 +42,231 @@ func (h *handler) userClubs(ctx context.Context, userID string, sort string) ([]
 	}
 
 	return trackerClubs, nil
+}
+
+type clubSummary struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatarUrl"`
+}
+
+type clubDetail struct {
+	Club
+	Pinned bool `json:"pinned"`
+}
+
+// webClubFromPath loads the club of the path, or answers 404/500 and returns false.
+func (h *handler) clubFromPath(w http.ResponseWriter, r *http.Request) (*database.ClubWithCreator, bool) {
+	club, err := h.DB.GetClub(r.Context(), r.PathValue("club_id"))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "Club not found")
+			return nil, false
+		}
+		writeServerError(w, r, "Failed to load the club", err)
+		return nil, false
+	}
+	return club, true
+}
+
+func (h *handler) listPinnedClubs(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+
+	pinned, err := h.DB.GetDiscordUserPinnedClubs(ctx, session.UserID)
+	if err != nil {
+		writeServerError(w, r, "Failed to load pinned clubs", err)
+		return
+	}
+
+	// People pin a handful of clubs, so loading them one by one is cheaper than loading all clubs.
+	clubs := make([]clubSummary, 0, len(pinned))
+	for _, clubID := range pinned {
+		club, err := h.DB.GetClub(ctx, clubID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			writeServerError(w, r, "Failed to load pinned clubs", err)
+			return
+		}
+		clubs = append(clubs, clubSummary{
+			ID:        club.Club.ID,
+			Name:      club.Club.Name,
+			AvatarURL: server.ImageURL(club.Club.AvatarURL, 48),
+		})
+	}
+	slices.SortFunc(clubs, func(a, b clubSummary) int {
+		return compareFold(a.Name, b.Name)
+	})
+	writeJSON(w, http.StatusOK, clubs)
+}
+
+// WebClubs lists all clubs, the pinned ones of the user first.
+func (h *handler) listClubs(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+
+	clubs, err := h.userClubs(r.Context(), session.UserID, r.URL.Query().Get("sort"))
+	if err != nil {
+		writeServerError(w, r, "Failed to load clubs", err)
+		return
+	}
+	if clubs == nil {
+		clubs = []ClubWithEvents{}
+	}
+	writeJSON(w, http.StatusOK, clubs)
+}
+
+func (h *handler) loadClubDetail(ctx context.Context, userID string, club database.ClubWithCreator) (clubDetail, error) {
+	pinned, err := h.DB.GetDiscordUserPinnedClubs(ctx, userID)
+	if err != nil {
+		return clubDetail{}, err
+	}
+	return clubDetail{
+		Club:   NewClub(club),
+		Pinned: slices.Contains(pinned, club.Club.ID),
+	}, nil
+}
+
+func (h *handler) getClub(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+
+	detail, err := h.loadClubDetail(r.Context(), session.UserID, *club)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the club", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+type updateClubRequest struct {
+	Pinned          *bool `json:"pinned"`
+	AutoEventImport *bool `json:"autoEventImport"`
+}
+
+// WebUpdateClub changes the pin of the user and the auto event import of a club. Fields left out stay as they are.
+func (h *handler) updateClub(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	var body updateClubRequest
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+
+	if body.Pinned != nil {
+		var err error
+		if *body.Pinned {
+			err = h.DB.AddDiscordUserPinnedClub(ctx, session.UserID, club.Club.ID)
+		} else {
+			err = h.DB.RemoveDiscordUserPinnedClub(ctx, session.UserID, club.Club.ID)
+		}
+		if err != nil {
+			writeServerError(w, r, "Failed to pin the club", err)
+			return
+		}
+	}
+
+	if body.AutoEventImport != nil {
+		// The verification channel is set elsewhere, so it is kept.
+		if err := h.DB.UpdateClub(ctx, club.Club.ID, *body.AutoEventImport, club.Club.ClubVerificationChannelID); err != nil {
+			writeServerError(w, r, "Failed to save the club settings", err)
+			return
+		}
+	}
+
+	h.writeClubDetail(w, r, session.UserID)
+}
+
+func (h *handler) writeClubDetail(w http.ResponseWriter, r *http.Request, userID string) {
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	detail, err := h.loadClubDetail(r.Context(), userID, *club)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the club", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+// WebRefreshClub imports the club and its active events from Campfire again.
+func (h *handler) refreshClub(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+
+	// The import goes on when the browser stops waiting, so it isn't left half done.
+	if err := h.ImportActiveClubEvents(context.WithoutCancel(r.Context()), club.Club.ID); err != nil {
+		writeServerError(w, r, "Failed to refresh the club", err)
+		return
+	}
+	h.writeClubDetail(w, r, session.UserID)
+}
+
+type clubOverview struct {
+	Totals totals  `json:"totals"`
+	Events []Event `json:"events"`
+}
+
+// WebClubOverview has the totals and all events of a club, newest first.
+func (h *handler) getClubOverview(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	clubID := club.Club.ID
+
+	events, err := h.DB.GetTopEventsByClub(ctx, clubID, time.Time{}, time.Time{}, false, "", "", "time", -1)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the events", err)
+		return
+	}
+	totalAccepted, totalCheckIns, err := h.DB.GetClubTotalCheckInsAccepted(ctx, clubID, time.Time{}, time.Time{}, false, "", "")
+	if err != nil {
+		writeServerError(w, r, "Failed to load the club totals", err)
+		return
+	}
+
+	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
+	trackerEvents := make([]Event, len(events))
+	for i, event := range events {
+		trackerEvents[i] = NewEventWithCheckIns(event, 64, clubAvatarURL)
+		// Lists don't show the description, and it makes up most of the size.
+		trackerEvents[i].Details = ""
+	}
+
+	writeJSON(w, http.StatusOK, clubOverview{
+		Totals: newTotals(len(events), totalAccepted, totalCheckIns),
+		Events: trackerEvents,
+	})
 }

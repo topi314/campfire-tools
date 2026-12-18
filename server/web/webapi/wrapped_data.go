@@ -268,7 +268,7 @@ func (h *handler) wrappedMusicTracks() []WrappedTrack {
 	for _, file := range h.wrappedMusicFiles() {
 		tracks = append(tracks, WrappedTrack{
 			Name: strings.TrimSuffix(file, filepath.Ext(file)),
-			URL:  webWrappedMusicPath + url.PathEscape(file),
+			URL:  wrappedMusicPath + url.PathEscape(file),
 		})
 	}
 	return tracks

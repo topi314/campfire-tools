@@ -5,13 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
+	"github.com/topi314/campfire-tools/internal/xtime"
 	"github.com/topi314/campfire-tools/server"
 )
 
@@ -309,10 +310,205 @@ func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from 
 	}, nil
 }
 
-func (h *handler) getEventCategory(eventName string) string {
-	category := eventcategory.FromName(eventName)
-	if category == eventcategory.Other && h.Cfg.WarnUnknownEventCategories {
-		slog.Warn("Unknown event category", slog.String("event_name", eventName))
+type statsMonth struct {
+	Month    string `json:"month"` // YYYY-MM
+	Events   int    `json:"events"`
+	Accepted int    `json:"accepted"`
+	CheckIns int    `json:"checkIns"`
+}
+
+type clubStats struct {
+	Categories []EventCategory `json:"categories"`
+	Total      EventCategory   `json:"total"`
+	Months     []statsMonth    `json:"months"`
+}
+
+// WebClubStats has the event categories and the check-ins per month of a club, for the events of the filter.
+func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
 	}
-	return category
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	clubID := club.Club.ID
+	filter := parseEventsFilter(r.URL.Query())
+
+	categories, err := h.calculateEventCategories(ctx, clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category, "check-ins", false)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the event categories", err)
+		return
+	}
+	// The last row is the total, which the website shows apart.
+	rows := categories.Categories
+	total := rows[len(rows)-1]
+	rows = rows[:len(rows)-1]
+
+	events, err := h.DB.GetTopEventsByClub(ctx, clubID, filter.From, filter.To, filter.OnlyCA, filter.Creator, filter.Category, "time-asc", -1)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the events", err)
+		return
+	}
+	months := make([]statsMonth, 0)
+	for _, event := range events {
+		month := event.Time.UTC().Format("2006-01")
+		if len(months) == 0 || months[len(months)-1].Month != month {
+			months = append(months, statsMonth{Month: month})
+		}
+		last := &months[len(months)-1]
+		last.Events++
+		last.Accepted += event.Accepted
+		last.CheckIns += event.CheckIns
+	}
+
+	writeJSON(w, http.StatusOK, clubStats{
+		Categories: rows,
+		Total:      total,
+		Months:     months,
+	})
+}
+
+type digitalCodeMonth struct {
+	Date              time.Time `json:"date"`
+	CheckIns          int       `json:"checkIns"`
+	PredictedCheckIns *int      `json:"predictedCheckIns"`
+	Codes             int       `json:"codes"`
+	PredictedCodes    *int      `json:"predictedCodes"`
+	NoteMark          int       `json:"noteMark"`
+}
+
+type digitalCodeNote struct {
+	Mark int    `json:"mark"`
+	Text string `json:"text"`
+}
+
+type digitalCodes struct {
+	Months []digitalCodeMonth `json:"months"`
+	Notes  []digitalCodeNote  `json:"notes"`
+}
+
+// WebClubDigitalCodes has the digital codes per month with predictions. They don't depend on the events filter.
+func (h *handler) getClubDigitalCodes(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+
+	codes, err := h.calculateDigitalCodes(r.Context(), club.Club.ID, false)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the digital codes", err)
+		return
+	}
+
+	result := digitalCodes{
+		Months: make([]digitalCodeMonth, len(codes.Months)),
+		Notes:  make([]digitalCodeNote, len(codes.Notes)),
+	}
+	for i, month := range codes.Months {
+		m := digitalCodeMonth{
+			Date:     month.Date,
+			CheckIns: month.CheckIns,
+			Codes:    month.Codes,
+			NoteMark: month.NoteMark,
+		}
+		if month.ShowPredicted {
+			m.PredictedCheckIns = &month.PredictedCheckIns
+			m.PredictedCodes = &month.PredictedCodes
+		}
+		result.Months[i] = m
+	}
+	for i, note := range codes.Notes {
+		result.Notes[i] = digitalCodeNote{Mark: note.Mark, Text: note.Text}
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+type leagueGoal struct {
+	Name       string  `json:"name"`
+	Goal       int     `json:"goal"`
+	Progress   float64 `json:"progress"`
+	Projection bool    `json:"projection"`
+}
+
+type biggestEvent struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	CoverPhotoURL string  `json:"coverPhotoUrl"`
+	Accepted      int     `json:"accepted"`
+	CheckIns      int     `json:"checkIns"`
+	CheckInRate   float64 `json:"checkInRate"`
+}
+
+type leagueGoals struct {
+	Quarter            string        `json:"quarter"`
+	Goals              []leagueGoal  `json:"goals"`
+	TotalCheckIns      int           `json:"totalCheckIns"`
+	ProjectedCheckIns  int           `json:"projectedCheckIns"`
+	Days               int           `json:"days"`
+	DaysElapsed        int           `json:"daysElapsed"`
+	DaysRemaining      int           `json:"daysRemaining"`
+	DaysElapsedPercent float64       `json:"daysElapsedPercent"`
+	BiggestEvent       *biggestEvent `json:"biggestEvent"`
+	// MinBiggestEventCheckIns is what the biggest event needs for Great League and above.
+	MinBiggestEventCheckIns int `json:"minBiggestEventCheckIns"`
+}
+
+// WebClubLeagueGoals has the old league goals of a quarter. Like before, they only count CA events, and follow the
+// creator and category of the filter.
+func (h *handler) getClubLeagueGoals(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	filter := parseEventsFilter(query)
+
+	quarter := query.Get("quarter")
+	if quarter == "" {
+		// Without a quarter the current one counts, which is the first in the list.
+		if quarters := xtime.GetQuarters(); len(quarters) > 0 {
+			quarter = quarters[0].Value
+		}
+	}
+	from, to := xtime.GetRangeFromQuarter(quarter)
+
+	goals, err := h.calculateLeagueGoals(r.Context(), club.Club.ID, from, to, filter.Creator, filter.Category, quarter, false)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the league goals", err)
+		return
+	}
+
+	result := leagueGoals{
+		Quarter:                 quarter,
+		Goals:                   make([]leagueGoal, len(goals.Goals)),
+		TotalCheckIns:           goals.TotalCheckIns,
+		ProjectedCheckIns:       goals.ProjectedCheckIns,
+		Days:                    goals.Days,
+		DaysElapsed:             goals.DaysElapsed,
+		DaysRemaining:           goals.DaysRemaining,
+		DaysElapsedPercent:      goals.DaysElapsedPercent,
+		MinBiggestEventCheckIns: 20,
+	}
+	for i, goal := range goals.Goals {
+		result.Goals[i] = leagueGoal{Name: goal.Name, Goal: goal.Goal, Progress: goal.Progress, Projection: goal.Projection}
+	}
+	if event := goals.BiggestEvent; event != nil {
+		result.BiggestEvent = &biggestEvent{
+			ID:            event.ID,
+			Name:          event.Name,
+			CoverPhotoURL: event.CoverPhotoURL,
+			Accepted:      event.Accepted,
+			CheckIns:      event.CheckIns,
+			CheckInRate:   event.CheckInRate,
+		}
+	}
+	writeJSON(w, http.StatusOK, result)
 }

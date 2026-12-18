@@ -15,7 +15,7 @@ const selected = defineModel<string[]>({ default: () => [] });
 
 const { data, status, error, refresh } = await useAsyncData(
   () => `tool-club-events-${props.clubId}`,
-  () => api<ToolClubEvents>(`/tools/clubs/${props.clubId}/events`),
+  () => api<ToolClubEvents>(`/clubs/${props.clubId}/event-options`),
   { lazy: true },
 );
 

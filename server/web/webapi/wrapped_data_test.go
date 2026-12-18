@@ -229,7 +229,7 @@ func TestWrappedMusicFolder(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/web/wrapped/music/{name}", h.WebWrappedMusic)
+	mux.HandleFunc("GET /api/web/wrapped/music/{name}", h.getWrappedMusic)
 	get := func(url string) (int, string) {
 		rec := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, url, nil)

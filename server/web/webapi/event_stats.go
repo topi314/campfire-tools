@@ -2,6 +2,7 @@ package webapi
 
 import (
 	"fmt"
+	"net/http"
 	"sort"
 
 	"github.com/topi314/campfire-tools/server/database"
@@ -9,7 +10,7 @@ import (
 
 // buildEventStats fills the combined, per-club and "who checked in where"
 // sections of vars from the aggregated (club, live event, member) RSVP rows.
-func buildEventStats(vars *EventStatsVars, event ConfiguredEvent, selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP) {
+func buildEventStats(vars *EventStats, event ConfiguredEvent, selectedClubs []ClubOption, rsvps []database.LiveEventMemberRSVP) {
 	// Member view models are built once and shared across all sections. The
 	// combined/where sections use a club-agnostic member URL.
 	memberModels := make(map[string]Member)
@@ -45,7 +46,7 @@ func buildEventStats(vars *EventStatsVars, event ConfiguredEvent, selectedClubs 
 // buildClubStats computes the per-day, overall and attended-all metrics for a
 // single scope (a club subset or the whole combined set). anchorPrefix keeps
 // the collapsible list anchor IDs unique across scopes.
-func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) ClubStats {
+func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsvps []database.LiveEventMemberRSVP, memberModels map[string]Member) EventStatsClub {
 	// byLiveEvent: live event ID -> member ID -> best status rank.
 	byLiveEvent := make(map[string]map[string]int)
 	for _, rsvp := range rsvps {
@@ -59,7 +60,7 @@ func buildClubStats(anchorPrefix string, name string, event ConfiguredEvent, rsv
 		}
 	}
 
-	stats := ClubStats{Name: name}
+	stats := EventStatsClub{Name: name}
 
 	overallCheckIn := make(map[string]bool)
 	overallAccepted := make(map[string]bool)
@@ -191,4 +192,185 @@ func keys(m map[string]bool) []string {
 		s = append(s, k)
 	}
 	return s
+}
+
+// EventStats is the view model for the /tracker/event-stats page.
+type EventStats struct {
+	User             DiscordUser      `json:"user"`
+	Clubs            []ClubOption     `json:"clubs"`
+	SelectedClubIDs  []string         `json:"selectedClubIds"`
+	Events           []EventOption    `json:"events"`
+	SelectedEventKey string           `json:"selectedEventKey"`
+	EventName        string           `json:"eventName"`
+	HasResults       bool             `json:"hasResults"`
+	MultiClub        bool             `json:"multiClub"`
+	ClubNames        []string         `json:"clubNames"`
+	Combined         EventStatsClub   `json:"combined"`
+	PerClub          []EventStatsClub `json:"perClub"`
+	Where            []WhereRow       `json:"where"`
+	Errors           []string         `json:"errors"`
+}
+
+// ClubOption is one selectable club in the club checkbox list.
+type ClubOption struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Selected bool   `json:"selected"`
+}
+
+// EventOption is one selectable event in the event dropdown.
+type EventOption struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Selected bool   `json:"selected"`
+}
+
+// EventStatsClub holds the full per-day / overall / attended-all breakdown for one
+// scope (either a single club or the combined union across clubs).
+type EventStatsClub struct {
+	ClubID      string      `json:"clubId"`
+	Name        string      `json:"name"`
+	Days        []DayStat   `json:"days"`
+	Overall     DayStat     `json:"overall"`
+	AttendedAll MetricGroup `json:"attendedAll"`
+}
+
+// DayStat holds the check-in and accepted breakdown for a single day (one
+// Campfire live event) of the selected event.
+type DayStat struct {
+	Label    string      `json:"label"`
+	CheckIns MetricGroup `json:"checkIns"`
+	Accepted MetricGroup `json:"accepted"`
+}
+
+// MetricGroup is a single stat: a count plus the members behind it and an
+// anchor ID linking to the rendered member list.
+type MetricGroup struct {
+	AnchorID string   `json:"anchorId"`
+	Title    string   `json:"title"`
+	Count    int      `json:"count"`
+	Members  []Member `json:"members"`
+}
+
+// WhereRow is one member's cross-club check-in row for the "who checked in
+// where" matrix. CheckedIn is aligned with EventStats.ClubNames order.
+type WhereRow struct {
+	Member    Member `json:"member"`
+	CheckedIn []bool `json:"checkedIn"`
+	ClubCount int    `json:"clubCount"`
+	MultiClub bool   `json:"multiClub"`
+}
+
+type eventStatsEvent struct {
+	Key  string   `json:"key"`
+	Name string   `json:"name"`
+	Days []string `json:"days"`
+}
+
+type eventStatsResult struct {
+	EventName string           `json:"eventName"`
+	MultiClub bool             `json:"multiClub"`
+	ClubNames []string         `json:"clubNames"`
+	Combined  EventStatsClub   `json:"combined"`
+	PerClub   []EventStatsClub `json:"perClub"`
+	Where     []WhereRow       `json:"where"`
+}
+
+type eventStatsResponse struct {
+	Events []eventStatsEvent `json:"events"`
+	Clubs  []clubSummary     `json:"clubs"`
+	Result *eventStatsResult `json:"result"`
+	Errors []string          `json:"errors"`
+}
+
+// WebEventStats compares the check-ins of clubs at a big multi-day event (see event_stats_config.go). The query has
+// the event key (event) and the club IDs (club, repeated).
+func (h *handler) getEventStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	ctx := r.Context()
+	query := r.URL.Query()
+
+	eventKey := query.Get("event")
+	seen := make(map[string]bool)
+	var clubIDs []string
+	for _, id := range query["club"] {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		clubIDs = append(clubIDs, id)
+	}
+
+	clubRefs, err := h.DB.GetClubOptions(ctx)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the clubs", err)
+		return
+	}
+
+	result := eventStatsResponse{
+		Events: make([]eventStatsEvent, len(ConfiguredEvents)),
+		Clubs:  make([]clubSummary, len(clubRefs)),
+		Errors: []string{},
+	}
+	for i, event := range ConfiguredEvents {
+		days := make([]string, len(event.Days))
+		for j, day := range event.Days {
+			days[j] = day.Label
+		}
+		result.Events[i] = eventStatsEvent{Key: event.Key, Name: event.Name, Days: days}
+	}
+	for i, club := range clubRefs {
+		result.Clubs[i] = clubSummary{ID: club.ID, Name: club.Name}
+	}
+
+	if eventKey == "" || len(clubIDs) == 0 {
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+
+	event, found := findConfiguredEvent(eventKey)
+	if !found {
+		result.Errors = append(result.Errors, "Unknown event selected.")
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+	liveEventIDs := event.LiveEventIDs()
+	if len(liveEventIDs) == 0 {
+		result.Errors = append(result.Errors, "This event has no live event IDs configured yet.")
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+
+	// Selected clubs in the order of the club list, so the tables keep their order.
+	vars := EventStats{SelectedEventKey: eventKey}
+	var selectedClubs []ClubOption
+	for _, club := range clubRefs {
+		if seen[club.ID] {
+			selectedClubs = append(selectedClubs, ClubOption{ID: club.ID, Name: club.Name, Selected: true})
+			vars.ClubNames = append(vars.ClubNames, club.Name)
+		}
+	}
+	if len(selectedClubs) == 0 {
+		writeJSON(w, http.StatusOK, result)
+		return
+	}
+
+	rsvps, err := h.DB.GetLiveEventRSVPs(ctx, clubIDs, liveEventIDs)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the event stats", err)
+		return
+	}
+	buildEventStats(&vars, event, selectedClubs, rsvps)
+
+	result.Result = &eventStatsResult{
+		EventName: vars.EventName,
+		MultiClub: vars.MultiClub,
+		ClubNames: vars.ClubNames,
+		Combined:  vars.Combined,
+		PerClub:   vars.PerClub,
+		Where:     vars.Where,
+	}
+	writeJSON(w, http.StatusOK, result)
 }
