@@ -55,7 +55,7 @@ async function next() {
       </div>
 
       <template v-if="code">
-        <RewardsQrCode :key="code.id" :src="code.qrurl" size="lg" />
+        <RewardsQrCode :key="code.id" :src="code.qrUrl" size="lg" />
 
         <div class="flex flex-col items-center gap-2">
           <p class="text-xs font-medium uppercase tracking-wider text-dimmed">Code</p>

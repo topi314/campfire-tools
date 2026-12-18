@@ -25,7 +25,7 @@ func NewRewardCode(code database.RewardCode, importedBy database.DiscordUser, re
 	return RewardCode{
 		ID:           code.ID,
 		Code:         code.Code,
-		QRURL:        fmt.Sprintf("/tracker/rewards/%d/codes/%d/qr", code.RewardID, code.ID),
+		QRURL:        fmt.Sprintf("/api/web/rewards/%d/codes/%d/qr", code.RewardID, code.ID),
 		ImportedAt:   code.ImportedAt,
 		ImportedBy:   NewDiscordUser(importedBy),
 		RedeemCode:   code.RedeemCode,
@@ -38,7 +38,7 @@ func NewRewardCode(code database.RewardCode, importedBy database.DiscordUser, re
 type RewardCode struct {
 	ID           int          `json:"id"`
 	Code         string       `json:"code"`
-	QRURL        string       `json:"qrurl"`
+	QRURL        string       `json:"qrUrl"`
 	ImportedAt   time.Time    `json:"importedAt"`
 	ImportedBy   DiscordUser  `json:"importedBy"`
 	RedeemCode   string       `json:"redeemCode"`

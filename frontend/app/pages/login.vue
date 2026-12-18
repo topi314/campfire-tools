@@ -17,7 +17,7 @@ watchEffect(() => {
 
 <template>
   <UCard class="w-full max-w-sm" :ui="{ body: 'flex flex-col items-center gap-5 text-center sm:p-8' }">
-    <img src="/campfire-tools-mini.png" alt="" class="size-14 rounded-xl" />
+    <img src="/favicon.svg" alt="" class="size-14" />
     <div>
       <h1 class="text-xl font-semibold">Log in to Campfire Tools</h1>
       <p class="mt-1 text-sm text-muted">The tracker is for members of the supported Discord servers.</p>

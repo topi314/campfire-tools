@@ -72,7 +72,7 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
     >
       <template #header="{ collapsed: isCollapsed }">
         <NuxtLink to="/" class="flex items-center gap-2 min-w-0">
-          <img src="/campfire-tools-mini.png" alt="" class="size-7 shrink-0 rounded-md" />
+          <img src="/favicon.svg" alt="" class="size-7 shrink-0" />
           <span v-if="!isCollapsed" class="font-semibold truncate">Campfire Tools</span>
         </NuxtLink>
       </template>

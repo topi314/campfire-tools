@@ -23,9 +23,6 @@ func Routes(srv *server.Server) http.Handler {
 	mux.HandleFunc("GET /tracker/login", h.Login)
 	mux.HandleFunc("GET /tracker/login/callback", h.LoginCallback)
 
-	// The QR codes of rewards are pictures, the website shows them with an <img>.
-	mux.Handle("GET /tracker/rewards/{id}/codes/{code_id}/qr", middlewares.Cache(http.HandlerFunc(h.TrackerRewardCodeQR)))
-
 	// The public API, with API tokens. The API of the website under /api/web/ is more specific and stays here.
 	mux.Handle("/api/", api.Handler(srv))
 

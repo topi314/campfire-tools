@@ -19,8 +19,8 @@ export interface Reward {
 export interface RewardCode {
   id: number;
   code: string;
-  // qrurl is the QR code image of the reward link.
-  qrurl: string;
+  // qrUrl is the QR code image of the reward link.
+  qrUrl: string;
   importedAt: string;
   importedBy: RewardUser;
   redeemCode: string;

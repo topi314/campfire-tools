@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/topi314/campfire-tools/internal/middlewares"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/models"
 	"github.com/topi314/campfire-tools/server/web/rewards"
@@ -26,6 +27,8 @@ func (h *handler) rewardWebRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/web/rewards/{id}/codes/{code_id}/mark-used", h.WebRewardCodeMarkUsed)
 	mux.HandleFunc("POST /api/web/rewards/{id}/codes/{code_id}/mark-unused", h.WebRewardCodeMarkUnused)
 	mux.HandleFunc("DELETE /api/web/rewards/{id}/codes/{code_id}", h.WebDeleteRewardCode)
+	// The QR code is a picture, the website shows it with an <img>.
+	mux.Handle("GET /api/web/rewards/{id}/codes/{code_id}/qr", middlewares.Cache(http.HandlerFunc(h.WebRewardCodeQR)))
 
 	// The redeem page is public. The rewards site answers the same route.
 	mux.HandleFunc("GET /api/web/redeem", rewards.RedeemAPI(h.DB))

@@ -9,7 +9,7 @@ defineProps<{ code: RewardCode }>();
   <UModal title="Reward code" :description="code.redeemedAt ? 'This code is handed out already.' : 'Let them scan the QR code, or send them the reward link.'">
     <template #body>
       <div class="flex flex-col items-center gap-4">
-        <RewardsQrCode :src="code.qrurl" />
+        <RewardsQrCode :src="code.qrUrl" />
         <div class="flex items-center gap-2">
           <span class="font-mono text-lg font-semibold tracking-wide break-all">{{ code.code }}</span>
           <CopyButton :value="code.code" />

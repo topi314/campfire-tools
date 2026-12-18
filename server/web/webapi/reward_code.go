@@ -13,7 +13,7 @@ import (
 	"github.com/topi314/campfire-tools/server/web/models"
 )
 
-func (h *handler) TrackerRewardCodeQR(w http.ResponseWriter, r *http.Request) {
+func (h *handler) WebRewardCodeQR(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	session := auth.GetSession(r)
 

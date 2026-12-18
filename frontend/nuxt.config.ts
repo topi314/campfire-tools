@@ -54,7 +54,11 @@ export default defineNuxtConfig({
         { property: "og:title", content: "Campfire Tools" },
         { property: "og:image", content: "/campfire-tools-mini.png" },
       ],
-      link: [{ rel: "icon", type: "image/png", href: "/favicon.png" }],
+      link: [
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+        { rel: "icon", type: "image/png", sizes: "64x64", href: "/favicon.png" },
+        { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
+      ],
     },
   },
   vite: {
