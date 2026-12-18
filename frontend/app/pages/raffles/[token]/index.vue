@@ -62,13 +62,9 @@ async function act(winner: Pick<Winner, "id" | "displayName">, action: "confirm"
 }
 
 const rerunning = ref(false);
+// Drawing again replaces the winners who aren't confirmed; confirmed ones stay. It's what people do on the spot, so
+// it doesn't ask first.
 async function rerun() {
-  const ok = await confirm({
-    title: "Draw again?",
-    description: "Winners who aren't confirmed are replaced by new ones. Confirmed winners stay and move to the earlier winners.",
-    confirmLabel: "Draw again",
-  });
-  if (!ok) return;
   rerunning.value = true;
   try {
     applyLive(await api<RaffleLive>(`/raffles/${token.value}/draw`, { method: "POST" }));
@@ -105,7 +101,9 @@ const backTo = computed(() => (clubId.value ? `/clubs/${clubId.value}/raffle` : 
       </UTooltip>
       <UButton label="Edit" icon="i-lucide-pencil" color="neutral" variant="outline" size="sm" class="hidden sm:inline-flex" @click="editing = true" />
       <UButton icon="i-lucide-pencil" color="neutral" variant="outline" size="sm" class="sm:hidden" aria-label="Edit" @click="editing = true" />
-      <UButton label="Draw again" icon="i-lucide-refresh-cw" size="sm" :loading="rerunning" @click="rerun" />
+      <UTooltip text="Replaces the winners who aren't confirmed. Confirmed winners stay.">
+        <UButton label="Draw again" icon="i-lucide-refresh-cw" size="sm" :loading="rerunning" @click="rerun" />
+      </UTooltip>
     </template>
 
     <div v-if="status === 'pending' && !raffle" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
