@@ -23,8 +23,6 @@ func Routes(srv *server.Server) http.Handler {
 	fs := staticFiles(http.FileServer(h.StaticFS), srv.Reloader.CacheMiddleware)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", h.Index)
-
 	mux.HandleFunc("GET /tracker", h.TrackerIndex)
 
 	mux.HandleFunc("GET /admin", h.Admin)
@@ -159,9 +157,10 @@ func Routes(srv *server.Server) http.Handler {
 
 	mux.Handle(server.ReloadRoute, srv.Reloader.Handler())
 
-	mux.HandleFunc("/", h.NotFound)
+	h.webRoutes(mux)
+	mux.Handle("/", websiteHandler())
 
-	return middlewares.CORS(h.auth(h.apiAuth(mux)))
+	return middlewares.CORS(h.auth(h.sameOrigin(h.apiAuth(mux))))
 }
 
 // staticFiles caches static files, except for the Wrapped scripts: they import each other without a version

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/disgoorg/disgo/discord"
-	"golang.org/x/oauth2"
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
@@ -96,23 +95,6 @@ func (h *handler) forceLogin(w http.ResponseWriter, r *http.Request) {
 		RawQuery: url.Values{"rd": {r.URL.Path}}.Encode(),
 	}
 	http.Redirect(w, r, u.String(), http.StatusFound)
-}
-
-func (h *handler) LoginOld(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	redirect := query.Get("rd")
-	if redirect == "" {
-		redirect = "/tracker"
-	}
-
-	state := h.Auth.NewState(redirect)
-
-	scopes := strings.Join(h.Auth.Config().Scopes, " ")
-	opts := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("scope", scopes)}
-
-	expiration := time.Now().Add(auth.MaxLoginFlowDuration)
-	addOauthCookie(w, state, expiration)
-	http.Redirect(w, r, h.Auth.Config().AuthCodeURL(state, opts...), http.StatusTemporaryRedirect)
 }
 
 func (h *handler) LoginCallback(w http.ResponseWriter, r *http.Request) {

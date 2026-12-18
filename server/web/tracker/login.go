@@ -1,7 +1,6 @@
 package tracker
 
 import (
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -11,18 +10,9 @@ import (
 	"github.com/topi314/campfire-tools/server/auth"
 )
 
-type TrackerLoginVars struct {
-	LoginURL string
-}
-
+// Login sends the visitor to Discord. The callback stays at /tracker/login/callback, which is registered with Discord.
 func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	query := r.URL.Query()
-
-	redirect := query.Get("rd")
-	if redirect == "" {
-		redirect = "/tracker"
-	}
+	redirect := localRedirect(r.URL.Query().Get("rd"), "/")
 
 	state := h.Auth.NewState(redirect)
 
@@ -31,10 +21,5 @@ func (h *handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	expiration := time.Now().Add(auth.MaxLoginFlowDuration)
 	addOauthCookie(w, state, expiration)
-
-	if err := h.Templates().ExecuteTemplate(w, "tracker_login.gohtml", TrackerLoginVars{
-		LoginURL: h.Auth.Config().AuthCodeURL(state, opts...),
-	}); err != nil {
-		slog.ErrorContext(ctx, "Failed to render index template", slog.String("err", err.Error()))
-	}
+	http.Redirect(w, r, h.Auth.Config().AuthCodeURL(state, opts...), http.StatusFound)
 }

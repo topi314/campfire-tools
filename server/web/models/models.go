@@ -42,21 +42,21 @@ func NewClub(club database.ClubWithCreator) Club {
 }
 
 type Club struct {
-	ID                           string
-	Name                         string
-	AvatarURL                    string
-	Creator                      Member
-	CreatedByCommunityAmbassador bool
-	AutoEventImport              bool
-	LastAutoEventImportedAt      time.Time
+	ID                           string    `json:"id"`
+	Name                         string    `json:"name"`
+	AvatarURL                    string    `json:"avatarUrl"`
+	Creator                      Member    `json:"creator"`
+	CreatedByCommunityAmbassador bool      `json:"createdByCommunityAmbassador"`
+	AutoEventImport              bool      `json:"autoEventImport"`
+	LastAutoEventImportedAt      time.Time `json:"lastAutoEventImportedAt"`
 	// UnavailableAt is set when Campfire no longer returns the club; auto import skips it.
-	UnavailableAt                *time.Time
-	ImportedAt                   time.Time
-	URL                          string
-	Address                      string
-	Location                     string
-	MapURL                       string
-	Members                      int
+	UnavailableAt *time.Time `json:"unavailableAt"`
+	ImportedAt    time.Time  `json:"importedAt"`
+	URL           string     `json:"-"`
+	Address       string     `json:"address"`
+	Location      string     `json:"location"`
+	MapURL        string     `json:"mapUrl"`
+	Members       int        `json:"members"`
 }
 
 func NewClubWithEvents(club database.ClubWithEvents) ClubWithEvents {
@@ -76,8 +76,8 @@ func NewPinnedClubWithEvents(club database.ClubWithEvents) ClubWithEvents {
 
 type ClubWithEvents struct {
 	Club
-	Events int
-	Pinned bool
+	Events int  `json:"events"`
+	Pinned bool `json:"pinned"`
 }
 
 func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
@@ -120,27 +120,27 @@ func NewEventWithCreator(event database.EventWithCreator, clubAvatarURL string) 
 }
 
 type Event struct {
-	ID                           string
-	Name                         string
-	URL                          string
-	CoverPhotoURL                string
-	ClubAvatarURL                string
-	Details                      string
-	Address                      string
-	Location                     string
-	MapURL                       string
-	Time                         time.Time
-	EndTime                      time.Time
-	Finished                     bool
-	DiscordInterested            int
-	CampfireLiveEventID          string
-	CampfireLiveEventName        string
-	Category                     string
-	Creator                      Member
-	CreatedByCommunityAmbassador bool
-	ImportedAt                   time.Time
-	Accepted                     int
-	CheckIns                     int
+	ID                           string    `json:"id"`
+	Name                         string    `json:"name"`
+	URL                          string    `json:"-"`
+	CoverPhotoURL                string    `json:"coverPhotoUrl"`
+	ClubAvatarURL                string    `json:"clubAvatarUrl"`
+	Details                      string    `json:"details"`
+	Address                      string    `json:"address"`
+	Location                     string    `json:"location"`
+	MapURL                       string    `json:"mapUrl"`
+	Time                         time.Time `json:"time"`
+	EndTime                      time.Time `json:"endTime"`
+	Finished                     bool      `json:"finished"`
+	DiscordInterested            int       `json:"discordInterested"`
+	CampfireLiveEventID          string    `json:"campfireLiveEventId"`
+	CampfireLiveEventName        string    `json:"campfireLiveEventName"`
+	Category                     string    `json:"category"`
+	Creator                      Member    `json:"creator"`
+	CreatedByCommunityAmbassador bool      `json:"createdByCommunityAmbassador"`
+	ImportedAt                   time.Time `json:"importedAt"`
+	Accepted                     int       `json:"accepted"`
+	CheckIns                     int       `json:"checkIns"`
 }
 
 func (e Event) Status() string {
@@ -166,17 +166,17 @@ func (e Event) StatusClass() string {
 }
 
 type EventCategories struct {
-	Open       bool
-	Categories []EventCategory
+	Open       bool            `json:"open"`
+	Categories []EventCategory `json:"categories"`
 }
 
 type EventCategory struct {
-	Name             string
-	Events           int
-	Accepted         int
-	CheckIns         int
-	CheckInRate      float64
-	TotalCheckInRate float64
+	Name             string  `json:"name"`
+	Events           int     `json:"events"`
+	Accepted         int     `json:"accepted"`
+	CheckIns         int     `json:"checkIns"`
+	CheckInRate      float64 `json:"checkInRate"`
+	TotalCheckInRate float64 `json:"totalCheckInRate"`
 }
 
 func GetDisplayName(displayName string, username string) string {
@@ -198,7 +198,7 @@ func NewMemberWithCheckIns(member database.MemberWithCheckIns, clubID string, ic
 
 type MemberWithCheckIns struct {
 	Member
-	CheckIns int
+	CheckIns int `json:"checkIns"`
 }
 
 func NewMember(member database.Member, clubID string, iconSize int) Member {
@@ -289,27 +289,27 @@ func NewImportedMember(member database.Member, iconSize int) Member {
 
 type ImportedMember struct {
 	Member
-	ImportedAt time.Time
+	ImportedAt time.Time `json:"importedAt"`
 }
 
 type Member struct {
-	ID                    string
-	Username              string
-	DisplayName           string
-	AvatarURL             string
-	IsCommunityAmbassador bool
-	URL                   string
-	ProfileURL            string
+	ID                    string `json:"id"`
+	Username              string `json:"username"`
+	DisplayName           string `json:"displayName"`
+	AvatarURL             string `json:"avatarUrl"`
+	IsCommunityAmbassador bool   `json:"isCommunityAmbassador"`
+	URL                   string `json:"-"`
+	ProfileURL            string `json:"-"`
 }
 
 type Badge struct {
-	Alias     string
-	BadgeType string
+	Alias     string `json:"alias"`
+	BadgeType string `json:"badgeType"`
 }
 
 type ClubMemberEvents struct {
-	Club   Club
-	Events []Event
+	Club   Club    `json:"club"`
+	Events []Event `json:"events"`
 }
 
 func GroupEventsByClub(rows []database.EventWithClub, iconSize int) []ClubMemberEvents {
@@ -345,9 +345,9 @@ func NewTopMember(member database.TopMember, clubID string, size int) TopMember 
 
 type TopMember struct {
 	Member
-	Accepted    int
-	CheckIns    int
-	CheckInRate float64
+	Accepted    int     `json:"accepted"`
+	CheckIns    int     `json:"checkIns"`
+	CheckInRate float64 `json:"checkInRate"`
 }
 
 func NewTopEvent(event database.EventWithCheckIns, iconSize int, clubAvatarURL string) TopEvent {
@@ -361,9 +361,9 @@ func NewTopEvent(event database.EventWithCheckIns, iconSize int, clubAvatarURL s
 
 type TopEvent struct {
 	Event
-	Accepted    int
-	CheckIns    int
-	CheckInRate float64
+	Accepted    int     `json:"accepted"`
+	CheckIns    int     `json:"checkIns"`
+	CheckInRate float64 `json:"checkInRate"`
 }
 
 func NewRaffle(raffle database.Raffle) Raffle {
@@ -381,15 +381,15 @@ func NewRaffle(raffle database.Raffle) Raffle {
 }
 
 type Raffle struct {
-	ID            int
-	Title         string
-	UserID        string
-	Events        []string
-	WinnerCount   int
-	OnlyCheckedIn bool
-	SingleEntry   bool
-	CreatedAt     time.Time
-	URL           string
+	ID            int       `json:"id"`
+	Title         string    `json:"title"`
+	UserID        string    `json:"userId"`
+	Events        []string  `json:"events"`
+	WinnerCount   int       `json:"winnerCount"`
+	OnlyCheckedIn bool      `json:"onlyCheckedIn"`
+	SingleEntry   bool      `json:"singleEntry"`
+	CreatedAt     time.Time `json:"createdAt"`
+	URL           string    `json:"-"`
 }
 
 func NewWinner(winner database.RaffleWinnerWithMember, clubID, raffleToken string) Winner {
@@ -430,16 +430,16 @@ func NewWinner(winner database.RaffleWinnerWithMember, clubID, raffleToken strin
 
 type Winner struct {
 	Member
-	Accepted       int
-	CheckIns       int
-	Confirmed      bool
-	ConfirmedAt    time.Time
-	HasConfirmedAt bool
-	Marker         DiscordUser
-	HasMarker      bool
-	Previous       bool
-	ConfirmURL     string
-	UnconfirmURL   string
+	Accepted       int         `json:"accepted"`
+	CheckIns       int         `json:"checkIns"`
+	Confirmed      bool        `json:"confirmed"`
+	ConfirmedAt    time.Time   `json:"confirmedAt"`
+	HasConfirmedAt bool        `json:"hasConfirmedAt"`
+	Marker         DiscordUser `json:"marker"`
+	HasMarker      bool        `json:"hasMarker"`
+	Previous       bool        `json:"previous"`
+	ConfirmURL     string      `json:"-"`
+	UnconfirmURL   string      `json:"-"`
 }
 
 func NewToken(token database.CampfireToken) Token {
@@ -452,10 +452,10 @@ func NewToken(token database.CampfireToken) Token {
 }
 
 type Token struct {
-	ID        int
-	Token     string
-	ExpiresAt time.Time
-	Email     string
+	ID        int       `json:"id"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Email     string    `json:"email"`
 }
 
 func NewClubImportJob(job database.ClubImportJobWithClub) ClubImportJob {
@@ -478,14 +478,14 @@ func NewClubImportJob(job database.ClubImportJobWithClub) ClubImportJob {
 }
 
 type ClubImportJob struct {
-	ID          int
-	Club        Club
-	CreatedAt   time.Time
-	CompletedAt time.Time
-	LastTriedAt time.Time
-	Status      string
-	State       database.ClubImportJobState
-	Error       string
+	ID          int                         `json:"id"`
+	Club        Club                        `json:"club"`
+	CreatedAt   time.Time                   `json:"createdAt"`
+	CompletedAt time.Time                   `json:"completedAt"`
+	LastTriedAt time.Time                   `json:"lastTriedAt"`
+	Status      string                      `json:"status"`
+	State       database.ClubImportJobState `json:"state"`
+	Error       string                      `json:"error"`
 }
 
 func EventMapURL(location string, address string) string {
@@ -572,13 +572,13 @@ func NewReward(reward database.Reward) Reward {
 }
 
 type Reward struct {
-	ID            int
-	URL           string
-	CodesURL      string
-	EditURL       string
-	Name          string
-	Description   string
-	Archived      bool
-	RedeemedCodes int
-	TotalCodes    int
+	ID            int    `json:"id"`
+	URL           string `json:"-"`
+	CodesURL      string `json:"-"`
+	EditURL       string `json:"-"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Archived      bool   `json:"archived"`
+	RedeemedCodes int    `json:"redeemedCodes"`
+	TotalCodes    int    `json:"totalCodes"`
 }

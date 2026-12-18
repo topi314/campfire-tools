@@ -31,7 +31,7 @@ func hashAPIToken(token string) string {
 }
 
 func isProtectedAPIPath(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/docs" && r.Method != http.MethodOptions
+	return strings.HasPrefix(r.URL.Path, "/api/") && !isWebAPIPath(r.URL.Path) && r.URL.Path != "/api/docs" && r.Method != http.MethodOptions
 }
 
 // apiAuth checks the API token of /api requests and counts how often each token uses each route.

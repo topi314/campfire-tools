@@ -43,6 +43,13 @@ func (d *Database) CreateSession(ctx context.Context, session Session) error {
 	return nil
 }
 
+func (d *Database) DeleteSession(ctx context.Context, sessionID string) error {
+	if _, err := d.db.ExecContext(ctx, "DELETE FROM sessions WHERE session_id = $1", sessionID); err != nil {
+		return fmt.Errorf("failed to delete session: %w", err)
+	}
+	return nil
+}
+
 func (d *Database) DeleteExpiredSessions(ctx context.Context) error {
 	_, err := d.db.ExecContext(ctx, "DELETE FROM sessions WHERE session_expires_at < now()")
 	if err != nil {

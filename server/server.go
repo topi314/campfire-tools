@@ -201,6 +201,10 @@ func (s *Server) Start(trackerHandler http.Handler, rewardsHandler http.Handler)
 		}
 	}()
 
+	if s.Cfg.NoBackgroundJobs {
+		slog.Warn("Background jobs are turned off, clubs and events are not imported or updated")
+		return
+	}
 	go s.importClubs()
 	go s.importEvents()
 	go s.updateEvents()

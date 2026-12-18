@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+.idea
+config.toml
+music
+frontend/node_modules
+frontend/.nuxt
+frontend/.output
+frontend/dist

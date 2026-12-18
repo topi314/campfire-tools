@@ -59,17 +59,19 @@ func defaultConfig() Config {
 }
 
 type Config struct {
-	Dev                        bool                `toml:"dev"`
-	WarnUnknownEventCategories bool                `toml:"warn_unknown_event_categories"`
-	Log                        LogConfig           `toml:"log"`
-	Server                     ServerConfig        `toml:"server"`
-	Database                   database.Config     `toml:"database"`
-	Campfire                   campfire.Config     `toml:"campfire"`
-	DiscordAuth                auth.Config         `toml:"discord_auth"`
-	CampfireAuth               cauth.Config        `toml:"campfire_auth"`
-	Notifications              NotificationsConfig `toml:"notifications"`
-	Wrapped                    WrappedConfig       `toml:"wrapped"`
-	API                        APIConfig           `toml:"api"`
+	Dev                        bool `toml:"dev"`
+	WarnUnknownEventCategories bool `toml:"warn_unknown_event_categories"`
+	// NoBackgroundJobs turns off the importers, for a second server on the same database, like during development.
+	NoBackgroundJobs bool                `toml:"no_background_jobs"`
+	Log              LogConfig           `toml:"log"`
+	Server           ServerConfig        `toml:"server"`
+	Database         database.Config     `toml:"database"`
+	Campfire         campfire.Config     `toml:"campfire"`
+	DiscordAuth      auth.Config         `toml:"discord_auth"`
+	CampfireAuth     cauth.Config        `toml:"campfire_auth"`
+	Notifications    NotificationsConfig `toml:"notifications"`
+	Wrapped          WrappedConfig       `toml:"wrapped"`
+	API              APIConfig           `toml:"api"`
 }
 
 func (c Config) String() string {

@@ -37,16 +37,16 @@ func NewRewardCode(code database.RewardCode, importedBy database.DiscordUser, re
 }
 
 type RewardCode struct {
-	ID           int
-	URL          string
-	Code         string
-	QRURL        string
-	ImportedAt   time.Time
-	ImportedBy   DiscordUser
-	RedeemCode   string
-	RedeemedAt   *time.Time
-	RedeemedBy   *DiscordUser
-	VisitedCount int
+	ID           int          `json:"id"`
+	URL          string       `json:"-"`
+	Code         string       `json:"code"`
+	QRURL        string       `json:"qrurl"`
+	ImportedAt   time.Time    `json:"importedAt"`
+	ImportedBy   DiscordUser  `json:"importedBy"`
+	RedeemCode   string       `json:"redeemCode"`
+	RedeemedAt   *time.Time   `json:"redeemedAt"`
+	RedeemedBy   *DiscordUser `json:"redeemedBy"`
+	VisitedCount int          `json:"visitedCount"`
 }
 
 func (c RewardCode) IsRedeemed() bool {
@@ -68,11 +68,11 @@ func NewDiscordUser(user database.DiscordUser) DiscordUser {
 }
 
 type DiscordUser struct {
-	ID          string
-	Username    string
-	DisplayName string
-	AvatarURL   string
-	ImportedAt  time.Time
+	ID          string    `json:"id"`
+	Username    string    `json:"username"`
+	DisplayName string    `json:"displayName"`
+	AvatarURL   string    `json:"avatarUrl"`
+	ImportedAt  time.Time `json:"importedAt"`
 }
 
 func (u DiscordUser) EffectiveName() string {
