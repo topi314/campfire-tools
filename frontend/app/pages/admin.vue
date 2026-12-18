@@ -30,7 +30,7 @@ const tab = computed({
   <AppPage title="Admin" icon="i-lucide-shield">
     <UAlert v-if="error || !data" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the admin page" :description="errorMessage(error)" />
 
-    <UTabs v-else v-model="tab" :items="tabs" variant="link" class="w-full" :ui="{ list: 'overflow-x-auto', content: 'pt-4' }">
+    <UTabs v-else v-model="tab" :items="tabs" variant="link" class="w-full" :ui="{ list: 'overflow-x-auto overflow-y-hidden', content: 'pt-4' }">
       <template #api-tokens>
         <AdminApiTokens :tokens="data.apiTokens" :require-token="data.apiRequireToken" @changed="refresh" />
       </template>

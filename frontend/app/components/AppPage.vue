@@ -24,7 +24,7 @@ defineProps<{
           <slot name="actions" />
         </template>
       </UDashboardNavbar>
-      <UDashboardToolbar v-if="tabs?.length" class="overflow-x-auto">
+      <UDashboardToolbar v-if="tabs?.length" class="overflow-x-auto overflow-y-hidden">
         <UNavigationMenu :items="tabs" highlight class="-mx-1 flex-1" />
       </UDashboardToolbar>
       <slot name="toolbar" />

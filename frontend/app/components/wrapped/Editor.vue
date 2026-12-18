@@ -105,7 +105,7 @@ useEventListener(window, "beforeunload", (e: BeforeUnloadEvent) => {
           :content="false"
           variant="link"
           class="sticky top-[53px] z-20 bg-default lg:static"
-          :ui="{ list: 'px-2 overflow-x-auto', trigger: 'grow sm:grow-0 lg:grow', label: 'hidden sm:inline lg:hidden xl:inline' }"
+          :ui="{ list: 'px-2 overflow-x-auto overflow-y-hidden', trigger: 'grow sm:grow-0 lg:grow', label: 'hidden sm:inline lg:hidden xl:inline' }"
         />
         <div class="scroll-list flex-1 p-4 lg:min-h-0">
           <WrappedEditorSlidesPanel v-show="tab === 'slides'" />
