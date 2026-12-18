@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
+import type { ClubSummary } from "~/types/clubs";
 
 const route = useRoute();
 const colorMode = useColorMode();
@@ -20,6 +21,35 @@ const pinnedItems = computed(() =>
   })),
 );
 
+// All clubs for the search. They load the first time the search opens, and show once something is typed, so the
+// empty search isn't a list of hundreds of clubs.
+const searchOpen = ref(false);
+const searchTerm = ref("");
+const allClubs = ref<ClubSummary[] | null>(null);
+const loadingClubs = ref(false);
+watch(searchOpen, async (open) => {
+  if (!open || allClubs.value || loadingClubs.value || !user.value) return;
+  loadingClubs.value = true;
+  try {
+    allClubs.value = await api<ClubSummary[]>("/clubs");
+  } catch {
+    allClubs.value = null;
+  } finally {
+    loadingClubs.value = false;
+  }
+});
+const clubItems = computed(() =>
+  searchTerm.value.trim() && allClubs.value
+    ? allClubs.value
+        .filter((club) => !pinned.value.some((p) => p.id === club.id))
+        .map((club) => ({
+          label: club.name,
+          avatar: { src: club.avatarUrl || undefined, alt: club.name, size: "2xs" as const },
+          to: `/clubs/${club.id}`,
+        }))
+    : [],
+);
+
 const searchGroups = computed(() => [
   {
     id: "pages",
@@ -30,6 +60,11 @@ const searchGroups = computed(() => [
     id: "pinned",
     label: "Pinned clubs",
     items: pinnedItems.value,
+  },
+  {
+    id: "clubs",
+    label: "Clubs",
+    items: clubItems.value,
   },
 ]);
 
@@ -123,7 +158,13 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
       </template>
     </UDashboardSidebar>
 
-    <UDashboardSearch :groups="searchGroups" placeholder="Jump to a page or club…" />
+    <UDashboardSearch
+      v-model:open="searchOpen"
+      v-model:search-term="searchTerm"
+      :groups="searchGroups"
+      :loading="loadingClubs"
+      placeholder="Jump to a page or club…"
+    />
 
     <slot />
   </UDashboardGroup>
