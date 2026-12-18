@@ -110,5 +110,5 @@ func wrappedCandidates(members []database.WrappedMember) []WrappedCandidate {
 }
 
 func wrappedAvatarURL(avatarURL string) string {
-	return cmp.Or(models.ImageURL(avatarURL, wrappedAvatarSize), "/static/default_avatar.png")
+	return cmp.Or(models.ImageURL(avatarURL, wrappedAvatarSize), "/default_avatar.png")
 }

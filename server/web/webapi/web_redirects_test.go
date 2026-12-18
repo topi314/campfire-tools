@@ -21,6 +21,8 @@ func TestLegacyRedirects(t *testing.T) {
 		"/event/9":                                "/lookup/9",
 		"/api/docs":                               "/api-docs",
 		"/tracker":                                "/",
+		"/static/music/night-raid.mp3":            "/music/night-raid.mp3",
+		"/static/wrapped/creatures/fire.webp":     "/creatures/fire.webp",
 	} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, from, nil))

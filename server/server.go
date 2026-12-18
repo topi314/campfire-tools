@@ -4,15 +4,13 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"embed"
+	_ "embed"
 	"errors"
 	"fmt"
 	"image"
 	"image/png"
-	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"path"
 
 	"github.com/disgoorg/disgo/discord"
@@ -25,32 +23,12 @@ import (
 	"github.com/topi314/campfire-tools/server/database"
 )
 
-var (
-	// static has the files of Wrapped that the website loads from the backend: fonts, music and creatures.
-	//go:embed web/static
-	static embed.FS
-
-	//go:embed web/static/campfire-tools-mini.png
-	logo []byte
-)
+// logo goes in the middle of the QR codes of rewards.
+//
+//go:embed campfire-tools-mini.png
+var logo []byte
 
 func New(cfg Config) (*Server, error) {
-	var staticFS http.FileSystem
-	if cfg.Dev {
-		// Files from disk, so changes show up without a restart.
-		root, err := os.OpenRoot("server/web/")
-		if err != nil {
-			return nil, fmt.Errorf("failed to open static directory: %w", err)
-		}
-		staticFS = http.FS(root.FS())
-	} else {
-		subStaticFS, err := fs.Sub(static, "web")
-		if err != nil {
-			return nil, fmt.Errorf("failed to create sub FS for static files: %w", err)
-		}
-		staticFS = http.FS(subStaticFS)
-	}
-
 	db, err := database.New(cfg.Database)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize database: %w", err)
@@ -95,7 +73,6 @@ func New(cfg Config) (*Server, error) {
 		DB:            db,
 		Auth:          auth.New(cfg.DiscordAuth, cfg.Server.PublicTrackerURL),
 		CampfireAuth:  cauth.New(cfg.CampfireAuth),
-		StaticFS:      staticFS,
 		WebhookClient: webhookClient,
 		Logo:          logoPNG,
 	}
@@ -144,7 +121,6 @@ type Server struct {
 	DB                     *database.Database
 	Auth                   *auth.Auth
 	CampfireAuth           *cauth.Auth
-	StaticFS               http.FileSystem
 	WebhookClient          *webhook.Client
 	SentTokenNotifications []int
 	Logo                   image.Image

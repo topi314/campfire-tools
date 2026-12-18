@@ -115,7 +115,7 @@ func handlerFor(root fs.FS) (http.Handler, error) {
 		if strings.HasPrefix(name, "_nuxt/") {
 			// Content-hashed build output never changes under the same name.
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
-		} else if strings.HasPrefix(name, "fonts/") {
+		} else if strings.HasPrefix(name, "fonts/") || strings.HasPrefix(name, "music/") || strings.HasPrefix(name, "creatures/") {
 			h.Set("Cache-Control", "public, max-age=2592000")
 		} else {
 			// The app shell must be revalidated so new deploys are picked up.

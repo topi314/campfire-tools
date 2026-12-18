@@ -1,8 +1,8 @@
-// Where Wrapped finds its files and the numbers of a club. Fonts, music and the creatures are served by the backend
-// from /static, the numbers come from the website API.
+// Where Wrapped finds its files and the numbers of a club. Fonts, music and the creatures ship with the website, the
+// numbers come from the website API.
 
-// STATIC is where the backend serves the fonts, music and pictures of Wrapped.
-export const STATIC = "/static";
+// STATIC is where the website has the fonts, music and pictures of Wrapped.
+export const STATIC = "";
 
 // API is the website API of the backend.
 export const API = "/api/web";
@@ -17,5 +17,13 @@ export const clubWrappedURL = (clubID) => `${API}/clubs/${encodeURIComponent(clu
 const LEGACY_MUSIC = "/tracker/wrapped/music/";
 const MUSIC = `${API}/wrapped/music/`;
 
+// The built-in tracks were served by the backend under /static before, and saved projects still name them that way.
+const LEGACY_STATIC = "/static/";
+
 // trackID returns the name a project uses for a track, the same for old and new projects.
-export const trackID = (track) => (typeof track === "string" && track.startsWith(LEGACY_MUSIC) ? MUSIC + track.slice(LEGACY_MUSIC.length) : track);
+export const trackID = (track) => {
+    if (typeof track !== "string") return track;
+    if (track.startsWith(LEGACY_MUSIC)) return MUSIC + track.slice(LEGACY_MUSIC.length);
+    if (track.startsWith(LEGACY_STATIC)) return staticURL(track.slice(LEGACY_STATIC.length));
+    return track;
+};

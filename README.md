@@ -24,7 +24,7 @@ go run -tags dev . -config config.toml
 cd frontend && npm install && npm run dev
 ```
 
-The dev server forwards `/api`, `/images`, `/static`, `/auth` and the login to `CAMPFIRE_TOOLS_BACKEND_URL` (default `http://127.0.0.1:8085`). Builds with `-tags dev` and `dev = true` in the config also have `/auth/dev-login`, which logs in as the first admin of the config without Discord. To build a binary with the website, run `npm run embed` in `frontend/` first, which copies the website to `frontend/dist`.
+The dev server forwards `/api`, `/images`, `/auth` and the login to `CAMPFIRE_TOOLS_BACKEND_URL` (default `http://127.0.0.1:8085`). Builds with `-tags dev` and `dev = true` in the config also have `/auth/dev-login`, which logs in as the first admin of the config without Discord. To build a binary with the website, run `npm run embed` in `frontend/` first, which copies the website to `frontend/dist`.
 
 A second server on the same database, like a dev server next to a running one, should set `no_background_jobs = true`, so only one of them imports clubs and events.
 

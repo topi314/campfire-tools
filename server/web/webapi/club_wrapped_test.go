@@ -166,7 +166,7 @@ func TestBuildWrapped(t *testing.T) {
 		t.Errorf("no-shows = %+v, want Brock, Misty, Ash", data.NoShows)
 	}
 
-	if data.TopTrainers[1].AvatarURL != "/static/default_avatar.png" {
+	if data.TopTrainers[1].AvatarURL != "/default_avatar.png" {
 		t.Errorf("trainer without avatar got %q, want the default avatar", data.TopTrainers[1].AvatarURL)
 	}
 
@@ -194,7 +194,7 @@ func deref(v *float64) any {
 
 func TestWrappedDefaultTracksExist(t *testing.T) {
 	for _, track := range wrappedDefaultTracks {
-		if _, err := os.Stat("../" + strings.TrimPrefix(track.URL, "/")); err != nil {
+		if _, err := os.Stat("../../../frontend/public/" + strings.TrimPrefix(track.URL, "/")); err != nil {
 			t.Errorf("default track %q: %v", track.Name, err)
 		}
 	}
@@ -295,7 +295,7 @@ func TestBuildWrappedMember(t *testing.T) {
 	}, from, now, false)
 
 	want := WrappedMemberStats{
-		ID: "a", DisplayName: "Ash", AvatarURL: "/static/default_avatar.png",
+		ID: "a", DisplayName: "Ash", AvatarURL: "/default_avatar.png",
 		CheckIns: 4, ShowUpRate: 80, MonthsActive: 2, Favorite: "Raid Hour",
 		FirstCheckIn: time.Date(2024, time.June, 1, 14, 0, 0, 0, time.UTC),
 	}

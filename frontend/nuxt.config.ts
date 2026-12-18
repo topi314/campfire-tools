@@ -63,7 +63,6 @@ export default defineNuxtConfig({
       proxy: {
         "/api": { target: backend, changeOrigin: false },
         "/images": { target: backend, changeOrigin: false },
-        "/static": { target: backend, changeOrigin: false },
         "/tracker/login": { target: backend, changeOrigin: false },
         "/auth": { target: backend, changeOrigin: false },
       },

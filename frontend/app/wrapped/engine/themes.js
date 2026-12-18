@@ -4,7 +4,7 @@ import {staticURL} from "./config.js";
 import {DEFAULT_DESIGN, DESIGN_INFO} from "./designs/palettes.js";
 import {languageInfo} from "./i18n.js";
 
-// Fonts are self-hosted in /static/fonts. When a file is missing the fallback stack is used. lacks are the languages
+// Fonts are self-hosted in /fonts. When a file is missing the fallback stack is used. lacks are the languages
 // (letters in i18n.js) a font has no letters for, they are written in the font standIn, or in the wide one.
 // sharpS is set for fonts with the capital ẞ, the others write SS.
 export const FONTS = {

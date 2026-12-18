@@ -7,7 +7,7 @@ import evolutions, {card, portrait} from "./evolutions.js";
 import {ELEMENTS} from "./palettes.js";
 
 export const ARTIST = "tatsu.the.cat";
-export const FOLDER = staticURL("wrapped/creatures/");
+export const FOLDER = staticURL("creatures/");
 
 // Which way every creature looks: -1 is left, 1 is right and 0 is to the front.
 export const LOOKS = {normal: 0, fire: -1, water: 0, electric: 0, psychic: -1, dark: -1, grass: -1, ice: 1, fairy: 1};

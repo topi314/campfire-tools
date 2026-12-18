@@ -49,6 +49,16 @@ func legacyRedirects(mux *http.ServeMux) {
 	for from, to := range redirects {
 		mux.Handle("GET "+from, redirectTo(to))
 	}
+
+	// The fonts, music and pictures of Wrapped moved from /static into the website, and exported projects may still
+	// link to them there.
+	mux.HandleFunc("GET /static/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		file := r.PathValue("path")
+		if name, ok := strings.CutPrefix(file, "wrapped/creatures/"); ok {
+			file = "creatures/" + name
+		}
+		http.Redirect(w, r, "/"+file, http.StatusMovedPermanently)
+	})
 }
 
 func redirectTo(target string) http.Handler {

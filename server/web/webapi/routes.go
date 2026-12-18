@@ -17,8 +17,6 @@ func Routes(srv *server.Server) http.Handler {
 		Server: srv,
 	}
 
-	static := middlewares.Cache(http.FileServer(h.StaticFS))
-
 	mux := http.NewServeMux()
 
 	// The login with Discord. The callback path is registered with Discord, so it keeps its old place.
@@ -33,10 +31,6 @@ func Routes(srv *server.Server) http.Handler {
 
 	mux.HandleFunc("GET /images/{image_id}", h.Image)
 	mux.HandleFunc("GET /images/live/{name...}", h.LiveImage)
-
-	// Fonts, music and pictures of Wrapped.
-	mux.Handle("GET  /static/", static)
-	mux.Handle("HEAD /static/", static)
 
 	h.webRoutes(mux)
 	legacyRedirects(mux)
