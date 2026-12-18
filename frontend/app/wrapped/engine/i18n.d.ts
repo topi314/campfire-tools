@@ -1,0 +1,10 @@
+export const LANGUAGES: Record<string, { label: string; tall?: boolean; joined?: boolean; letters?: string; system?: string }>;
+export function setLanguage(code: string): void;
+export function loadLanguage(code: string): Promise<boolean>;
+export function language(): string;
+export function browserLanguage(): string;
+export function t(key: string, values?: Record<string, unknown>): string;
+export function plural(v: number, key: string, values?: Record<string, unknown>): string;
+export function number(v: number | string): string;
+export function monthLetters(): string[];
+export function direction(str: string): "ltr" | "rtl";
