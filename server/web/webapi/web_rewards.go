@@ -12,7 +12,6 @@ import (
 	"github.com/topi314/campfire-tools/internal/middlewares"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/models"
-	"github.com/topi314/campfire-tools/server/web/rewards"
 )
 
 func (h *handler) rewardWebRoutes(mux *http.ServeMux) {
@@ -31,7 +30,7 @@ func (h *handler) rewardWebRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/web/rewards/{id}/codes/{code_id}/qr", middlewares.Cache(http.HandlerFunc(h.WebRewardCodeQR)))
 
 	// The redeem page is public. The rewards site answers the same route.
-	mux.HandleFunc("GET /api/web/redeem", rewards.RedeemAPI(h.DB))
+	mux.HandleFunc("GET /api/web/redeem", h.WebRedeem)
 }
 
 // webRewardCode is a reward code with the links the website shows for it.

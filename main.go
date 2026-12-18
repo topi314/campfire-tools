@@ -13,7 +13,6 @@ import (
 
 	"github.com/topi314/campfire-tools/internal/xslog"
 	"github.com/topi314/campfire-tools/server"
-	"github.com/topi314/campfire-tools/server/web/rewards"
 	"github.com/topi314/campfire-tools/server/web/webapi"
 )
 
@@ -45,7 +44,7 @@ func main() {
 		return
 	}
 
-	go srv.Start(webapi.Routes(srv), rewards.Routes(srv))
+	go srv.Start(webapi.Routes(srv), webapi.RewardsRoutes(srv))
 	defer srv.Stop()
 
 	slog.Info("Servers started", slog.String("tracker_addr", cfg.Server.TrackerAddr), slog.String("rewards_addr", cfg.Server.RewardsAddr))
