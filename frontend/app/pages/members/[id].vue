@@ -60,8 +60,9 @@ function toggle(clubId: string) {
       :title="tab === 'missed' ? 'No missed events' : 'No check-ins yet'"
     />
 
-    <div v-else class="flex flex-col gap-6">
-      <UCard v-for="group in groups" :key="group.club.id">
+    <!-- Two columns where each card keeps its own height: a long club doesn't leave a gap next to short ones. -->
+    <div v-else class="gap-6 xl:columns-2">
+      <UCard v-for="group in groups" :key="group.club.id" class="mb-6 break-inside-avoid">
         <template #header>
           <div class="flex items-center justify-between gap-3">
             <NuxtLink :to="`/clubs/${group.club.id}`" class="group flex min-w-0 items-center gap-2.5">
