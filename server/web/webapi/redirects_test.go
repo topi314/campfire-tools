@@ -12,6 +12,7 @@ func TestLegacyRedirects(t *testing.T) {
 
 	for from, want := range map[string]string{
 		"/tracker/club/123/stats?from=2026-01-01": "/clubs/123/stats?from=2026-01-01",
+		"/tracker/club/1/raffle?event=9":          "/clubs/1?tool=raffle&event=9",
 		"/tracker/club/1/member/2":                "/clubs/1/members/2",
 		"/raffle/abc":                             "/raffles/abc",
 		"/raffle/blocked":                         "/raffles/blocked",

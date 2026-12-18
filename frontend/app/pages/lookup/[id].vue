@@ -25,10 +25,10 @@ const eventStatus = computed(() => {
 // Tracked clubs have their own export and raffle pages with the club's events.
 const clubTools = computed(() => !!user.value && !!data.value?.club.tracked);
 const exportTo = computed(() =>
-  clubTools.value ? { path: `/clubs/${data.value!.club.id}/export`, query: { event: id.value } } : { path: "/export", query: { event: id.value } },
+  clubTools.value ? { path: `/clubs/${data.value!.club.id}`, query: { tool: "export", event: id.value } } : { path: "/export", query: { event: id.value } },
 );
 const raffleTo = computed(() =>
-  clubTools.value ? { path: `/clubs/${data.value!.club.id}/raffle`, query: { event: id.value } } : { path: "/raffles", query: { event: id.value } },
+  clubTools.value ? { path: `/clubs/${data.value!.club.id}`, query: { tool: "raffle", event: id.value } } : { path: "/raffles", query: { event: id.value } },
 );
 
 const refreshing = ref(false);

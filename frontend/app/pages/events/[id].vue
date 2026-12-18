@@ -94,8 +94,8 @@ async function refreshEvent() {
 }
 
 const moreItems = computed<DropdownMenuItem[]>(() => [
-  { label: "Raffle", icon: "i-lucide-ticket", to: { path: `/clubs/${club.value.id}/raffle`, query: { event: eventId.value } } },
-  { label: "Export", icon: "i-lucide-file-down", to: { path: `/clubs/${club.value.id}/export`, query: { event: eventId.value } } },
+  { label: "Raffle", icon: "i-lucide-ticket", to: { path: `/clubs/${club.value.id}`, query: { tool: "raffle", event: eventId.value } } },
+  { label: "Export", icon: "i-lucide-file-down", to: { path: `/clubs/${club.value.id}`, query: { tool: "export", event: eventId.value } } },
   { label: "Copy event ID", icon: "i-lucide-copy", onSelect: () => navigator.clipboard.writeText(eventId.value) },
 ]);
 

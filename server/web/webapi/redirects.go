@@ -17,9 +17,9 @@ func legacyRedirects(mux *http.ServeMux) {
 		"/tracker/club/{a}/events":          "/clubs/{a}/events",
 		"/tracker/club/{a}/members":         "/clubs/{a}/members",
 		"/tracker/club/{a}/member/{b}":      "/clubs/{a}/members/{b}",
-		"/tracker/club/{a}/raffle":          "/clubs/{a}/raffle",
-		"/tracker/club/{a}/checklist":       "/clubs/{a}/checklist",
-		"/tracker/club/{a}/export":          "/clubs/{a}/export",
+		"/tracker/club/{a}/raffle":          "/clubs/{a}?tool=raffle",
+		"/tracker/club/{a}/checklist":       "/clubs/{a}?tool=checklist",
+		"/tracker/club/{a}/export":          "/clubs/{a}?tool=export",
 		"/tracker/club/{a}/wrapped":         "/clubs/{a}/wrapped",
 		"/tracker/members":                  "/members",
 		"/tracker/members/{a}":              "/members/{a}",
@@ -69,7 +69,11 @@ func redirectTo(target string) http.Handler {
 			to = strings.ReplaceAll(to, "{"+name+"}", urlPathSegment(r.PathValue(name)))
 		}
 		if r.URL.RawQuery != "" {
-			to += "?" + r.URL.RawQuery
+			if strings.Contains(to, "?") {
+				to += "&" + r.URL.RawQuery
+			} else {
+				to += "?" + r.URL.RawQuery
+			}
 		}
 		http.Redirect(w, r, to, http.StatusMovedPermanently)
 	})

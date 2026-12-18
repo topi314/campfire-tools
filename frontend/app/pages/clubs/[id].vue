@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from "@nuxt/ui";
+import type { ClubTool } from "~/components/clubs/ToolModal.vue";
 import type { ClubDetail } from "~/types/clubs";
 
 definePageMeta({ auth: true });
@@ -30,12 +31,19 @@ const tabs = computed<NavigationMenuItem[]>(() => {
     { label: "Stats", icon: "i-lucide-chart-column", to: { path: `${base}/stats`, query: filter.value } },
     { label: "Events", icon: "i-lucide-calendar", to: { path: `${base}/events`, query: filter.value } },
     { label: "Members", icon: "i-lucide-users", to: { path: `${base}/members`, query: filter.value } },
-    { label: "Raffle", icon: "i-lucide-ticket", to: `${base}/raffle` },
-    { label: "Checklist", icon: "i-lucide-list-checks", to: `${base}/checklist` },
-    { label: "Export", icon: "i-lucide-file-down", to: `${base}/export` },
     { label: "Wrapped", icon: "i-lucide-sparkles", to: `${base}/wrapped` },
   ];
 });
+
+// Raffle, checklist and export open in a modal over the current tab.
+const toolButtons: { tool: ClubTool; label: string; icon: string }[] = [
+  { tool: "raffle", label: "Raffle", icon: "i-lucide-ticket" },
+  { tool: "checklist", label: "Checklist", icon: "i-lucide-list-checks" },
+  { tool: "export", label: "Export", icon: "i-lucide-file-down" },
+];
+function openTool(tool: ClubTool) {
+  navigateTo({ query: { ...route.query, tool } });
+}
 
 const pinning = ref(false);
 async function togglePin() {
@@ -71,6 +79,18 @@ async function refreshClub() {
 <template>
   <AppPage :title="club?.name ?? 'Club'" icon="i-lucide-tent" :tabs="tabs">
     <template #actions>
+      <UFieldGroup>
+        <UButton
+          v-for="item in toolButtons"
+          :key="item.tool"
+          :icon="item.icon"
+          :label="item.label"
+          color="neutral"
+          variant="outline"
+          class="max-md:[&>span:last-child]:hidden"
+          @click="openTool(item.tool)"
+        />
+      </UFieldGroup>
       <UTooltip :text="club?.pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'">
         <UButton
           :icon="club?.pinned ? 'i-lucide-pin-off' : 'i-lucide-pin'"
@@ -109,5 +129,7 @@ async function refreshClub() {
     </div>
 
     <NuxtPage />
+
+    <ClubsToolModal :club-id="clubId" />
   </AppPage>
 </template>
