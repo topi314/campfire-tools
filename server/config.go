@@ -69,10 +69,11 @@ type Config struct {
 	CampfireAuth               cauth.Config        `toml:"campfire_auth"`
 	Notifications              NotificationsConfig `toml:"notifications"`
 	Wrapped                    WrappedConfig       `toml:"wrapped"`
+	API                        APIConfig           `toml:"api"`
 }
 
 func (c Config) String() string {
-	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s\nWrapped: %s",
+	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s\nWrapped: %s\nAPI: %s",
 		c.Dev,
 		c.WarnUnknownEventCategories,
 		c.Log,
@@ -83,7 +84,18 @@ func (c Config) String() string {
 		c.CampfireAuth,
 		c.Notifications,
 		c.Wrapped,
+		c.API,
 	)
+}
+
+type APIConfig struct {
+	// RequireToken rejects /api requests without an API token. Without it, requests without a token still work,
+	// so tokens can be handed out before they are required.
+	RequireToken bool `toml:"require_token"`
+}
+
+func (c APIConfig) String() string {
+	return fmt.Sprintf("\n RequireToken: %t", c.RequireToken)
 }
 
 type LogFormat string

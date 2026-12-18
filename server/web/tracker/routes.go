@@ -29,6 +29,9 @@ func Routes(srv *server.Server) http.Handler {
 
 	mux.HandleFunc("GET /admin", h.Admin)
 	mux.HandleFunc("POST /admin/tokens", h.AdminTokens)
+	mux.HandleFunc("POST /admin/api-tokens", h.AdminCreateAPIToken)
+	mux.HandleFunc("POST /admin/api-tokens/regenerate", h.AdminRegenerateAPIToken)
+	mux.HandleFunc("POST /admin/api-tokens/revoke", h.AdminRevokeAPIToken)
 	mux.HandleFunc("POST /admin/whitelist", h.AdminAddWhitelistedUser)
 	mux.HandleFunc("POST /admin/whitelist/remove", h.AdminRemoveWhitelistedUser)
 	mux.HandleFunc("POST /admin/event-categories", h.AdminFixEventCategories)
@@ -158,7 +161,7 @@ func Routes(srv *server.Server) http.Handler {
 
 	mux.HandleFunc("/", h.NotFound)
 
-	return middlewares.CORS(h.auth(mux))
+	return middlewares.CORS(h.auth(h.apiAuth(mux)))
 }
 
 // staticFiles caches static files, except for the Wrapped scripts: they import each other without a version

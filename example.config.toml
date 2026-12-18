@@ -43,3 +43,7 @@ webhook_url = "https://discord.com/api/webhooks/<ID>/<TOKEN>"
 [wrapped]
 # Folder with more audio files to offer next to the built-in music for club Wrapped videos. Only add tracks you have the rights to use.
 music_dir = ""
+
+[api]
+# Reject /api requests without an API token. Create tokens on the admin page first.
+require_token = false

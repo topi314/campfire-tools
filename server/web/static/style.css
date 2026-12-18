@@ -3862,3 +3862,62 @@ form.wrapped-pick {
         width: 112px;
     }
 }
+
+/* API tokens on the admin page: rows with a collapsible usage table under each token. */
+.api-tokens {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto auto auto auto;
+    width: 100%;
+    overflow: auto;
+    font-size: 16px;
+    text-align: left;
+    border: 1px solid var(--border-color);
+}
+
+.api-tokens > * {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.api-tokens > .api-tokens-head {
+    border-top: none;
+    font-weight: bold;
+    background-color: var(--surface-color);
+}
+
+.api-tokens > .api-token-usage, .api-tokens > .table-empty {
+    grid-column: 1 / -1;
+}
+
+.api-tokens > .api-token-usage {
+    border-top: none;
+    padding: 0 12px 12px 48px;
+}
+
+.api-tokens:not(.show-revoked) > .api-token-revoked {
+    display: none !important;
+}
+
+.api-tokens > .api-token-revoked {
+    opacity: 0.6;
+}
+
+.api-token-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.api-token-toggle {
+    padding: 0 6px;
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    transition: transform 0.15s;
+}
+
+.api-token-toggle[aria-expanded="true"] {
+    transform: rotate(90deg);
+}

@@ -9,6 +9,115 @@
         <p class="success-message">{{ .Success }}</p>
     {{ end }}
 
+    <div id="api-tokens" class="section">
+        {{ $revoked := 0 }}{{ $active := 0 }}
+        {{ range $token := .APITokens }}{{ if $token.RevokedAt }}{{ $revoked = add $revoked 1 }}{{ else }}{{ $active = add $active 1 }}{{ end }}{{ end }}
+        <div class="section-header">
+            <h2>API Tokens ({{ $active }})</h2>
+            {{ if $revoked }}
+                <label class="archive-switch" for="api-tokens-show-revoked">
+                    <input type="checkbox" id="api-tokens-show-revoked" role="switch">
+                    <span class="archive-switch-track" aria-hidden="true"></span>
+                    Revoked ({{ $revoked }})
+                </label>
+            {{ end }}
+        </div>
+        <p>
+            Tokens for the <a href="/api/docs">API</a>.
+            {{ if .APIRequireToken }}
+                Requests without a token are rejected.
+            {{ else }}
+                Requests without a token are still allowed until <code>api.require_token</code> is turned on.
+            {{ end }}
+        </p>
+        {{ if .NewAPIToken }}
+            <div class="success-message">
+                <p>Copy the new token now, it won't be shown again:</p>
+                <p><code class="wrap">{{ .NewAPIToken }}</code> <button type="button" data-copy="{{ .NewAPIToken }}">Copy</button></p>
+            </div>
+        {{ end }}
+        <div class="api-tokens" id="api-tokens-table">
+            <span class="api-tokens-head"></span>
+            <span class="api-tokens-head">Comment</span>
+            <span class="api-tokens-head">Token</span>
+            <span class="api-tokens-head">Created</span>
+            <span class="api-tokens-head">Requests</span>
+            <span class="api-tokens-head">Last used</span>
+            <span class="api-tokens-head"></span>
+            {{ range $token := .APITokens }}
+                {{ $row := "" }}
+                {{ if $token.RevokedAt }}{{ $row = "api-token-revoked" }}{{ end }}
+                <span class="{{ $row }}">
+                    {{ if $token.Usage }}
+                        <button type="button" class="api-token-toggle" aria-expanded="false" aria-controls="api-token-usage-{{ $token.ID }}" aria-label="Show usage by endpoint">▸</button>
+                    {{ end }}
+                </span>
+                <span class="{{ $row }}">{{ $token.Comment }}</span>
+                <span class="no-wrap {{ $row }}"><code>{{ $token.Prefix }}…</code></span>
+                <span class="no-wrap {{ $row }}">{{ localTime $token.CreatedAt "relative" }}</span>
+                <span class="{{ $row }}">{{ $token.Requests }}</span>
+                <span class="no-wrap {{ $row }}">{{ if $token.LastUsedAt }}{{ localTime $token.LastUsedAt "relative" }}{{ else }}<i>Never</i>{{ end }}</span>
+                <span class="{{ $row }}">
+                    {{ if $token.RevokedAt }}
+                        <span class="no-wrap">Revoked {{ localTime $token.RevokedAt "relative" }}</span>
+                    {{ else }}
+                        <div class="api-token-actions">
+                            <form action="/admin/api-tokens/regenerate" method="POST" onsubmit="return confirm('Regenerate this API token? The old token stops working right away.')">
+                                <input type="hidden" name="id" value="{{ $token.ID }}">
+                                <button type="submit" class="button">Regenerate</button>
+                            </form>
+                            <form action="/admin/api-tokens/revoke" method="POST" onsubmit="return confirm('Revoke this API token? Requests with it will fail right away.')">
+                                <input type="hidden" name="id" value="{{ $token.ID }}">
+                                <button type="submit" class="button danger">Revoke</button>
+                            </form>
+                        </div>
+                    {{ end }}
+                </span>
+                {{ if $token.Usage }}
+                    <div id="api-token-usage-{{ $token.ID }}" class="api-token-usage {{ $row }}" hidden>
+                        <div class="table-3">
+                            <span>Endpoint</span>
+                            <span>Requests</span>
+                            <span>Last used</span>
+                            {{ range $usage := $token.Usage }}
+                                <span class="no-wrap"><code>{{ $usage.Path }}</code></span>
+                                <span>{{ $usage.Count }}</span>
+                                <span class="no-wrap">{{ localTime $usage.LastUsedAt "relative" }}</span>
+                            {{ end }}
+                        </div>
+                    </div>
+                {{ end }}
+            {{ else }}
+                <span class="table-empty">No API tokens yet.</span>
+            {{ end }}
+        </div>
+        <script>
+            document.getElementById("api-tokens-show-revoked")?.addEventListener("change", (event) => {
+                document.getElementById("api-tokens-table").classList.toggle("show-revoked", event.target.checked);
+            });
+            document.addEventListener("click", (event) => {
+                const toggle = event.target.closest(".api-token-toggle");
+                if (!toggle) {
+                    return;
+                }
+                const open = toggle.getAttribute("aria-expanded") !== "true";
+                toggle.setAttribute("aria-expanded", String(open));
+                document.getElementById(toggle.getAttribute("aria-controls")).hidden = !open;
+            });
+        </script>
+        <br/>
+        <form method="POST" action="/admin/api-tokens">
+            <label for="api-token-comment" class="form-control">
+                Comment
+                <input type="text" id="api-token-comment" name="comment" placeholder="Who gets this token and what for?" required>
+            </label>
+            {{ if .APITokenError }}
+                <p class="error">{{ .APITokenError }}</p>
+            {{ end }}
+            <button type="submit">Create</button>
+        </form>
+    </div>
+
     <div id="whitelist" class="section">
         <div class="section-header">
             <h2>User Whitelist ({{ len .WhitelistedUsers }})</h2>
@@ -118,7 +227,7 @@
 
     <div class="section">
         <div class="section-header">
-            <h2>Tokens</h2>
+            <h2>Campfire Tokens</h2>
         </div>
         <div class="table-4">
             <div>ID</div>
