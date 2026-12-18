@@ -1,6 +1,6 @@
 // The website is a static single page app: `nuxt generate` builds it into .output/public, which the Go backend embeds
 // and serves next to its API (see embed.go).
-const backend = process.env.CAMPFIRE_TOOLS_BACKEND_URL || "http://127.0.0.1:8085";
+const backend = process.env.CAMPFIRE_TOOLS_BACKEND_URL || "http://127.0.0.1:8084";
 
 export default defineNuxtConfig({
   ssr: false,

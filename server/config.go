@@ -40,7 +40,7 @@ func defaultConfig() Config {
 			AddSource: false,
 		},
 		Server: ServerConfig{
-			TrackerAddr: ":8085",
+			TrackerAddr: ":8084",
 		},
 		Database: database.Config{
 			Host:     "localhost",
