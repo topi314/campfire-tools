@@ -33,12 +33,12 @@ func TestBearerToken(t *testing.T) {
 	}
 }
 
-func TestNewAPIToken(t *testing.T) {
+func TestNewToken(t *testing.T) {
 	token, hash := NewToken()
-	if !strings.HasPrefix(token, apiTokenPrefix) || len(token) < len(apiTokenPrefix)+20 {
+	if !strings.HasPrefix(token, tokenPrefix) || len(token) < len(tokenPrefix)+20 {
 		t.Fatalf("unexpected token %q", token)
 	}
-	if hash != hashAPIToken(token) || hash == token {
+	if hash != hashToken(token) || hash == token {
 		t.Fatalf("unexpected hash %q", hash)
 	}
 	if other, _ := NewToken(); other == token {

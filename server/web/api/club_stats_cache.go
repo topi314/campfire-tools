@@ -13,7 +13,7 @@ type clubStatsCache struct {
 }
 
 type clubStatsCacheEntry struct {
-	response  APIClubStatsResponse
+	response  ClubStatsResponse
 	expiresAt time.Time
 }
 
@@ -23,19 +23,19 @@ func newClubStatsCache() *clubStatsCache {
 	}
 }
 
-func (c *clubStatsCache) get(clubID string) (APIClubStatsResponse, bool) {
+func (c *clubStatsCache) get(clubID string) (ClubStatsResponse, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
 	entry, ok := c.entries[clubID]
 	if !ok || time.Now().After(entry.expiresAt) {
-		return APIClubStatsResponse{}, false
+		return ClubStatsResponse{}, false
 	}
 
 	return entry.response, true
 }
 
-func (c *clubStatsCache) set(clubID string, response APIClubStatsResponse) {
+func (c *clubStatsCache) set(clubID string, response ClubStatsResponse) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 

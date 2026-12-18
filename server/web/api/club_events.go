@@ -12,28 +12,28 @@ import (
 	"github.com/topi314/campfire-tools/server/campfire"
 )
 
-type UpcomingClubEvent struct {
-	ID                           string                  `json:"id"`
-	Name                         string                  `json:"name"`
-	Address                      string                  `json:"address"`
-	Lat                          *float64                `json:"lat"`
-	Long                         *float64                `json:"long"`
-	CoverPhotoURL                string                  `json:"cover_photo_url"`
-	Details                      string                  `json:"details"`
-	URL                          string                  `json:"url"`
-	Time                         time.Time               `json:"time"`
-	EndTime                      time.Time               `json:"end_time"`
-	Club                         ExportClub              `json:"club"`
-	Creator                      ExportMember            `json:"creator"`
-	DiscordInterested            int                     `json:"discord_interested"`
-	CreatedByCommunityAmbassador bool                    `json:"created_by_community_ambassador"`
-	Badges                       []string                `json:"badges"`
-	CampfireLiveEvent            ExportCampfireLiveEvent `json:"campfire_live_event"`
-	Accepted                     int                     `json:"accepted"`
-	CheckedIn                    int                     `json:"checked_in"`
+type UpcomingEvent struct {
+	ID                           string    `json:"id"`
+	Name                         string    `json:"name"`
+	Address                      string    `json:"address"`
+	Lat                          *float64  `json:"lat"`
+	Long                         *float64  `json:"long"`
+	CoverPhotoURL                string    `json:"cover_photo_url"`
+	Details                      string    `json:"details"`
+	URL                          string    `json:"url"`
+	Time                         time.Time `json:"time"`
+	EndTime                      time.Time `json:"end_time"`
+	Club                         Club      `json:"club"`
+	Creator                      Member    `json:"creator"`
+	DiscordInterested            int       `json:"discord_interested"`
+	CreatedByCommunityAmbassador bool      `json:"created_by_community_ambassador"`
+	Badges                       []string  `json:"badges"`
+	CampfireLiveEvent            LiveEvent `json:"campfire_live_event"`
+	Accepted                     int       `json:"accepted"`
+	CheckedIn                    int       `json:"checked_in"`
 }
 
-func (h *handler) APIClubEvents(w http.ResponseWriter, r *http.Request) {
+func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
 
@@ -71,7 +71,7 @@ func (h *handler) APIClubEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if upcoming {
-		h.apiClubUpcomingEvents(ctx, w, clubID, loc)
+		h.upcomingClubEvents(ctx, w, clubID, loc)
 		return
 	}
 
@@ -98,10 +98,10 @@ func (h *handler) APIClubEvents(w http.ResponseWriter, r *http.Request) {
 		campfireEvents = append(campfireEvents, campfireEvent)
 	}
 
-	exportAllEvents(ctx, w, campfireEvents, loc)
+	writeEvents(ctx, w, campfireEvents, loc)
 }
 
-func (h *handler) apiClubUpcomingEvents(ctx context.Context, w http.ResponseWriter, clubID string, loc *time.Location) {
+func (h *handler) upcomingClubEvents(ctx context.Context, w http.ResponseWriter, clubID string, loc *time.Location) {
 	events, err := h.DB.GetUpcomingClubEvents(ctx, clubID)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to get upcoming events for club", slog.Any("error", err), slog.String("club_id", clubID))
@@ -109,7 +109,7 @@ func (h *handler) apiClubUpcomingEvents(ctx context.Context, w http.ResponseWrit
 		return
 	}
 
-	upcomingEvents := make([]UpcomingClubEvent, 0, len(events))
+	upcomingEvents := make([]UpcomingEvent, 0, len(events))
 	for _, event := range events {
 		var campfireEvent campfire.Event
 		if err = json.Unmarshal(event.RawJSON, &campfireEvent); err != nil {
@@ -118,12 +118,12 @@ func (h *handler) apiClubUpcomingEvents(ctx context.Context, w http.ResponseWrit
 			return
 		}
 
-		exportEvent := toExportEvent(campfireEvent, loc)
+		exportEvent := newEvent(campfireEvent, loc)
 		exportEvent.CoverPhotoURL = h.absoluteImageURL(exportEvent.CoverPhotoURL)
 		exportEvent.Club.AvatarURL = h.absoluteImageURL(exportEvent.Club.AvatarURL)
 		exportEvent.Club.Creator.AvatarURL = h.absoluteImageURL(exportEvent.Club.Creator.AvatarURL)
 
-		upcomingEvents = append(upcomingEvents, UpcomingClubEvent{
+		upcomingEvents = append(upcomingEvents, UpcomingEvent{
 			ID:                           exportEvent.ID,
 			Name:                         exportEvent.Name,
 			Address:                      exportEvent.Address,

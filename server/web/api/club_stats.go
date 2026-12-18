@@ -25,42 +25,42 @@ const (
 	coreTierMinFraction    = 0.33 // 33% of top check-ins
 )
 
-type APIClubStatsResponse struct {
-	GeneratedAt time.Time    `json:"generated_at"`
-	Stats       APIClubStats `json:"stats"`
+type ClubStatsResponse struct {
+	GeneratedAt time.Time `json:"generated_at"`
+	Stats       ClubStats `json:"stats"`
 }
 
-type APIClubStats struct {
-	GeneratedFrom string              `json:"generated_from"`
-	DataAsOf      string              `json:"data_as_of"`
-	Club          APIClubStatsClub    `json:"club"`
-	Totals        APIClubStatsTotals  `json:"totals"`
-	Monthly       []APIClubStatsMonth `json:"monthly"`
-	TopEvents     []APIClubStatsEvent `json:"top_events"`
-	EventTypes    []APIClubStatsType  `json:"event_types"`
-	Loyalty       APIClubStatsLoyalty `json:"loyalty"`
+type ClubStats struct {
+	GeneratedFrom string           `json:"generated_from"`
+	DataAsOf      string           `json:"data_as_of"`
+	Club          ClubStatsClub    `json:"club"`
+	Totals        ClubStatsTotals  `json:"totals"`
+	Monthly       []ClubStatsMonth `json:"monthly"`
+	TopEvents     []ClubStatsEvent `json:"top_events"`
+	EventTypes    []ClubStatsType  `json:"event_types"`
+	Loyalty       ClubStatsLoyalty `json:"loyalty"`
 }
 
-type APIClubStatsClub struct {
+type ClubStatsClub struct {
 	Name string `json:"name"`
 }
 
-type APIClubStatsTotals struct {
-	Events              int                `json:"events"`
-	UniqueParticipants  int                `json:"unique_participants"`
-	TotalRSVPs          int                `json:"total_rsvps"`
-	TotalCheckIns       int                `json:"total_check_ins"`
-	TotalAccepted       int                `json:"total_accepted"`
-	TotalDeclined       int                `json:"total_declined"`
-	AvgCheckInsPerEvent int                `json:"avg_check_ins_per_event"`
-	CheckInRate         float64            `json:"check_in_rate"`
-	FirstEventDate      *time.Time         `json:"first_event_date,omitempty"`
-	LastEventDate       *time.Time         `json:"last_event_date,omitempty"`
-	BiggestEvent        *APIClubStatsEvent `json:"biggest_event,omitempty"`
-	FirstEvent          *APIClubStatsEvent `json:"first_event,omitempty"`
+type ClubStatsTotals struct {
+	Events              int             `json:"events"`
+	UniqueParticipants  int             `json:"unique_participants"`
+	TotalRSVPs          int             `json:"total_rsvps"`
+	TotalCheckIns       int             `json:"total_check_ins"`
+	TotalAccepted       int             `json:"total_accepted"`
+	TotalDeclined       int             `json:"total_declined"`
+	AvgCheckInsPerEvent int             `json:"avg_check_ins_per_event"`
+	CheckInRate         float64         `json:"check_in_rate"`
+	FirstEventDate      *time.Time      `json:"first_event_date,omitempty"`
+	LastEventDate       *time.Time      `json:"last_event_date,omitempty"`
+	BiggestEvent        *ClubStatsEvent `json:"biggest_event,omitempty"`
+	FirstEvent          *ClubStatsEvent `json:"first_event,omitempty"`
 }
 
-type APIClubStatsMonth struct {
+type ClubStatsMonth struct {
 	Month                  string `json:"month"`
 	Events                 int    `json:"events"`
 	CheckIns               int    `json:"check_ins"`
@@ -69,7 +69,7 @@ type APIClubStatsMonth struct {
 	CumulativeParticipants int    `json:"cumulative_participants"`
 }
 
-type APIClubStatsEvent struct {
+type ClubStatsEvent struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
 	Date     time.Time `json:"date"`
@@ -81,31 +81,31 @@ type APIClubStatsEvent struct {
 	Type     string    `json:"type"`
 }
 
-type APIClubStatsType struct {
+type ClubStatsType struct {
 	Type        string `json:"type"`
 	Count       int    `json:"count"`
 	CheckIns    int    `json:"check_ins"`
 	AvgCheckIns int    `json:"avg_check_ins"`
 }
 
-type APIClubStatsLoyalty struct {
-	EverCheckedIn   int                      `json:"ever_checked_in"`
-	ActiveThreshold int                      `json:"active_threshold"`
-	ActiveMembers   int                      `json:"active_members"`
-	MedianActive    int                      `json:"median_active"`
-	AvgActive       int                      `json:"avg_active"`
-	Tiers           []APIClubStatsTier       `json:"tiers"`
-	Elite           APIClubStatsLoyaltyElite `json:"elite"`
+type ClubStatsLoyalty struct {
+	EverCheckedIn   int                   `json:"ever_checked_in"`
+	ActiveThreshold int                   `json:"active_threshold"`
+	ActiveMembers   int                   `json:"active_members"`
+	MedianActive    int                   `json:"median_active"`
+	AvgActive       int                   `json:"avg_active"`
+	Tiers           []ClubStatsTier       `json:"tiers"`
+	Elite           ClubStatsLoyaltyElite `json:"elite"`
 }
 
-type APIClubStatsTier struct {
+type ClubStatsTier struct {
 	Key    string `json:"key"`
 	Range  string `json:"range"`
 	Casual bool   `json:"casual"`
 	People int    `json:"people"`
 }
 
-type APIClubStatsLoyaltyElite struct {
+type ClubStatsLoyaltyElite struct {
 	AtLeast50  int `json:"at_least_50"`
 	AtLeast100 int `json:"at_least_100"`
 	AtLeast150 int `json:"at_least_150"`
@@ -250,7 +250,7 @@ func shrinkCoreTierLowerBarrier(defs []loyaltyTierDef, topCheckIns int) {
 	}
 }
 
-func (h *handler) APIClubStats(w http.ResponseWriter, r *http.Request) {
+func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	clubID := r.PathValue("club_id")
 
@@ -284,44 +284,44 @@ func (h *handler) APIClubStats(w http.ResponseWriter, r *http.Request) {
 	h.writeClubStatsResponse(ctx, w, response)
 }
 
-func (h *handler) writeClubStatsResponse(ctx context.Context, w http.ResponseWriter, response APIClubStatsResponse) {
+func (h *handler) writeClubStatsResponse(ctx context.Context, w http.ResponseWriter, response ClubStatsResponse) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		slog.ErrorContext(ctx, "Failed to encode club stats to JSON", slog.Any("error", err))
 	}
 }
 
-func (h *handler) computeClubStats(ctx context.Context, clubID string) (APIClubStatsResponse, error) {
+func (h *handler) computeClubStats(ctx context.Context, clubID string) (ClubStatsResponse, error) {
 	club, err := h.DB.GetClub(ctx, clubID)
 	if err != nil {
-		return APIClubStatsResponse{}, err
+		return ClubStatsResponse{}, err
 	}
 
 	totals, err := h.DB.GetClubStatsTotals(ctx, clubID)
 	if err != nil {
-		return APIClubStatsResponse{}, err
+		return ClubStatsResponse{}, err
 	}
 
 	events, err := h.DB.GetClubStatsEvents(ctx, clubID)
 	if err != nil {
-		return APIClubStatsResponse{}, err
+		return ClubStatsResponse{}, err
 	}
 
 	monthlyRows, err := h.DB.GetClubStatsMonthly(ctx, clubID)
 	if err != nil {
-		return APIClubStatsResponse{}, err
+		return ClubStatsResponse{}, err
 	}
 
 	memberCheckIns, err := h.DB.GetClubMemberCheckInCounts(ctx, clubID)
 	if err != nil {
-		return APIClubStatsResponse{}, err
+		return ClubStatsResponse{}, err
 	}
 
 	now := time.Now().UTC()
-	stats := APIClubStats{
+	stats := ClubStats{
 		GeneratedFrom: fmt.Sprintf("%d events", totals.Events),
 		DataAsOf:      now.Format("2006-01-02"),
-		Club: APIClubStatsClub{
+		Club: ClubStatsClub{
 			Name: club.Name,
 		},
 		Totals:     buildClubStatsTotals(totals, events),
@@ -331,14 +331,14 @@ func (h *handler) computeClubStats(ctx context.Context, clubID string) (APIClubS
 		Loyalty:    buildLoyalty(memberCheckIns),
 	}
 
-	return APIClubStatsResponse{
+	return ClubStatsResponse{
 		GeneratedAt: now,
 		Stats:       stats,
 	}, nil
 }
 
-func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.ClubStatsEventRow) APIClubStatsTotals {
-	result := APIClubStatsTotals{
+func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.ClubStatsEventRow) ClubStatsTotals {
+	result := ClubStatsTotals{
 		Events:             totals.Events,
 		UniqueParticipants: totals.UniqueParticipants,
 		TotalRSVPs:         totals.TotalRSVPs,
@@ -366,7 +366,7 @@ func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.Cl
 	}
 
 	if len(events) > 0 {
-		firstEvent := toAPIClubStatsEvent(events[0])
+		firstEvent := newClubStatsEvent(events[0])
 		result.FirstEvent = &firstEvent
 
 		biggest := events[0]
@@ -376,19 +376,19 @@ func buildClubStatsTotals(totals *database.ClubStatsTotals, events []database.Cl
 				biggest = event
 			}
 		}
-		biggestEvent := toAPIClubStatsEvent(biggest)
+		biggestEvent := newClubStatsEvent(biggest)
 		result.BiggestEvent = &biggestEvent
 	}
 
 	return result
 }
 
-func buildClubStatsMonthly(rows []database.ClubStatsMonthRow) []APIClubStatsMonth {
-	monthly := make([]APIClubStatsMonth, len(rows))
+func buildClubStatsMonthly(rows []database.ClubStatsMonthRow) []ClubStatsMonth {
+	monthly := make([]ClubStatsMonth, len(rows))
 	cumulative := 0
 	for i, row := range rows {
 		cumulative += row.NewPeople
-		monthly[i] = APIClubStatsMonth{
+		monthly[i] = ClubStatsMonth{
 			Month:                  row.Month,
 			Events:                 row.Events,
 			CheckIns:               row.CheckIns,
@@ -400,7 +400,7 @@ func buildClubStatsMonthly(rows []database.ClubStatsMonthRow) []APIClubStatsMont
 	return monthly
 }
 
-func buildTopEvents(events []database.ClubStatsEventRow) []APIClubStatsEvent {
+func buildTopEvents(events []database.ClubStatsEventRow) []ClubStatsEvent {
 	sorted := slices.Clone(events)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].CheckIns != sorted[j].CheckIns {
@@ -413,27 +413,27 @@ func buildTopEvents(events []database.ClubStatsEventRow) []APIClubStatsEvent {
 	})
 
 	limit := min(topEventsLimit, len(sorted))
-	topEvents := make([]APIClubStatsEvent, limit)
+	topEvents := make([]ClubStatsEvent, limit)
 	for i := range limit {
-		topEvents[i] = toAPIClubStatsEvent(sorted[i])
+		topEvents[i] = newClubStatsEvent(sorted[i])
 	}
 	return topEvents
 }
 
-func buildEventTypes(events []database.ClubStatsEventRow) []APIClubStatsType {
-	typeAgg := make(map[string]*APIClubStatsType)
+func buildEventTypes(events []database.ClubStatsEventRow) []ClubStatsType {
+	typeAgg := make(map[string]*ClubStatsType)
 	for _, event := range events {
-		eventType := apiEventTypeFromCategory(eventCategoryForStats(event))
+		eventType := eventTypeFromCategory(eventCategoryForStats(event))
 		agg, ok := typeAgg[eventType]
 		if !ok {
-			agg = &APIClubStatsType{Type: eventType}
+			agg = &ClubStatsType{Type: eventType}
 			typeAgg[eventType] = agg
 		}
 		agg.Count++
 		agg.CheckIns += event.CheckIns
 	}
 
-	types := make([]APIClubStatsType, 0, len(typeAgg))
+	types := make([]ClubStatsType, 0, len(typeAgg))
 	for _, agg := range typeAgg {
 		if agg.Count > 0 {
 			agg.AvgCheckIns = int(math.Round(float64(agg.CheckIns) / float64(agg.Count)))
@@ -451,7 +451,7 @@ func buildEventTypes(events []database.ClubStatsEventRow) []APIClubStatsType {
 	return types
 }
 
-func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) APIClubStatsLoyalty {
+func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) ClubStatsLoyalty {
 	sorted := slices.Clone(memberCheckIns)
 	slices.SortFunc(sorted, func(a, b database.ClubMemberCheckInCount) int {
 		if a.CheckIns != b.CheckIns {
@@ -473,7 +473,7 @@ func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) APIClubStats
 	}
 
 	tierDefs := buildLoyaltyTierDefs(maxCheckIns)
-	tiers := make([]APIClubStatsTier, len(tierDefs))
+	tiers := make([]ClubStatsTier, len(tierDefs))
 	for i, def := range tierDefs {
 		people := 0
 		if def.Champion {
@@ -488,7 +488,7 @@ func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) APIClubStats
 				}
 			}
 		}
-		tiers[i] = APIClubStatsTier{
+		tiers[i] = ClubStatsTier{
 			Key:    def.Key,
 			Range:  def.Range,
 			Casual: def.Casual,
@@ -546,14 +546,14 @@ func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) APIClubStats
 		avg = int(math.Round(float64(sum) / float64(len(countsSorted))))
 	}
 
-	return APIClubStatsLoyalty{
+	return ClubStatsLoyalty{
 		EverCheckedIn:   len(checkInCounts),
 		ActiveThreshold: loyaltyActiveThreshold,
 		ActiveMembers:   activeMembers,
 		MedianActive:    median,
 		AvgActive:       avg,
 		Tiers:           tiers,
-		Elite: APIClubStatsLoyaltyElite{
+		Elite: ClubStatsLoyaltyElite{
 			AtLeast50:  elite50,
 			AtLeast100: elite100,
 			AtLeast150: elite150,
@@ -561,8 +561,8 @@ func buildLoyalty(memberCheckIns []database.ClubMemberCheckInCount) APIClubStats
 	}
 }
 
-func toAPIClubStatsEvent(event database.ClubStatsEventRow) APIClubStatsEvent {
-	return APIClubStatsEvent{
+func newClubStatsEvent(event database.ClubStatsEventRow) ClubStatsEvent {
+	return ClubStatsEvent{
 		ID:       event.ID,
 		Name:     event.Name,
 		Date:     event.Time.UTC(),
@@ -571,7 +571,7 @@ func toAPIClubStatsEvent(event database.ClubStatsEventRow) APIClubStatsEvent {
 		CheckIns: event.CheckIns,
 		Accepted: event.Accepted,
 		Declined: event.Declined,
-		Type:     apiEventTypeFromCategory(eventCategoryForStats(event)),
+		Type:     eventTypeFromCategory(eventCategoryForStats(event)),
 	}
 }
 
@@ -582,7 +582,7 @@ func eventCategoryForStats(event database.ClubStatsEventRow) string {
 	return eventcategory.FromName(event.CampfireLiveEventName)
 }
 
-func apiEventTypeFromCategory(category string) string {
+func eventTypeFromCategory(category string) string {
 	if category == eventcategory.Other || category == eventcategory.NoEvent || !eventcategory.IsPreset(category) {
 		return "other"
 	}

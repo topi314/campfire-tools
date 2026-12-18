@@ -25,12 +25,12 @@ func Handler(srv *server.Server) http.Handler {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET  /api/events", h.APIExportEvents)
-	mux.HandleFunc("POST /api/events", h.APIImportEvents)
-	mux.HandleFunc("GET  /api/clubs/{club_id}/events", h.APIClubEvents)
-	mux.Handle("GET  /api/clubs/{club_id}/stats", middlewares.CacheWithMaxAge(86400)(http.HandlerFunc(h.APIClubStats)))
+	mux.HandleFunc("GET /api/events", h.exportEvents)
+	mux.HandleFunc("POST /api/events", h.importEvents)
+	mux.HandleFunc("GET /api/clubs/{club_id}/events", h.listClubEvents)
+	mux.Handle("GET /api/clubs/{club_id}/stats", middlewares.CacheWithMaxAge(86400)(http.HandlerFunc(h.getClubStats)))
 
-	return h.apiAuth(mux)
+	return h.checkToken(mux)
 }
 
 // clientGone reports whether a response write failed because the client closed the connection.
