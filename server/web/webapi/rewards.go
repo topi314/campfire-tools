@@ -52,7 +52,7 @@ type rewardRequest struct {
 
 var rewardCodeFilters = []string{"all", "redeemed", "unredeemed"}
 
-// webReward loads a reward of the logged-in user (created by them or shared with them), or answers 404.
+// loadReward loads a reward of the logged-in user (created by them or shared with them), or answers 404.
 func (h *handler) loadReward(w http.ResponseWriter, r *http.Request, userID string) (*database.Reward, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
@@ -72,7 +72,7 @@ func (h *handler) loadReward(w http.ResponseWriter, r *http.Request, userID stri
 	return reward, true
 }
 
-// WebRewards lists the rewards of the logged-in user. ?archived=true includes archived ones.
+// listRewards lists the rewards of the logged-in user. ?archived=true includes archived ones.
 func (h *handler) listRewards(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -138,7 +138,7 @@ func (h *handler) createReward(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, NewReward(*reward))
 }
 
-// WebReward returns a reward with its codes. ?filter= is all, redeemed or unredeemed (the default).
+// getReward returns a reward with its codes. ?filter= is all, redeemed or unredeemed (the default).
 func (h *handler) getReward(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -171,7 +171,7 @@ func (h *handler) getReward(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// WebUpdateReward saves the name and description and adds the pasted codes, if any.
+// updateReward saves the name and description and adds the pasted codes, if any.
 func (h *handler) updateReward(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -261,7 +261,7 @@ func (h *handler) deleteReward(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// writeWebReward answers with the reward as it is stored now, with its counts.
+// writeReward answers with the reward as it is stored now, with its counts.
 func (h *handler) writeReward(w http.ResponseWriter, r *http.Request, id int, userID string) {
 	reward, err := h.DB.GetReward(r.Context(), id, userID)
 	if err != nil {

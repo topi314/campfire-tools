@@ -25,7 +25,7 @@ type memberSearch struct {
 	Limit int `json:"limit"`
 }
 
-// WebMembers searches members by username, display name or ID. Searches need at least 2 characters.
+// searchMembers searches members by username, display name or ID. Searches need at least 2 characters.
 func (h *handler) searchMembers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -59,7 +59,7 @@ type memberDetail struct {
 	Totals    memberTotals       `json:"totals"`
 }
 
-// WebMember has the events of all clubs a member checked in to or missed, grouped by club.
+// getMember has the events of all clubs a member checked in to or missed, grouped by club.
 func (h *handler) getMember(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

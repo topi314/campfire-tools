@@ -115,7 +115,7 @@ func wrappedYear(w http.ResponseWriter, r *http.Request, optional bool) (int, bo
 	return year, true
 }
 
-// webWrappedClub fetches the club of the request. It answers the request itself and returns false when that fails.
+// loadWrappedClub fetches the club of the request. It answers the request itself and returns false when that fails.
 func (h *handler) loadWrappedClub(w http.ResponseWriter, r *http.Request) (*database.ClubWithCreator, bool) {
 	club, err := h.DB.GetClub(r.Context(), r.PathValue("club_id"))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -129,7 +129,7 @@ func (h *handler) loadWrappedClub(w http.ResponseWriter, r *http.Request) (*data
 	return club, true
 }
 
-// webWrappedYears returns the years of a club with events and year, newest first.
+// wrappedYears returns the years of a club with events and year, newest first.
 func (h *handler) wrappedYears(r *http.Request, clubID string, year int) ([]int, error) {
 	years, err := h.DB.GetClubEventYears(r.Context(), clubID)
 	if err != nil {
@@ -143,7 +143,7 @@ func (h *handler) wrappedYears(r *http.Request, clubID string, year int) ([]int,
 	return years, nil
 }
 
-// webWrappedSaved returns what is saved for the club and year, nil when nothing is.
+// loadSavedWrapped returns what is saved for the club and year, nil when nothing is.
 func (h *handler) loadSavedWrapped(r *http.Request, clubID string, year int, userID string) (*WrappedSaved, error) {
 	s, err := h.DB.GetSavedWrapped(r.Context(), clubID, year)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -188,7 +188,7 @@ func (h *handler) getWrappedInfo(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// WebClubWrappedData returns the numbers of a Wrapped, without the members in the exclude parameters. With
+// getWrappedData returns the numbers of a Wrapped, without the members in the exclude parameters. With
 // only_ca=true it only counts events by Community Ambassadors.
 func (h *handler) getWrappedData(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
@@ -227,7 +227,7 @@ func (h *handler) getWrappedData(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, wrappedDataResponse{WrappedData: data, Years: years})
 }
 
-// WebClubWrappedMember returns the member of the year stats for one trainer.
+// getWrappedMember returns the member of the year stats for one trainer.
 func (h *handler) getWrappedMember(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -266,7 +266,7 @@ func (h *handler) getWrappedMember(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, stats)
 }
 
-// WebClubWrappedSaved returns the project that is saved for the club and year, as it was saved.
+// getSavedWrapped returns the project that is saved for the club and year, as it was saved.
 func (h *handler) getSavedWrapped(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -290,7 +290,7 @@ func (h *handler) getSavedWrapped(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, project)
 }
 
-// WebClubWrappedPoster returns the title picture of the saved Wrapped.
+// getWrappedPoster returns the title picture of the saved Wrapped.
 func (h *handler) getWrappedPoster(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -316,7 +316,7 @@ func (h *handler) getWrappedPoster(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(poster)
 }
 
-// WebClubWrappedSave saves a project for the club and year. There is only one, so it replaces the last one, but only
+// saveWrapped saves a project for the club and year. There is only one, so it replaces the last one, but only
 // when the version query is the one that is saved now (0 for none). Otherwise it answers 409 with what is saved.
 // Everybody with access to the tracker may save, the page asks users to only do it for their own club.
 func (h *handler) saveWrapped(w http.ResponseWriter, r *http.Request) {
@@ -376,7 +376,7 @@ func (h *handler) saveWrapped(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, newWrappedSaved(*saved, session.UserID))
 }
 
-// WebClubWrappedDelete removes the saved Wrapped of the club and year.
+// deleteWrapped removes the saved Wrapped of the club and year.
 func (h *handler) deleteWrapped(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -393,7 +393,7 @@ func (h *handler) deleteWrapped(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// WebWrappedMusic serves an audio file from the configured music folder. Only names from the folder listing are
+// getWrappedMusic serves an audio file from the configured music folder. Only names from the folder listing are
 // served, so a request can never leave the folder.
 func (h *handler) getWrappedMusic(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {

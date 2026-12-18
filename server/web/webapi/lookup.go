@@ -30,7 +30,7 @@ type lookupResult struct {
 	CheckInRate   float64    `json:"checkInRate"`
 }
 
-// WebLookupEvent shows who accepted and checked in to any event, without login. The event is the id in the path, or
+// lookupEvent shows who accepted and checked in to any event, without login. The event is the id in the path, or
 // a link or id in ?event=.
 func (h *handler) lookupEvent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

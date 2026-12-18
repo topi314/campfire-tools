@@ -184,12 +184,12 @@ type exportRequest struct {
 	Combine               bool     `json:"combine"`
 }
 
-// WebExport answers with a CSV of the RSVPs of the events, or a ZIP with one CSV per event.
+// exportEvents answers with a CSV of the RSVPs of the events, or a ZIP with one CSV per event.
 func (h *handler) exportEvents(w http.ResponseWriter, r *http.Request) {
 	h.writeExport(w, r)
 }
 
-// WebClubExport is the export of the club pages, which need login like all club pages.
+// exportClubEvents is the export of the club pages, which need login like all club pages.
 func (h *handler) exportClubEvents(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

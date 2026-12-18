@@ -180,7 +180,7 @@ func cleanRaffleTitle(title string) (string, string) {
 	return title, ""
 }
 
-// WebRaffles lists the raffles of the user and the ones shared with them. Logged-out visitors have none.
+// listRaffles lists the raffles of the user and the ones shared with them. Logged-out visitors have none.
 func (h *handler) listRaffles(w http.ResponseWriter, r *http.Request) {
 	session := auth.GetSession(r)
 	if session.UserID == "" {
@@ -199,7 +199,7 @@ func (h *handler) listRaffles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// WebCreateRaffle creates a raffle and draws its first winners. Without login it has no owner and is public by its link.
+// createRaffle creates a raffle and draws its first winners. Without login it has no owner and is public by its link.
 func (h *handler) createRaffle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createRaffleRequest
@@ -269,7 +269,7 @@ func (h *handler) createRaffle(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, newRaffleSummary(raffle))
 }
 
-// webRaffle loads the raffle of the path and checks access like the old pages: raffles without owner are public, others
+// loadRaffle loads the raffle of the path and checks access like the old pages: raffles without owner are public, others
 // are for the owner and the users who opened the share link. Missing and forbidden raffles both answer 404.
 func (h *handler) loadRaffle(w http.ResponseWriter, r *http.Request) (*database.Raffle, bool) {
 	_, raffle, err := h.getAuthorizedRaffle(r.Context(), r, r.PathValue("token"))
@@ -349,7 +349,7 @@ func (h *handler) updateRaffle(w http.ResponseWriter, r *http.Request) {
 	h.writeRaffleDetail(w, r, raffle)
 }
 
-// WebJoinRaffle gives the logged-in user access to a raffle through its share link.
+// joinRaffle gives the logged-in user access to a raffle through its share link.
 func (h *handler) joinRaffle(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {

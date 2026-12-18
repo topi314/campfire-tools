@@ -309,7 +309,7 @@ func (h *handler) getRaffleWinners(w http.ResponseWriter, r *http.Request) {
 	h.writeRaffleLive(w, r, raffle)
 }
 
-// WebRerunRaffle draws new winners. Confirmed winners stay as past winners, the others are replaced.
+// drawRaffle draws new winners. Confirmed winners stay as past winners, the others are replaced.
 func (h *handler) drawRaffle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	raffle, ok := h.loadRaffle(w, r)
@@ -348,7 +348,7 @@ func (h *handler) drawRaffle(w http.ResponseWriter, r *http.Request) {
 	h.writeRaffleLive(w, r, raffle)
 }
 
-// WebConfirmRaffleWinner marks a winner as confirmed. When someone else was faster, it answers 409 with who did it.
+// confirmRaffleWinner marks a winner as confirmed. When someone else was faster, it answers 409 with who did it.
 func (h *handler) confirmRaffleWinner(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	raffle, ok := h.loadRaffle(w, r)

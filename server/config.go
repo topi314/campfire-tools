@@ -41,7 +41,6 @@ func defaultConfig() Config {
 		},
 		Server: ServerConfig{
 			TrackerAddr: ":8085",
-			RewardsAddr: ":8084",
 		},
 		Database: database.Config{
 			Host:     "localhost",
@@ -124,15 +123,15 @@ func (c LogConfig) String() string {
 type ServerConfig struct {
 	TrackerAddr      string `toml:"tracker_addr"`
 	PublicTrackerURL string `toml:"public_tracker_url"`
-	RewardsAddr      string `toml:"rewards_addr"`
+	// PublicRewardsURL is where the links and QR codes of rewards point to. It is served by the same server as the
+	// tracker; the domain only has to lead there.
 	PublicRewardsURL string `toml:"public_rewards_url"`
 }
 
 func (c ServerConfig) String() string {
-	return fmt.Sprintf("\n TrackerAddr: %s\n PublicTrackerURL: %s\n RewardsAddr: %s\n PublicRewardsURL: %s",
+	return fmt.Sprintf("\n TrackerAddr: %s\n PublicTrackerURL: %s\n PublicRewardsURL: %s",
 		c.TrackerAddr,
 		c.PublicTrackerURL,
-		c.RewardsAddr,
 		c.PublicRewardsURL,
 	)
 }

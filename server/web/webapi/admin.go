@@ -166,7 +166,7 @@ func newEventResyncStatus(status server.EventResyncStatus) eventResyncStatus {
 	}
 }
 
-// WebAdmin returns everything the admin page shows.
+// getAdmin returns everything the admin page shows.
 func (h *handler) getAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
@@ -355,7 +355,7 @@ func (h *handler) fixEventCategories(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, fixedCategories{Updated: updated})
 }
 
-// WebAdminEventResync returns the progress of the running or last event resync, which the admin page polls.
+// getEventResync returns the progress of the running or last event resync, which the admin page polls.
 func (h *handler) getEventResync(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return

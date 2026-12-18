@@ -44,10 +44,10 @@ func main() {
 		return
 	}
 
-	go srv.Start(webapi.Routes(srv), webapi.RewardsRoutes(srv))
+	go srv.Start(webapi.Routes(srv))
 	defer srv.Stop()
 
-	slog.Info("Servers started", slog.String("tracker_addr", cfg.Server.TrackerAddr), slog.String("rewards_addr", cfg.Server.RewardsAddr))
+	slog.Info("Server started", slog.String("tracker_addr", cfg.Server.TrackerAddr))
 
 	s := make(chan os.Signal, 1)
 	signal.Notify(s, syscall.SIGTERM, syscall.SIGINT)

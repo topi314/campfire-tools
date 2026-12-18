@@ -176,7 +176,7 @@ func (h *handler) loadRewardCode(w http.ResponseWriter, r *http.Request, rewardI
 	return code, true
 }
 
-// WebRewardHandOut returns the next code to hand out: the newest one nobody got yet, like the old codes page.
+// getRewardHandOut returns the next code to hand out: the newest one nobody got yet, like the old codes page.
 func (h *handler) getRewardHandOut(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -210,7 +210,7 @@ func (h *handler) markRewardCodeUnused(w http.ResponseWriter, r *http.Request) {
 	h.setRewardCodeRedeemed(w, r, nil)
 }
 
-// setWebRewardCodeRedeemed marks a code as handed out by the logged-in user (at != nil) or as not handed out, and
+// setRewardCodeRedeemed marks a code as handed out by the logged-in user (at != nil) or as not handed out, and
 // returns the code.
 func (h *handler) setRewardCodeRedeemed(w http.ResponseWriter, r *http.Request, at *time.Time) {
 	session, ok := requireUser(w, r)

@@ -52,7 +52,7 @@ func eventInputs(text string, ids []string) (pasted []string, all []string) {
 	return pasted, all
 }
 
-// toolsResolveEventIDs turns event links and ids into Campfire event ids.
+// resolveEventIDs turns event links and ids into Campfire event ids.
 func (h *handler) resolveEventIDs(ctx context.Context, events []string) ([]string, error) {
 	eg, egCtx := errgroup.WithContext(ctx)
 	var ids []string

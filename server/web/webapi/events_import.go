@@ -21,7 +21,7 @@ type importEventsResult struct {
 	Warnings []string `json:"warnings"`
 }
 
-// WebImportEvents imports events by their links or IDs, separated by spaces, commas or lines.
+// importEvents imports events by their links or IDs, separated by spaces, commas or lines.
 func (h *handler) importEvents(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

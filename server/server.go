@@ -65,9 +65,6 @@ func New(cfg Config) (*Server, error) {
 		TrackerServer: &http.Server{
 			Addr: cfg.Server.TrackerAddr,
 		},
-		RewardsServer: &http.Server{
-			Addr: cfg.Server.RewardsAddr,
-		},
 		HttpClient:    httpClient,
 		Campfire:      campfire.New(cfg.Campfire, campfireHTTPClient, getCampfireToken(db)),
 		DB:            db,
@@ -115,7 +112,6 @@ func cleanPathMiddleware(next http.Handler) http.Handler {
 type Server struct {
 	Cfg                    Config
 	TrackerServer          *http.Server
-	RewardsServer          *http.Server
 	HttpClient             *http.Client
 	Campfire               *campfire.Client
 	DB                     *database.Database
@@ -128,18 +124,11 @@ type Server struct {
 	resync eventResync
 }
 
-func (s *Server) Start(trackerHandler http.Handler, rewardsHandler http.Handler) {
+func (s *Server) Start(trackerHandler http.Handler) {
 	s.TrackerServer.Handler = cleanPathMiddleware(trackerHandler)
 	go func() {
 		if err := s.TrackerServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Printf("Tracker server failed: %s\n", err)
-		}
-	}()
-
-	s.RewardsServer.Handler = cleanPathMiddleware(rewardsHandler)
-	go func() {
-		if err := s.RewardsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			fmt.Printf("Rewards server failed: %s\n", err)
 		}
 	}()
 
@@ -162,14 +151,6 @@ func (s *Server) Stop() {
 	// 	defer wg.Done()
 	// 	if err := s.TrackerServer.Shutdown(ctx); err != nil {
 	// 		slog.Error("Tracker server shutdown failed", slog.Any("err", err))
-	// 	}
-	// }()
-	//
-	// wg.Add(1)
-	// go func() {
-	// 	defer wg.Done()
-	// 	if err := s.RewardsServer.Shutdown(ctx); err != nil {
-	// 		slog.Error("Rewards server shutdown failed", slog.Any("err", err))
 	// 	}
 	// }()
 	//

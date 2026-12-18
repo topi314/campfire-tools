@@ -15,8 +15,7 @@ type redeemCode struct {
 	StoreURL string `json:"storeUrl"`
 }
 
-// WebRedeem answers GET /api/web/redeem?code=... for the redeem page. Both the tracker and the rewards site serve it,
-// since the redeem page is part of the same website.
+// redeem answers GET /api/web/redeem?code=... for the redeem page.
 func (h *handler) redeem(w http.ResponseWriter, r *http.Request) {
 	code, err := h.lookupRedeemCode(r.Context(), r.URL.Query().Get("code"))
 	if err != nil {

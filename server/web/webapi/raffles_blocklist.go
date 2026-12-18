@@ -29,7 +29,7 @@ func (h *handler) unblockRaffleMember(w http.ResponseWriter, r *http.Request) {
 	h.setRaffleBlock(w, r, false)
 }
 
-// webRaffleBlock blocks or unblocks a member from all raffles of the owner. Blocking also removes them as a current
+// setRaffleBlock blocks or unblocks a member from all raffles of the owner. Blocking also removes them as a current
 // winner of this raffle.
 func (h *handler) setRaffleBlock(w http.ResponseWriter, r *http.Request, block bool) {
 	ctx := r.Context()
@@ -105,7 +105,7 @@ func (h *handler) writeBlocklist(w http.ResponseWriter, r *http.Request, userID 
 	writeJSON(w, http.StatusOK, list)
 }
 
-// WebRaffleBlocklist lists the members the user blocked from all their raffles.
+// getBlocklist lists the members the user blocked from all their raffles.
 func (h *handler) getBlocklist(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -114,7 +114,7 @@ func (h *handler) getBlocklist(w http.ResponseWriter, r *http.Request) {
 	h.writeBlocklist(w, r, session.UserID)
 }
 
-// WebRaffleBlocklistSearch finds members to block by username, display name or id.
+// searchBlocklist finds members to block by username, display name or id.
 func (h *handler) searchBlocklist(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {

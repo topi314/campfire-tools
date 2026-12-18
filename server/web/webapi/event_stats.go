@@ -283,7 +283,7 @@ type eventStatsResponse struct {
 	Errors []string          `json:"errors"`
 }
 
-// WebEventStats compares the check-ins of clubs at a big multi-day event (see event_stats_config.go). The query has
+// getEventStats compares the check-ins of clubs at a big multi-day event (see event_stats_config.go). The query has
 // the event key (event) and the club IDs (club, repeated).
 func (h *handler) getEventStats(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {

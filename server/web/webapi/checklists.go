@@ -276,7 +276,7 @@ func (h *handler) listChecklists(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// WebCreateChecklist creates a checklist, imports the people of its events and gives the creator access.
+// createChecklist creates a checklist, imports the people of its events and gives the creator access.
 func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -335,7 +335,7 @@ func (h *handler) createChecklist(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// webChecklist loads the checklist of the path for a user who has access to it. Like before, checklists without
+// loadChecklist loads the checklist of the path for a user who has access to it. Like before, checklists without
 // access answer 404.
 func (h *handler) loadChecklist(w http.ResponseWriter, r *http.Request) (*database.Checklist, string, bool) {
 	session, ok := requireUser(w, r)
@@ -418,7 +418,7 @@ func (h *handler) writeChecklist(w http.ResponseWriter, r *http.Request, checkli
 	writeJSON(w, http.StatusOK, out)
 }
 
-// WebChecklist returns the checklist. Like the old page and its polling, it first updates the people of events that
+// getChecklist returns the checklist. Like the old page and its polling, it first updates the people of events that
 // are still running.
 func (h *handler) getChecklist(w http.ResponseWriter, r *http.Request) {
 	checklist, _, ok := h.loadChecklist(w, r)
@@ -451,7 +451,7 @@ func (h *handler) joinChecklist(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, checklistSummary{ID: checklist.ID, Token: checklist.Token, Title: checklist.Title, CreatedAt: checklist.CreatedAt})
 }
 
-// WebChecklistToggle marks a person as received or not. When someone else marked them first, it answers 409 with who.
+// toggleChecklistEntry marks a person as received or not. When someone else marked them first, it answers 409 with who.
 func (h *handler) toggleChecklistEntry(w http.ResponseWriter, r *http.Request) {
 	checklist, userID, ok := h.loadChecklist(w, r)
 	if !ok {
@@ -504,7 +504,7 @@ func (h *handler) toggleChecklistEntry(w http.ResponseWriter, r *http.Request) {
 	h.writeChecklist(w, r, *checklist, "")
 }
 
-// WebUpdateChecklist saves the name and whether only checked-in people count, then imports the people again.
+// updateChecklist saves the name and whether only checked-in people count, then imports the people again.
 func (h *handler) updateChecklist(w http.ResponseWriter, r *http.Request) {
 	checklist, _, ok := h.loadChecklist(w, r)
 	if !ok {

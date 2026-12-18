@@ -29,7 +29,7 @@ type clubImportJob struct {
 	Error string `json:"error,omitempty"`
 }
 
-// WebClubImports lists the club import jobs, newest first.
+// listClubImports lists the club import jobs, newest first.
 func (h *handler) listClubImports(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -67,7 +67,7 @@ type importClubRequest struct {
 	Club string `json:"club"`
 }
 
-// WebImportClub stores a club from its invite link or ID, and starts a job that imports its events and members.
+// importClub stores a club from its invite link or ID, and starts a job that imports its events and members.
 func (h *handler) importClub(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {

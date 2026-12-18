@@ -45,7 +45,7 @@ func newUserSettings(settings database.UserSettings) userSettings {
 	}
 }
 
-// WebMe tells the website who is logged in. Logged-out visitors get a null user, since many tools work without login.
+// getMe tells the website who is logged in. Logged-out visitors get a null user, since many tools work without login.
 func (h *handler) getMe(w http.ResponseWriter, r *http.Request) {
 	session := auth.GetSession(r)
 	if session.UserID == "" {
@@ -77,7 +77,7 @@ type timeZoneView struct {
 	Label string `json:"label"`
 }
 
-// WebTimeZones lists the time zones people can pick in their settings.
+// listTimeZones lists the time zones people can pick in their settings.
 func (h *handler) listTimeZones(w http.ResponseWriter, _ *http.Request) {
 	groups := make([]timeZoneGroupView, 0, len(timeZoneGroups))
 	for _, group := range timeZoneGroups {

@@ -3,6 +3,7 @@ package webapi
 import (
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	"github.com/topi314/campfire-tools/frontend"
 	"github.com/topi314/campfire-tools/internal/middlewares"
@@ -37,7 +38,9 @@ func Routes(srv *server.Server) http.Handler {
 	legacyRedirects(mux)
 
 	// Everything else is a page of the website.
-	mux.Handle("/", websiteHandler())
+	website := websiteHandler()
+	mux.Handle("/", website)
+	mux.Handle("GET /{$}", h.rewardsHome(website))
 
 	return middlewares.CORS(h.loadSession(h.sameOrigin(mux)))
 }
@@ -124,7 +127,7 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/web/rewards/{id}/codes/{code_id}", h.deleteRewardCode)
 	// The QR code is a picture, the website shows it with an <img>.
 	mux.Handle("GET /api/web/rewards/{id}/codes/{code_id}/qr", middlewares.Cache(http.HandlerFunc(h.getRewardCodeQR)))
-	// The redeem page is public. The rewards site answers the same route.
+	// The redeem page is public; people open it by scanning the QR code of a reward.
 	mux.HandleFunc("GET /api/web/redeem", h.redeem)
 
 	// Wrapped
@@ -155,28 +158,18 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/web/", notFound)
 }
 
-// RewardsRoutes serves the rewards site: the redeem page of the website, which people reach by scanning the QR code
-// of a reward, and the little of the API it needs. Nobody logs in there.
-func RewardsRoutes(srv *server.Server) http.Handler {
-	h := &handler{Server: srv}
-
-	mux := http.NewServeMux()
-
-	// The redeem page is all there is.
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/redeem", http.StatusFound)
+// rewardsHome sends visitors of the rewards domain from its start page to the redeem page, which is all they need
+// there. Other visitors get the start page of the website.
+func (h *handler) rewardsHome(website http.Handler) http.Handler {
+	rewards, _ := url.Parse(h.Cfg.Server.PublicRewardsURL)
+	tracker, _ := url.Parse(h.Cfg.Server.PublicTrackerURL)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rewards != nil && rewards.Host != "" && (tracker == nil || rewards.Host != tracker.Host) && r.Host == rewards.Host {
+			http.Redirect(w, r, "/redeem", http.StatusFound)
+			return
+		}
+		website.ServeHTTP(w, r)
 	})
-
-	// The website asks who is logged in on every page, and on this site it is nobody.
-	mux.HandleFunc("GET /api/web/me", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, currentUser{Settings: userSettings{Theme: "system"}})
-	})
-	mux.HandleFunc("GET /api/web/redeem", h.redeem)
-	mux.HandleFunc("/api/web/", notFound)
-
-	mux.Handle("/", websiteHandler())
-
-	return mux
 }
 
 func notFound(w http.ResponseWriter, _ *http.Request) {

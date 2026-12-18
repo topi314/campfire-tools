@@ -88,7 +88,7 @@ func newCategoryOptions(categories []string) []categoryOption {
 	return options
 }
 
-// WebClubFilters has the choices of the events filter of a club.
+// getClubFilters has the choices of the events filter of a club.
 func (h *handler) getClubFilters(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

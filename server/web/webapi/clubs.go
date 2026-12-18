@@ -55,7 +55,7 @@ type clubDetail struct {
 	Pinned bool `json:"pinned"`
 }
 
-// webClubFromPath loads the club of the path, or answers 404/500 and returns false.
+// clubFromPath loads the club of the path, or answers 404/500 and returns false.
 func (h *handler) clubFromPath(w http.ResponseWriter, r *http.Request) (*database.ClubWithCreator, bool) {
 	club, err := h.DB.GetClub(r.Context(), r.PathValue("club_id"))
 	if err != nil {
@@ -105,7 +105,7 @@ func (h *handler) listPinnedClubs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, clubs)
 }
 
-// WebClubs lists all clubs, the pinned ones of the user first.
+// listClubs lists all clubs, the pinned ones of the user first.
 func (h *handler) listClubs(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -157,7 +157,7 @@ type updateClubRequest struct {
 	AutoEventImport *bool `json:"autoEventImport"`
 }
 
-// WebUpdateClub changes the pin of the user and the auto event import of a club. Fields left out stay as they are.
+// updateClub changes the pin of the user and the auto event import of a club. Fields left out stay as they are.
 func (h *handler) updateClub(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -210,7 +210,7 @@ func (h *handler) writeClubDetail(w http.ResponseWriter, r *http.Request, userID
 	writeJSON(w, http.StatusOK, detail)
 }
 
-// WebRefreshClub imports the club and its active events from Campfire again.
+// refreshClub imports the club and its active events from Campfire again.
 func (h *handler) refreshClub(w http.ResponseWriter, r *http.Request) {
 	session, ok := requireUser(w, r)
 	if !ok {
@@ -234,7 +234,7 @@ type clubOverview struct {
 	Events []Event `json:"events"`
 }
 
-// WebClubOverview has the totals and all events of a club, newest first.
+// getClubOverview has the totals and all events of a club, newest first.
 func (h *handler) getClubOverview(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

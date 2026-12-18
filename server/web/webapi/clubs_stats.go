@@ -323,7 +323,7 @@ type clubStats struct {
 	Months     []statsMonth    `json:"months"`
 }
 
-// WebClubStats has the event categories and the check-ins per month of a club, for the events of the filter.
+// getClubStats has the event categories and the check-ins per month of a club, for the events of the filter.
 func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -389,7 +389,7 @@ type digitalCodes struct {
 	Notes  []digitalCodeNote  `json:"notes"`
 }
 
-// WebClubDigitalCodes has the digital codes per month with predictions. They don't depend on the events filter.
+// getClubDigitalCodes has the digital codes per month with predictions. They don't depend on the events filter.
 func (h *handler) getClubDigitalCodes(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -458,7 +458,7 @@ type leagueGoals struct {
 	MinBiggestEventCheckIns int `json:"minBiggestEventCheckIns"`
 }
 
-// WebClubLeagueGoals has the old league goals of a quarter. Like before, they only count CA events, and follow the
+// getClubLeagueGoals has the old league goals of a quarter. Like before, they only count CA events, and follow the
 // creator and category of the filter.
 func (h *handler) getClubLeagueGoals(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {

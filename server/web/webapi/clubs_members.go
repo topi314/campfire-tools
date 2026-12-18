@@ -14,7 +14,7 @@ type clubMembers struct {
 	Totals  totals      `json:"totals"`
 }
 
-// WebClubMembers lists the members who went to the events of the filter, most check-ins first.
+// listClubMembers lists the members who went to the events of the filter, most check-ins first.
 func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -60,7 +60,7 @@ type clubMember struct {
 	Totals     memberTotals `json:"totals"`
 }
 
-// WebClubMember has the events of one club a member checked in to, and the ones they accepted but missed.
+// getClubMember has the events of one club a member checked in to, and the ones they accepted but missed.
 func (h *handler) getClubMember(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return

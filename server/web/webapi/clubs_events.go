@@ -21,7 +21,7 @@ type clubEvents struct {
 	Totals totals     `json:"totals"`
 }
 
-// WebClubEvents lists the events of the filter, most check-ins first.
+// listClubEvents lists the events of the filter, most check-ins first.
 func (h *handler) listClubEvents(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -64,7 +64,7 @@ type clubEventOptions struct {
 	Categories []categoryOption `json:"categories"`
 }
 
-// WebToolClubEvents lists all events of a club for the event pickers of the raffle, checklist and export pages. The
+// listClubEventOptions lists all events of a club for the event pickers of the raffle, checklist and export pages. The
 // website filters them itself.
 func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {

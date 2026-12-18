@@ -94,7 +94,7 @@ type eventDetail struct {
 	Totals totals               `json:"totals"`
 }
 
-// WebEvent has a tracked event with its members. The check-ins of the members count all meets of the club.
+// getEvent has a tracked event with its members. The check-ins of the members count all meets of the club.
 func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -219,7 +219,7 @@ type shareLink struct {
 	URL string `json:"url"`
 }
 
-// WebEventShareLink asks Campfire for a link to the event that people can open in the app.
+// createEventShareLink asks Campfire for a link to the event that people can open in the app.
 func (h *handler) createEventShareLink(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -242,7 +242,7 @@ type refreshedEvent struct {
 	ClubID  string `json:"clubId"`
 }
 
-// WebRefreshEvent imports an event from Campfire again. Events Campfire no longer has are deleted, like before.
+// refreshEvent imports an event from Campfire again. Events Campfire no longer has are deleted, like before.
 func (h *handler) refreshEvent(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
