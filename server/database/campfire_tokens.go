@@ -4,14 +4,11 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
-type CampfireToken struct {
-	ID        int       `db:"campfire_token_id"`
-	Token     string    `db:"campfire_token_token"`
-	ExpiresAt time.Time `db:"campfire_token_expires_at"`
-	Email     string    `db:"campfire_token_email"`
-}
+type CampfireToken = dbsqlc.CampfireToken
 
 func (d *Database) InsertCampfireToken(ctx context.Context, token CampfireToken) error {
 	query := `INSERT INTO campfire_tokens (campfire_token_token, campfire_token_expires_at, campfire_token_email) VALUES ($1, $2, $3) RETURNING campfire_token_id`
