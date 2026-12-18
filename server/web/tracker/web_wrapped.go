@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/server/database"
@@ -31,8 +30,7 @@ func (h *handler) wrappedWebRoutes(mux *http.ServeMux) {
 }
 
 const (
-	legacyWrappedMusicPath = "/tracker/wrapped/music/"
-	webWrappedMusicPath    = "/api/web/wrapped/music/"
+	webWrappedMusicPath = "/api/web/wrapped/music/"
 )
 
 // WebWrappedGallery is what the Wrapped page shows: the saved Wrappeds and the clubs one can be made for.
@@ -228,12 +226,6 @@ func (h *handler) WebClubWrappedData(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeServerError(w, r, "Failed to fetch the club's numbers", err)
 		return
-	}
-	// Tracks of the music folder are served by the website API.
-	for i, track := range data.Music {
-		if name, ok := strings.CutPrefix(track.URL, legacyWrappedMusicPath); ok {
-			data.Music[i].URL = webWrappedMusicPath + name
-		}
 	}
 	if data.Saved, err = h.webWrappedSaved(r, club.Club.ID, year, session.UserID); err != nil {
 		writeServerError(w, r, "Failed to fetch the saved Wrapped", err)

@@ -9,7 +9,6 @@ require (
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/lib/pq v1.10.9
 	github.com/topi314/gomigrate v0.0.0-20250604001904-f3f6e21ecfc9
-	github.com/topi314/goreload v0.0.0-20251020232344-560d00e2bb71
 	github.com/yeqown/go-qrcode/v2 v2.2.5
 	github.com/yeqown/go-qrcode/writer/standard v1.3.0
 	golang.org/x/oauth2 v0.33.0

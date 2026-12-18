@@ -15,7 +15,6 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/topi314/campfire-tools/internal/xquery"
 	"github.com/topi314/campfire-tools/server/campfire"
 )
 
@@ -45,122 +44,6 @@ var defaultFields = []string{
 	FieldRSVPStatus,
 	FieldEventID,
 	FieldEventName,
-}
-
-type ExportVars struct {
-	SelectedEventID string
-	Error           string
-}
-
-func (h *handler) Export(w http.ResponseWriter, r *http.Request) {
-	h.renderExport(w, r, "")
-}
-
-func (h *handler) renderExport(w http.ResponseWriter, r *http.Request, errorMessage string) {
-	if strings.HasPrefix(r.URL.Path, "/tracker/club/") {
-		h.renderTrackerClubExport(w, r, errorMessage)
-		return
-	}
-
-	query := r.URL.Query()
-	ctx := r.Context()
-
-	eventID := query.Get("event")
-
-	if err := h.Templates().ExecuteTemplate(w, "export.gohtml", ExportVars{
-		SelectedEventID: eventID,
-		Error:           errorMessage,
-	}); err != nil {
-		slog.ErrorContext(ctx, "Failed to render export template", slog.Any("err", err))
-	}
-}
-
-func (h *handler) DoExport(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	if err := r.ParseForm(); err != nil {
-		slog.ErrorContext(ctx, "Failed to parse form", slog.Any("err", err))
-		http.Error(w, "Failed to parse form: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	events := strings.TrimSpace(r.FormValue("events"))
-	eventIDs := r.Form["ids"]
-	includeMissingMembers := xquery.ParseBool(r.Form, "include_missing_members", false)
-	combineCSVs := xquery.ParseBool(r.Form, "combine_csv", false)
-	includedFields := r.Form["included_fields"]
-	if len(includedFields) == 0 {
-		includedFields = defaultFields
-	}
-
-	slog.Info("Received export request",
-		slog.String("url", r.URL.String()),
-		slog.String("events", events),
-		slog.Bool("include_missing_members", includeMissingMembers),
-		slog.Bool("combine_csv", combineCSVs),
-		slog.Any("included_fields", includedFields),
-	)
-
-	if events == "" && len(eventIDs) == 0 {
-		h.renderExport(w, r, "Missing 'events' parameter")
-		return
-	}
-
-	var allEvents []string
-	for _, event := range strings.Split(events, "\n") {
-		event = strings.TrimSpace(event)
-		if event == "" {
-			continue
-		}
-		allEvents = append(allEvents, event)
-	}
-
-	if len(allEvents) > 50 {
-		h.renderExport(w, r, fmt.Sprintf("please limit the number of URLs to 50, got %d.", len(allEvents)))
-		return
-	}
-
-	allEvents = append(allEvents, eventIDs...)
-
-	campfireEvents, err := h.getAllEvents(ctx, allEvents)
-	if err != nil {
-		slog.Log(ctx, logLevelFor(err), "Failed to get all events", slog.Any("err", err))
-		h.renderExport(w, r, fmt.Sprintf("Failed to get all events: %s", err.Error()))
-		return
-	}
-
-	slog.InfoContext(ctx, "Fetched events", slog.Int("events", len(events)))
-
-	var allRecords []Records
-	if combineCSVs {
-		records := [][]string{
-			includedFields,
-		}
-
-		for _, event := range campfireEvents {
-			records = append(records, getRecords(event, includeMissingMembers, includedFields)...)
-		}
-
-		allRecords = append(allRecords, Records{
-			name:    exportName(),
-			records: records,
-		})
-	} else {
-		for _, event := range campfireEvents {
-			records := [][]string{
-				includedFields,
-			}
-
-			records = append(records, getRecords(event, includeMissingMembers, includedFields)...)
-
-			allRecords = append(allRecords, Records{
-				name:    fmt.Sprintf("export_%s_%s", event.ID, cleanFilename(event.Name)),
-				records: records,
-			})
-		}
-	}
-
-	h.exportRecords(ctx, w, allRecords, combineCSVs)
 }
 
 func (h *handler) getAllEvents(ctx context.Context, allEvents []string) ([]campfire.Event, error) {

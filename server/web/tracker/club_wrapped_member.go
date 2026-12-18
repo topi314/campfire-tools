@@ -2,13 +2,7 @@ package tracker
 
 import (
 	"cmp"
-	"database/sql"
-	"encoding/json"
-	"errors"
-	"log/slog"
-	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -40,49 +34,6 @@ type WrappedMemberStats struct {
 	Favorite string `json:"favorite"`
 	// FirstCheckIn is the trainer's first check-in at this club in any year.
 	FirstCheckIn time.Time `json:"firstCheckIn"`
-}
-
-// TrackerClubWrappedMember returns the member of the year stats for one trainer as JSON.
-func (h *handler) TrackerClubWrappedMember(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	clubID := r.PathValue("club_id")
-	memberID := r.PathValue("member_id")
-
-	year, err := strconv.Atoi(r.URL.Query().Get("year"))
-	if err != nil || year < 2000 || year > 9999 {
-		http.Error(w, "Invalid year", http.StatusBadRequest)
-		return
-	}
-	from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-
-	member, err := h.DB.GetMember(ctx, memberID)
-	if errors.Is(err, sql.ErrNoRows) {
-		http.Error(w, "Trainer not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch wrapped member", slog.String("member_id", memberID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch trainer", http.StatusInternalServerError)
-		return
-	}
-	rsvps, err := h.DB.GetClubWrappedMemberRSVPs(ctx, clubID, memberID, from.AddDate(1, 0, 0))
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch wrapped member RSVPs", slog.String("club_id", clubID), slog.String("member_id", memberID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch trainer stats", http.StatusInternalServerError)
-		return
-	}
-
-	stats := buildWrappedMember(*member, rsvps, from, time.Now().UTC(), r.URL.Query().Get("only_ca") == "true")
-	if stats.CheckIns == 0 {
-		http.Error(w, "This trainer has no check-ins at this club in that year", http.StatusNotFound)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	if err = json.NewEncoder(w).Encode(stats); err != nil {
-		slog.ErrorContext(ctx, "Failed to write wrapped member stats", slog.Any("err", err))
-	}
 }
 
 // buildWrappedMember sums up a trainer's RSVPs since from. rsvps has to be sorted by time and may go back further.

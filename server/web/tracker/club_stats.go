@@ -7,14 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
-	"github.com/topi314/campfire-tools/internal/xquery"
-	"github.com/topi314/campfire-tools/internal/xtime"
 	"github.com/topi314/campfire-tools/server/web/models"
 )
 
@@ -39,16 +36,6 @@ var digitalCodeRateExceptionMonth = time.Date(2026, time.July, 1, 0, 0, 0, 0, ti
 
 // Starting November 2026, Friendship Friday check-ins count toward digital codes.
 var friendshipFridayCountsFrom = time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
-
-type TrackerClubStatsVars struct {
-	models.Club
-	EventsFilter
-
-	EventCategories models.EventCategories
-	LeagueGoals     LeagueGoals
-	DigitalCodes    DigitalCodes
-	CategorySort    string
-}
 
 type LeagueGoals struct {
 	Open               bool
@@ -89,98 +76,6 @@ type DigitalCodeMonth struct {
 type DigitalCodeNote struct {
 	Mark int
 	Text string
-}
-
-func (h *handler) TrackerClubStats(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	clubID := r.PathValue("club_id")
-	query := r.URL.Query()
-
-	from := xquery.ParseTime(query, "from", time.Time{})
-	to := xquery.ParseTime(query, "to", time.Time{})
-	if !to.IsZero() {
-		to = to.Add(time.Hour*23 + time.Minute*59 + time.Second*59) // End of the day
-	}
-
-	onlyCAEvents := xquery.ParseBool(query, "only-ca-events", false)
-	eventCreator := query.Get("event-creator")
-	eventCategory := query.Get("event-category")
-	categorySort := query.Get("category-sort")
-	switch categorySort {
-	case "check-ins", "check-ins-asc", "name", "name-desc", "events", "events-asc":
-	default:
-		categorySort = "check-ins"
-	}
-	categoriesClosed := xquery.ParseBool(query, "event-categories-closed", false)
-	digitalCodesClosed := xquery.ParseBool(query, "digital-codes-closed", false)
-	leagueGoalsClosed := xquery.ParseBool(query, "league-goals-closed", true)
-	leagueGoalQuarter := query.Get("league-goal-quarter")
-
-	club, err := h.DB.GetClub(ctx, clubID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			h.NotFound(w, r)
-			return
-		}
-		http.Error(w, "Failed to fetch club: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	quarterFrom, quarterTo := xtime.GetRangeFromQuarter(leagueGoalQuarter)
-
-	eventCreators, err := h.getEventCreators(ctx, clubID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch event creators for club", slog.String("club_id", clubID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch event creators: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	eventCategoriesList, err := h.DB.GetClubEventCategories(ctx, clubID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch event categories for club", slog.String("club_id", clubID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch event categories: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	eventCategories, err := h.calculateEventCategories(ctx, clubID, from, to, onlyCAEvents, eventCreator, eventCategory, categorySort, categoriesClosed)
-	if err != nil {
-		http.Error(w, "Failed to fetch event categories: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	digitalCodes, err := h.calculateDigitalCodes(ctx, clubID, digitalCodesClosed)
-	if err != nil {
-		http.Error(w, "Failed to fetch digital codes: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	goals, err := h.calculateLeagueGoals(ctx, clubID, quarterFrom, quarterTo, eventCreator, eventCategory, leagueGoalQuarter, leagueGoalsClosed)
-	if err != nil {
-		http.Error(w, "Failed to fetch league goals: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	if err = h.Templates().ExecuteTemplate(w, "tracker_club_stats.gohtml", TrackerClubStatsVars{
-		Club: models.NewClub(*club),
-		EventsFilter: EventsFilter{
-			FilterURL:             r.URL.Path,
-			From:                  from,
-			To:                    to,
-			OnlyCAEvents:          onlyCAEvents,
-			Quarters:              xtime.GetQuarters(),
-			EventCreators:         eventCreators,
-			SelectedEventCreator:  eventCreator,
-			CategoryOptions:       eventCategoriesList,
-			SelectedEventCategory: eventCategory,
-		},
-		EventCategories: *eventCategories,
-		DigitalCodes:    *digitalCodes,
-		LeagueGoals:     *goals,
-		CategorySort:    categorySort,
-	}); err != nil {
-		slog.ErrorContext(ctx, "Failed to render tracker club stats template", slog.String("club_id", clubID), slog.Any("err", err))
-	}
 }
 
 func (h *handler) calculateEventCategories(ctx context.Context, clubID string, from time.Time, to time.Time, onlyCAEvents bool, eventCreator string, eventCategory string, sort string, categoriesClosed bool) (*models.EventCategories, error) {

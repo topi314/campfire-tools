@@ -3,22 +3,17 @@ package tracker
 import (
 	"cmp"
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/topi314/campfire-tools/internal/eventcategory"
-	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/models"
 )
@@ -55,20 +50,6 @@ var wrappedDefaultTracks = []WrappedTrack{
 
 // wrappedMusicExtensions are the audio files offered from the music folder.
 var wrappedMusicExtensions = []string{".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac", ".webm"}
-
-type TrackerClubWrappedVars struct {
-	models.Club
-	Year  int
-	Years []int
-	Data  WrappedData
-}
-
-type TrackerClubWrappedViewVars struct {
-	models.Club
-	Year  int
-	Years []int
-	Saved WrappedSaved
-}
 
 type WrappedData struct {
 	Club       WrappedClub    `json:"club"`
@@ -188,79 +169,6 @@ type WrappedTrack struct {
 	URL  string `json:"url"`
 }
 
-// TrackerClubWrapped shows the saved Wrapped of a club, or the editor when there is none or with the edit parameter.
-func (h *handler) TrackerClubWrapped(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	clubID := r.PathValue("club_id")
-
-	club, err := h.DB.GetClub(ctx, clubID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			h.NotFound(w, r)
-			return
-		}
-		http.Error(w, "Failed to fetch club: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	years, err := h.DB.GetClubEventYears(ctx, clubID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch club event years", slog.String("club_id", clubID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch club event years: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	now := time.Now().UTC()
-	year := now.Year()
-	if y, err := strconv.Atoi(r.URL.Query().Get("year")); err == nil && y > 2000 && y <= now.Year()+1 {
-		year = y
-	}
-	if !slices.Contains(years, year) {
-		years = append(years, year)
-		slices.Sort(years)
-		slices.Reverse(years)
-	}
-
-	var saved *WrappedSaved
-	if s, err := h.DB.GetSavedWrapped(ctx, clubID, year); err == nil {
-		saved = newWrappedSaved(*s, auth.GetSession(r).UserID)
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		slog.ErrorContext(ctx, "Failed to fetch saved wrapped", slog.String("club_id", clubID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch the saved Wrapped: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// The saved version is shown first, the editor only when somebody wants to change it.
-	if saved != nil && !r.URL.Query().Has("edit") {
-		if err = h.Templates().ExecuteTemplate(w, "tracker_club_wrapped_view.gohtml", TrackerClubWrappedViewVars{
-			Club:  models.NewClub(*club),
-			Year:  year,
-			Years: years,
-			Saved: *saved,
-		}); err != nil {
-			slog.ErrorContext(ctx, "Failed to render tracker club wrapped view template", slog.String("club_id", clubID), slog.Any("err", err))
-		}
-		return
-	}
-
-	data, err := h.wrappedData(ctx, *club, year, true, nil)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch wrapped data", slog.String("club_id", clubID), slog.Any("err", err))
-		http.Error(w, "Failed to fetch the club's numbers: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	data.Saved = saved
-
-	if err = h.Templates().ExecuteTemplate(w, "tracker_club_wrapped.gohtml", TrackerClubWrappedVars{
-		Club:  models.NewClub(*club),
-		Year:  year,
-		Years: years,
-		Data:  data,
-	}); err != nil {
-		slog.ErrorContext(ctx, "Failed to render tracker club wrapped template", slog.String("club_id", clubID), slog.Any("err", err))
-	}
-}
-
 // wrappedData fetches and calculates everything a club's Wrapped shows. The excluded members count nowhere.
 // onlyCA only counts events by Community Ambassadors, unless the club has none of them in this year.
 func (h *handler) wrappedData(ctx context.Context, club database.ClubWithCreator, year int, onlyCA bool, excluded []string) (WrappedData, error) {
@@ -331,20 +239,6 @@ func wrappedCAEvents(events []database.WrappedEvent) []database.WrappedEvent {
 	return ca
 }
 
-// TrackerWrappedMusic serves an audio file from the configured music folder.
-// Only names from the folder listing are served, so a request can never leave the folder.
-func (h *handler) TrackerWrappedMusic(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	dir := h.Cfg.Wrapped.MusicDir
-	if dir == "" || !slices.ContainsFunc(h.wrappedMusicFiles(), func(file string) bool { return file == name }) {
-		h.NotFound(w, r)
-		return
-	}
-
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.ServeFile(w, r, filepath.Join(dir, name))
-}
-
 func (h *handler) wrappedMusicFiles() []string {
 	dir := h.Cfg.Wrapped.MusicDir
 	if dir == "" {
@@ -374,7 +268,7 @@ func (h *handler) wrappedMusicTracks() []WrappedTrack {
 	for _, file := range h.wrappedMusicFiles() {
 		tracks = append(tracks, WrappedTrack{
 			Name: strings.TrimSuffix(file, filepath.Ext(file)),
-			URL:  "/tracker/wrapped/music/" + url.PathEscape(file),
+			URL:  webWrappedMusicPath + url.PathEscape(file),
 		})
 	}
 	return tracks

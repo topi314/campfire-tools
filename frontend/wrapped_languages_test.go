@@ -1,4 +1,4 @@
-package server
+package frontend
 
 import (
 	"os"
@@ -16,7 +16,7 @@ var (
 
 // TestWrappedLanguages checks that every language has all texts of the Wrapped slides, with the same placeholders.
 func TestWrappedLanguages(t *testing.T) {
-	const dir = "web/static/wrapped/"
+	const dir = "app/wrapped/engine/"
 	read := func(name string) map[string][]string {
 		content, err := os.ReadFile(dir + "lang/" + name)
 		if err != nil {

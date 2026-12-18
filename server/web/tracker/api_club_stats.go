@@ -272,7 +272,7 @@ func (h *handler) APIClubStats(w http.ResponseWriter, r *http.Request) {
 	response, err := h.computeClubStats(ctx, clubID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			h.NotFound(w, r)
+			http.NotFound(w, r)
 			return
 		}
 		slog.ErrorContext(ctx, "Failed to compute club stats", slog.Any("error", err), slog.String("club_id", clubID))
@@ -587,8 +587,4 @@ func apiEventTypeFromCategory(category string) string {
 		return "other"
 	}
 	return strings.ReplaceAll(strings.ToLower(category), " ", "_")
-}
-
-func apiEventTypeFromName(liveEventName string) string {
-	return apiEventTypeFromCategory(eventCategoryFromName(liveEventName))
 }

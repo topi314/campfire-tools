@@ -27,7 +27,7 @@ func (h *handler) Image(w http.ResponseWriter, r *http.Request) {
 func (h *handler) LiveImage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !fs.ValidPath(name) {
-		h.NotFound(w, r)
+		http.NotFound(w, r)
 		return
 	}
 	remote := url.URL{Scheme: "https", Host: "social.nianticlabs.com", Path: "/images/" + name}

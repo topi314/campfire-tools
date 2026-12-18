@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -37,10 +36,6 @@ func (h *handler) auth(next http.Handler) http.Handler {
 				break
 			}
 
-			if session == nil && strings.HasPrefix(r.URL.Path, "/tracker") {
-				h.forceLogin(w, r)
-				return
-			}
 		}
 
 		if session == nil {
@@ -64,37 +59,9 @@ func (h *handler) auth(next http.Handler) http.Handler {
 		// Admins come from the config and are checked on every request, so changes apply without logging in again.
 		session.Admin = session.UserID != "" && slices.Contains(h.Cfg.DiscordAuth.Admins, session.UserID)
 
-		settings := database.UserSettings{}
-		if session.UserID != "" {
-			var err error
-			settings, err = h.DB.GetUserSettings(ctx, session.UserID)
-			if err != nil {
-				slog.ErrorContext(ctx, "failed to load user settings", slog.Any("error", err))
-				settings = database.UserSettings{}
-			}
-		}
-		if !skipViewerCookies(r.URL.Path) {
-			syncViewerCookies(w, session.DiscordUser, session.Admin, settings)
-		}
-
 		r = r.WithContext(auth.SetSession(ctx, *session))
 		next.ServeHTTP(w, r)
 	})
-}
-
-func skipViewerCookies(path string) bool {
-	return strings.HasPrefix(path, "/static/") ||
-		strings.HasPrefix(path, "/images/") ||
-		strings.HasPrefix(path, "/api/") ||
-		strings.HasPrefix(path, "/dev/")
-}
-
-func (h *handler) forceLogin(w http.ResponseWriter, r *http.Request) {
-	u := url.URL{
-		Path:     "/tracker/login",
-		RawQuery: url.Values{"rd": {r.URL.Path}}.Encode(),
-	}
-	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
 func (h *handler) LoginCallback(w http.ResponseWriter, r *http.Request) {

@@ -1,7 +1,6 @@
 package tracker
 
 import (
-	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/topi314/campfire-tools/server"
+	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 )
 
@@ -216,8 +216,7 @@ func TestWrappedMusicFolder(t *testing.T) {
 		}
 	}
 
-	notFound := template.Must(template.New("not_found.gohtml").Parse("not found"))
-	h := &handler{Server: &server.Server{Templates: func() *template.Template { return notFound }}}
+	h := &handler{Server: &server.Server{}}
 	h.Cfg.Wrapped.MusicDir = dir
 
 	tracks := h.wrappedMusicTracks()
@@ -230,18 +229,20 @@ func TestWrappedMusicFolder(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /tracker/wrapped/music/{name}", h.TrackerWrappedMusic)
-	get := func(url string) string {
+	mux.HandleFunc("GET /api/web/wrapped/music/{name}", h.WebWrappedMusic)
+	get := func(url string) (int, string) {
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
-		return rec.Body.String()
+		r := httptest.NewRequest(http.MethodGet, url, nil)
+		r = r.WithContext(auth.SetSession(r.Context(), database.SessionWithUser{Session: database.Session{UserID: "1"}}))
+		mux.ServeHTTP(rec, r)
+		return rec.Code, rec.Body.String()
 	}
-	if got := get(track.URL); got != "audio" {
-		t.Errorf("GET %s = %q, want the audio file", track.URL, got)
+	if status, got := get(track.URL); status != http.StatusOK || got != "audio" {
+		t.Errorf("GET %s = %d %q, want the audio file", track.URL, status, got)
 	}
 	for _, name := range []string{"notes.txt", "..%2Fsecret.mp3", "..%5Csecret.mp3"} {
-		if got := get("/tracker/wrapped/music/" + name); got != "not found" {
-			t.Errorf("GET %s = %q, want not found", name, got)
+		if status, _ := get("/api/web/wrapped/music/" + name); status != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", name, status)
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/topi314/campfire-tools/frontend"
+	"github.com/topi314/campfire-tools/internal/middlewares"
 	"github.com/topi314/campfire-tools/server"
 )
 
@@ -18,7 +19,7 @@ func Routes(srv *server.Server) http.Handler {
 		Server: srv,
 	}
 
-	fs := srv.Reloader.CacheMiddleware(http.FileServer(h.StaticFS))
+	fs := middlewares.Cache(http.FileServer(h.StaticFS))
 
 	mux := http.NewServeMux()
 
@@ -42,8 +43,6 @@ func Routes(srv *server.Server) http.Handler {
 	mux.Handle("GET  /static/", fs)
 	mux.Handle("HEAD /static/", fs)
 
-	mux.Handle(server.ReloadRoute, srv.Reloader.Handler())
-
 	mux.Handle("/", websiteHandler())
 
 	return mux
@@ -59,13 +58,4 @@ func websiteHandler() http.Handler {
 		})
 	}
 	return handler
-}
-
-func (h *handler) NotFound(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	if err := h.Templates().ExecuteTemplate(w, "not_found.gohtml", nil); err != nil {
-		slog.ErrorContext(ctx, "Failed to render not found template", slog.String("err", err.Error()))
-		return
-	}
 }

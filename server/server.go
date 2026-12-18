@@ -7,7 +7,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"html/template"
 	"image"
 	"image/png"
 	"io/fs"
@@ -15,12 +14,10 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"time"
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
 	"github.com/disgoorg/disgo/webhook"
-	"github.com/topi314/goreload"
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/campfire"
@@ -28,57 +25,30 @@ import (
 	"github.com/topi314/campfire-tools/server/database"
 )
 
-const ReloadRoute = "/dev/reload"
-
 var (
+	// static has the files of Wrapped that the website loads from the backend: fonts, music and creatures.
 	//go:embed web/static
 	static embed.FS
-
-	//go:embed web
-	templates embed.FS
 
 	//go:embed web/static/campfire-tools-mini.png
 	logo []byte
 )
 
 func New(cfg Config) (*Server, error) {
-	reloader := goreload.New(goreload.Config{
-		Logger:  slog.Default(),
-		Route:   ReloadRoute,
-		Enabled: cfg.Dev,
-		MaxAge:  time.Hour,
-	})
-
 	var staticFS http.FileSystem
-	var t func() *template.Template
-
 	if cfg.Dev {
+		// Files from disk, so changes show up without a restart.
 		root, err := os.OpenRoot("server/web/")
 		if err != nil {
 			return nil, fmt.Errorf("failed to open static directory: %w", err)
 		}
 		staticFS = http.FS(root.FS())
-		t = func() *template.Template {
-			return reloader.MustParseTemplate(template.Must(template.New("templates").
-				Funcs(templateFuncs).
-				ParseFS(root.FS(), "templates/*.gohtml", "tracker/templates/*.gohtml", "rewards/templates/*.gohtml")))
-		}
-		reloader.Start(root.FS())
 	} else {
 		subStaticFS, err := fs.Sub(static, "web")
 		if err != nil {
 			return nil, fmt.Errorf("failed to create sub FS for static files: %w", err)
 		}
 		staticFS = http.FS(subStaticFS)
-
-		st := reloader.MustParseTemplate(template.Must(template.New("templates").
-			Funcs(templateFuncs).
-			ParseFS(templates, "web/templates/*.gohtml", "web/tracker/templates/*.gohtml", "web/rewards/templates/*.gohtml"),
-		))
-
-		t = func() *template.Template {
-			return st
-		}
 	}
 
 	db, err := database.New(cfg.Database)
@@ -125,10 +95,8 @@ func New(cfg Config) (*Server, error) {
 		DB:            db,
 		Auth:          auth.New(cfg.DiscordAuth, cfg.Server.PublicTrackerURL),
 		CampfireAuth:  cauth.New(cfg.CampfireAuth),
-		Templates:     t,
 		StaticFS:      staticFS,
 		WebhookClient: webhookClient,
-		Reloader:      reloader,
 		Logo:          logoPNG,
 	}
 
@@ -176,11 +144,9 @@ type Server struct {
 	DB                     *database.Database
 	Auth                   *auth.Auth
 	CampfireAuth           *cauth.Auth
-	Templates              func() *template.Template
 	StaticFS               http.FileSystem
 	WebhookClient          *webhook.Client
 	SentTokenNotifications []int
-	Reloader               *goreload.Reloader
 	Logo                   image.Image
 
 	resync eventResync
@@ -233,9 +199,6 @@ func (s *Server) Stop() {
 	//
 	// wg.Wait()
 
-	if s.Reloader != nil {
-		s.Reloader.Close()
-	}
 }
 
 func (s *Server) SendNotification(ctx context.Context, content string) {

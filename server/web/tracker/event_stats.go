@@ -2,111 +2,11 @@ package tracker
 
 import (
 	"fmt"
-	"log/slog"
-	"net/http"
 	"sort"
 
-	"golang.org/x/sync/errgroup"
-
-	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/web/models"
 )
-
-func (h *handler) TrackerEventStats(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	query := r.URL.Query()
-
-	eventKey := query.Get("event")
-
-	// Deduplicate and drop the empty selections coming from the growing club dropdowns.
-	selected := make(map[string]bool)
-	var clubIDs []string
-	for _, id := range query["club_id"] {
-		if id == "" || selected[id] {
-			continue
-		}
-		selected[id] = true
-		clubIDs = append(clubIDs, id)
-	}
-
-	event, eventOK := findConfiguredEvent(eventKey)
-	var liveEventIDs []string
-	if eventOK {
-		liveEventIDs = event.LiveEventIDs()
-	}
-	runStats := len(clubIDs) > 0 && eventOK && len(liveEventIDs) > 0
-
-	// The club list (for the dropdowns) and the RSVP data are independent, so
-	// fetch them concurrently.
-	var (
-		clubRefs []database.ClubRef
-		rsvps    []database.LiveEventMemberRSVP
-	)
-	eg, egCtx := errgroup.WithContext(ctx)
-	eg.Go(func() error {
-		var err error
-		clubRefs, err = h.DB.GetClubOptions(egCtx)
-		return err
-	})
-	if runStats {
-		eg.Go(func() error {
-			var err error
-			rsvps, err = h.DB.GetLiveEventRSVPs(egCtx, clubIDs, liveEventIDs)
-			return err
-		})
-	}
-	if err := eg.Wait(); err != nil {
-		http.Error(w, "Failed to fetch event stats: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	session := auth.GetSession(r)
-	vars := models.EventStatsVars{
-		User:             models.NewDiscordUser(session.DiscordUser),
-		SelectedEventKey: eventKey,
-	}
-
-	// Selected clubs in the order they appear in the club list (stable matrix order).
-	var selectedClubs []models.ClubOption
-	for _, club := range clubRefs {
-		c := models.ClubOption{
-			ID:       club.ID,
-			Name:     club.Name,
-			Selected: selected[club.ID],
-		}
-		vars.Clubs = append(vars.Clubs, c)
-		if c.Selected {
-			selectedClubs = append(selectedClubs, c)
-			vars.SelectedClubIDs = append(vars.SelectedClubIDs, c.ID)
-			vars.ClubNames = append(vars.ClubNames, c.Name)
-		}
-	}
-
-	for _, e := range ConfiguredEvents {
-		vars.Events = append(vars.Events, models.EventOption{
-			Key:      e.Key,
-			Name:     e.Name,
-			Selected: e.Key == eventKey,
-		})
-	}
-
-	if len(clubIDs) > 0 && eventKey != "" {
-		if !eventOK {
-			vars.Errors = append(vars.Errors, "Unknown event selected.")
-		} else if len(liveEventIDs) == 0 {
-			vars.Errors = append(vars.Errors, "This event has no live event IDs configured yet.")
-		}
-	}
-
-	if runStats && len(selectedClubs) > 0 {
-		buildEventStats(&vars, event, selectedClubs, rsvps)
-	}
-
-	if err := h.Templates().ExecuteTemplate(w, "tracker_event_stats.gohtml", vars); err != nil {
-		slog.ErrorContext(ctx, "Failed to render event stats template", slog.Any("err", err))
-	}
-}
 
 // buildEventStats fills the combined, per-club and "who checked in where"
 // sections of vars from the aggregated (club, live event, member) RSVP rows.

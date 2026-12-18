@@ -1,4 +1,6 @@
 dev = false
+# Turns off the importers, for a second server on the same database.
+no_background_jobs = false
 warn_unknown_event_categorie = false
 
 [log]
