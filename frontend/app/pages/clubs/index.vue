@@ -34,6 +34,22 @@ const pinned = computed(() => {
 });
 const others = computed(() => filtered.value.filter((club) => !isPinned(club.id)));
 
+// The jump bar: the first club of each letter in "All clubs" gets an anchor. Letters only make sense sorted by name.
+const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const firstOfLetter = computed(() => {
+  const first = new Map<string, string>();
+  if (sort.value !== "name") return first;
+  for (const club of others.value) {
+    const letter = clubLetter(club.name);
+    if (!first.has(letter)) first.set(letter, club.id);
+  }
+  return first;
+});
+const anchorOf = computed(() => new Map([...firstOfLetter.value].map(([letter, id]) => [id, letter])));
+function jumpTo(letter: string) {
+  document.getElementById(`letter-${letter === "#" ? "num" : letter}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 const pinning = ref<string | null>(null);
 async function togglePin(clubId: string) {
   pinning.value = clubId;
@@ -58,6 +74,24 @@ async function togglePin(clubId: string) {
       <USelect v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
       <p class="text-sm text-muted sm:ml-auto tabular">{{ countLabel(filtered.length, "club") }}</p>
     </div>
+
+    <nav
+      v-if="firstOfLetter.size > 1"
+      aria-label="Jump to a letter"
+      class="sticky -top-4 z-10 -mx-4 -my-2 flex flex-wrap justify-center border-b border-default bg-default/95 px-4 py-2 backdrop-blur sm:-top-6 sm:-mx-6 sm:px-6"
+    >
+      <UButton
+        v-for="letter in LETTERS"
+        :key="letter"
+        :label="letter"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        class="w-6 justify-center px-0 font-semibold"
+        :disabled="!firstOfLetter.has(letter)"
+        @click="jumpTo(letter)"
+      />
+    </nav>
 
     <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the clubs" :description="errorMessage(error)">
       <template #actions>
@@ -87,7 +121,13 @@ async function togglePin(clubId: string) {
             {{ group.name }}
           </h2>
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <NuxtLink v-for="club in group.items" :key="club.id" :to="`/clubs/${club.id}`" class="group">
+            <NuxtLink
+              v-for="club in group.items"
+              :id="!isPinned(club.id) && anchorOf.has(club.id) ? `letter-${anchorOf.get(club.id) === '#' ? 'num' : anchorOf.get(club.id)}` : undefined"
+              :key="club.id"
+              :to="`/clubs/${club.id}`"
+              class="group scroll-mt-14"
+            >
               <UCard class="h-full transition group-hover:ring-primary/50" :class="club.unavailableAt ? 'opacity-70' : ''" :ui="{ body: 'p-3 sm:p-3' }">
                 <div class="flex items-center gap-3">
                   <UAvatar :src="club.avatarUrl || '/default.png'" :alt="club.name" size="lg" />

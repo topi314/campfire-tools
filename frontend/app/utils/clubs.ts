@@ -67,6 +67,14 @@ export function countLabel(count: number, one: string, many = `${one}s`): string
 // compareClubNames sorts club names A to Z by their first letter or digit. Many names start with emojis or brackets,
 // which would otherwise all sort before A.
 export function compareClubNames(a: string, b: string): number {
-  const key = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, "");
-  return key(a).localeCompare(key(b), undefined, { sensitivity: "base" });
+  return clubSortKey(a).localeCompare(clubSortKey(b), undefined, { sensitivity: "base" });
+}
+
+const clubSortKey = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, "");
+
+// clubLetter is the letter of the jump bar a club belongs to: A to Z by the first letter of its sort key, with accents
+// dropped (Ä is A), and "#" for digits and other scripts.
+export function clubLetter(name: string): string {
+  const first = clubSortKey(name).normalize("NFD").charAt(0).toUpperCase();
+  return first >= "A" && first <= "Z" ? first : "#";
 }
