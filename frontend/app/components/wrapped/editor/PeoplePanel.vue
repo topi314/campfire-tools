@@ -11,7 +11,8 @@ const { project, data, memberStatus, excludedStatus, calculating } = editor;
 
 const MEDALS = ["text-amber-400", "text-zinc-400", "text-orange-600"];
 
-const member = computed(() => project.value.member);
+// The editor changes the project in place. Without a copy the member stays the same object, and nothing below updates.
+const member = computed(() => ({ ...project.value.member }));
 const picked = computed(() =>
   member.value.ids.map((id) => ({
     id,

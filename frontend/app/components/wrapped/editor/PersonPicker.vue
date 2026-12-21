@@ -14,6 +14,8 @@ const emit = defineEmits<{ pick: [person: WrappedCandidate] }>();
 
 const editor = useEditor();
 const search = ref("");
+// The field keeps the id of who was picked as its text, so every pick starts with a fresh one.
+const picks = ref(0);
 
 const items = computed(() =>
   editor.searchPeople(props.people, search.value).map((c) => ({
@@ -30,12 +32,14 @@ function pick(id: unknown) {
   search.value = "";
   if (person) {
     emit("pick", person);
+    picks.value++;
   }
 }
 </script>
 
 <template>
   <UInputMenu
+    :key="picks"
     v-model:search-term="search"
     :model-value="undefined"
     :items="items"

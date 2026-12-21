@@ -2,6 +2,8 @@
 // SlidesPanel lists the slides of the video: which are in it, their order and their settings, and adds own ones.
 import { useEditor } from "~/wrapped/editor";
 
+const emit = defineEmits<{ people: [] }>();
+
 const editor = useEditor();
 const { project, entries, onlyCAInfo, onlyCADisabled } = editor;
 
@@ -32,7 +34,7 @@ const included = computed(() => entries.value.filter((e) => e.enabled).length);
     </div>
 
     <ol class="flex flex-col gap-1.5" data-tour="slides">
-      <WrappedEditorSlideItem v-for="(entry, i) in entries" :key="entry.id" :entry="entry" :index="i" :count="entries.length" />
+      <WrappedEditorSlideItem v-for="(entry, i) in entries" :key="entry.id" :entry="entry" :index="i" :count="entries.length" @people="emit('people')" />
     </ol>
 
     <div class="flex flex-wrap items-center gap-2">

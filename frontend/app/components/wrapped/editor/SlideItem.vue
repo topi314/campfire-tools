@@ -15,6 +15,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   dragstart: [id: string];
+  people: [];
 }>();
 
 const editor = useEditor();
@@ -157,6 +158,15 @@ function onDrop(e: DragEvent) {
           <UBadge v-if="entry.sensitive && entry.available" :label="project.anonymous[id] ? 'Anonymous' : 'Names members'" size="sm" :color="project.anonymous[id] ? 'neutral' : 'warning'" variant="subtle" class="shrink-0" />
         </div>
         <span v-if="!entry.available" class="text-xs text-muted">{{ entry.note || `No data for ${data.year}` }}</span>
+        <UButton
+          v-if="id === 'member' && !entry.available"
+          label="Pick under People"
+          icon="i-lucide-users"
+          size="xs"
+          variant="link"
+          class="self-start px-0"
+          @click="emit('people')"
+        />
       </div>
       <div class="flex shrink-0 items-center">
         <UButton icon="i-lucide-arrow-up" size="xs" color="neutral" variant="ghost" aria-label="Move up" :disabled="index === 0" @click="editor.move(id, -1)" />
@@ -178,6 +188,11 @@ function onDrop(e: DragEvent) {
       <div v-if="entry.sensitive && entry.available" class="flex items-center justify-between gap-3">
         <span class="text-sm text-warning">Names members publicly.</span>
         <USwitch :model-value="!!project.anonymous[id]" label="Anonymous" size="sm" @update:model-value="(v) => editor.update((p) => (p.anonymous[id] = v))" />
+      </div>
+
+      <div v-if="id === 'member'" class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm text-muted">Who it is, their message and their numbers are under People.</span>
+        <UButton label="Edit under People" icon="i-lucide-users" size="sm" color="neutral" variant="outline" @click="emit('people')" />
       </div>
 
       <UFormField v-if="editable" label="Title" hint="Empty for the normal one" size="sm">

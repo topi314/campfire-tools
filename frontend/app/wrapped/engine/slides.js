@@ -133,7 +133,7 @@ export function statSlides(data, project) {
             id: "member",
             label: "Member of the year",
             available: data.members?.length > 0,
-            note: "pick a trainer under Member of the year",
+            note: "no trainer picked yet",
         },
         {id: "summary", label: "Summary of the year", available: data.totals.checkIns > 0},
         {id: "fireworks", label: "Fireworks goodbye", available: true},

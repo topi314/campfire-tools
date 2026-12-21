@@ -23,6 +23,14 @@ const tabs: TabsItem[] = [
   { label: "Share", icon: "i-lucide-share-2", value: "share" },
 ];
 
+// openPeople shows the People tab from its top, where the member of the year is picked.
+const peoplePanel = useTemplateRef<HTMLElement>("people-panel");
+async function openPeople() {
+  tab.value = "people";
+  await nextTick();
+  peoplePanel.value?.scrollIntoView({ block: "start" });
+}
+
 const yearItems = computed(() => (data.value.years ?? [data.value.year]).map((y) => ({ value: y, label: String(y) })));
 const backURL = computed(() => `/clubs/${encodeURIComponent(data.value.club.id)}/wrapped?year=${data.value.year}`);
 
@@ -108,10 +116,12 @@ useEventListener(window, "beforeunload", (e: BeforeUnloadEvent) => {
           :ui="{ list: 'px-2 overflow-x-auto overflow-y-hidden', trigger: 'grow sm:grow-0 lg:grow', label: 'hidden sm:inline lg:hidden xl:inline' }"
         />
         <div class="scroll-list flex-1 p-4 lg:min-h-0">
-          <WrappedEditorSlidesPanel v-show="tab === 'slides'" />
+          <WrappedEditorSlidesPanel v-show="tab === 'slides'" @people="openPeople" />
           <WrappedEditorDesignPanel v-show="tab === 'design'" />
           <WrappedEditorMusicPanel v-show="tab === 'music'" />
-          <WrappedEditorPeoplePanel v-show="tab === 'people'" />
+          <div v-show="tab === 'people'" ref="people-panel" class="scroll-mt-32 lg:scroll-mt-4">
+            <WrappedEditorPeoplePanel />
+          </div>
           <WrappedEditorSharePanel v-show="tab === 'share'" />
         </div>
         <WrappedEditorSlideModal />
