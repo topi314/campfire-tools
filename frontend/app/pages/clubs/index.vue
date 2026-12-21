@@ -21,9 +21,31 @@ const sortItems = [
   { label: "Most events", value: "events", icon: "i-lucide-arrow-down-wide-narrow" },
 ];
 
+// Which clubs to show by their import state. Kept in the URL like the sort.
+type Show = "all" | "auto" | "no-auto" | "unavailable";
+const show = computed<Show>({
+  get: () => (["auto", "no-auto", "unavailable"].includes(String(route.query.show)) ? (route.query.show as Show) : "all"),
+  set: (value) => router.replace({ query: { ...route.query, show: value === "all" ? undefined : value } }),
+});
+const matchesShow = (club: ClubListItem, value: Show) =>
+  value === "all" ||
+  (value === "unavailable" && !!club.unavailableAt) ||
+  (value === "auto" && club.autoEventImport && !club.unavailableAt) ||
+  (value === "no-auto" && !club.autoEventImport);
+const showItems = computed(() =>
+  (
+    [
+      { label: "All clubs", value: "all", icon: "i-lucide-tent" },
+      { label: "Auto import on", value: "auto", icon: "i-lucide-refresh-cw" },
+      { label: "No auto import", value: "no-auto", icon: "i-lucide-refresh-cw-off" },
+      { label: "Unavailable", value: "unavailable", icon: "i-lucide-triangle-alert" },
+    ] as const
+  ).map((item) => ({ ...item, label: `${item.label} (${clubs.value.filter((club) => matchesShow(club, item.value)).length})` })),
+);
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
-  const list = clubs.value.filter((club) => !q || club.name.toLowerCase().includes(q) || club.id === q);
+  const list = clubs.value.filter((club) => matchesShow(club, show.value) && (!q || club.name.toLowerCase().includes(q) || club.id === q));
   return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || compareClubNames(a.name, b.name));
 });
 // Pins come from the shared list, so pinning here or in the sidebar shows everywhere at once, in the user's order.
@@ -72,6 +94,7 @@ async function togglePin(clubId: string) {
         </template>
       </UInput>
       <USelect v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
+      <USelect v-model="show" :items="showItems" class="w-56" aria-label="Show clubs" />
       <p class="text-sm text-muted sm:ml-auto tabular">{{ countLabel(filtered.length, "club") }}</p>
     </div>
 
@@ -111,7 +134,7 @@ async function togglePin(clubId: string) {
       :actions="[{ label: 'Import club', icon: 'i-lucide-plus', to: '/clubs/import' }]"
     />
 
-    <UEmpty v-else-if="!filtered.length" icon="i-lucide-search-x" title="No clubs found" :description="`No club matches “${search}”.`" />
+    <UEmpty v-else-if="!filtered.length" icon="i-lucide-search-x" title="No clubs found" :description="search.trim() ? `No club matches “${search}” here.` : 'No club matches this filter.'" />
 
     <template v-else>
       <section v-for="group in [{ name: 'Pinned', icon: 'i-lucide-pin', items: pinned }, { name: pinned.length ? 'All clubs' : '', icon: '', items: others }]" :key="group.name" class="flex flex-col gap-3">
