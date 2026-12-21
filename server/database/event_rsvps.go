@@ -5,31 +5,34 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jmoiron/sqlx"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 const batchSize = 10_000
 
+// InsertEventRSVPs creates or updates the RSVPs in one transaction, batchSize at a time.
 func (d *Database) InsertEventRSVPs(ctx context.Context, rsvps []EventRSVP) error {
 	if len(rsvps) == 0 {
 		return nil
 	}
-	return d.inTx(ctx, func(tx *sqlx.Tx) error {
-		return insertEventRSVPs(ctx, tx, rsvps)
+	return d.InTx(ctx, func(q *dbsqlc.Queries) error {
+		return insertEventRSVPs(ctx, q, rsvps)
 	})
 }
 
-func insertEventRSVPs(ctx context.Context, tx *sqlx.Tx, rsvps []EventRSVP) error {
+func insertEventRSVPs(ctx context.Context, q *dbsqlc.Queries, rsvps []EventRSVP) error {
 	for chunk := range slices.Chunk(rsvps, batchSize) {
-		query := `
-			INSERT INTO event_rsvps (event_rsvp_event_id, event_rsvp_member_id, event_rsvp_status, event_rsvp_imported_at)
-			VALUES (:event_rsvp_event_id, :event_rsvp_member_id, :event_rsvp_status, now())
-			ON CONFLICT (event_rsvp_event_id, event_rsvp_member_id) DO UPDATE SET
-				event_rsvp_status = EXCLUDED.event_rsvp_status,
-				event_rsvp_imported_at = now()
-			`
-
-		if _, err := tx.NamedExecContext(ctx, query, chunk); err != nil {
+		params := dbsqlc.UpsertEventRSVPsParams{
+			EventIds:  make([]string, len(chunk)),
+			MemberIds: make([]string, len(chunk)),
+			Statuses:  make([]string, len(chunk)),
+		}
+		for i, rsvp := range chunk {
+			params.EventIds[i] = rsvp.EventID
+			params.MemberIds[i] = rsvp.MemberID
+			params.Statuses[i] = rsvp.Status
+		}
+		if err := q.UpsertEventRSVPs(ctx, params); err != nil {
 			return fmt.Errorf("failed to insert event RSVPs: %w", err)
 		}
 	}

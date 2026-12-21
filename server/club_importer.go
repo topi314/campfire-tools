@@ -2,14 +2,18 @@ package server
 
 import (
 	"context"
-	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server/database"
+	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
 var ErrContinueLater = errors.New("continue later")
@@ -33,16 +37,21 @@ func (s *Server) doImportClubs() {
 func (s *Server) doImportNextClub(ctx context.Context) error {
 	job, err := s.DB.GetNextPendingClubImportJob(ctx)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return err
 	}
 
+	var state database.ClubImportJobState
+	if err = json.Unmarshal(job.State, &state); err != nil {
+		return fmt.Errorf("failed to read the state of club import job %d: %w", job.ID, err)
+	}
+
 	slog.InfoContext(ctx, "Importing club", slog.Int("job_id", job.ID), slog.String("club_id", job.ClubID))
 
 	job.LastTriedAt = time.Now()
-	state, err := s.importClubEvents(ctx, *job, job.State.V)
+	state, err = s.importClubEvents(ctx, job, state)
 	if err != nil {
 		if errors.Is(err, ErrContinueLater) {
 			job.Status = database.ClubImportJobStatusPending
@@ -54,16 +63,29 @@ func (s *Server) doImportNextClub(ctx context.Context) error {
 		job.Status = database.ClubImportJobStatusCompleted
 		job.CompletedAt = time.Now()
 	}
-	job.State.V = state
+	rawState, marshalErr := json.Marshal(state)
+	if marshalErr != nil {
+		slog.ErrorContext(ctx, "Failed to write the state of club import job", slog.Any("err", marshalErr))
+		return errors.Join(err, marshalErr)
+	}
 
-	if updateErr := s.DB.UpdateClubImportJob(context.WithoutCancel(ctx), *job); updateErr != nil {
+	if updateErr := s.DB.UpdateClubImportJob(context.WithoutCancel(ctx), dbsqlc.UpdateClubImportJobParams{
+		ID:          job.ID,
+		ClubID:      job.ClubID,
+		CreatedAt:   job.CreatedAt,
+		CompletedAt: job.CompletedAt,
+		LastTriedAt: job.LastTriedAt,
+		Status:      job.Status,
+		State:       rawState,
+		Error:       job.Error,
+	}); updateErr != nil {
 		slog.ErrorContext(ctx, "Failed to update club import job after failure", slog.Any("err", updateErr))
 	}
 
 	return err
 }
 
-func (s *Server) importClubEvents(ctx context.Context, job database.ClubImportJob, state database.ClubImportJobState) (database.ClubImportJobState, error) {
+func (s *Server) importClubEvents(ctx context.Context, job dbsqlc.ClubImportJob, state database.ClubImportJobState) (database.ClubImportJobState, error) {
 	if len(state.Events) == 0 || state.EventCursor != nil {
 		pastEvents, cursor, err := s.Campfire.GetPastEvents(ctx, job.ClubID, state.EventCursor)
 		state.EventCursor = cursor

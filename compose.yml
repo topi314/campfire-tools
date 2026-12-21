@@ -2,7 +2,7 @@ services:
   campfire-tools:
     build: .
     ports:
-      - "8085:8085"
+      - "8084:8084"
     volumes:
       - ./config.toml:/var/lib/config.toml
       # Extra music for Wrapped videos, set music_dir = "/var/lib/music" in config.toml to use it

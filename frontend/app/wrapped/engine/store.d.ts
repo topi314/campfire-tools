@@ -1,0 +1,27 @@
+import type { WrappedData, WrappedProject } from "~/types/wrapped";
+
+export const TOP_COUNTS: number[];
+export const MAX_EXCLUDED: number;
+export const MAX_TITLE: number;
+export const MAX_FAREWELL: number;
+export const MAX_MEMBERS: number;
+export const STANDARD_TRACK: string;
+export function defaultProject(): WrappedProject;
+export function normalizeProject(project: unknown): WrappedProject;
+export function dataURL(clubID: string, year: number, project: WrappedProject): string;
+export function withPlaces(ids: string[], places?: Record<string, number>): [string[], Record<string, number>];
+export function memberURL(clubID: string, data: WrappedData, id: string): string;
+export function projectKey(clubID: string, year: number): string;
+export function loadProject(key: string): Promise<WrappedProject>;
+export function hasProject(key: string): Promise<boolean>;
+export function saveProject(key: string, project: WrappedProject): Promise<void>;
+export function getPhoto(id: string): Promise<Blob | undefined>;
+export function deletePhoto(id: string): Promise<void>;
+export function cleanPhotos(): Promise<void>;
+export function addPhoto(file: File): Promise<string>;
+export function getMusic(key: string): Promise<File | undefined>;
+export function setMusic(key: string, file: File | null): Promise<void>;
+export function photoIds(project: WrappedProject): string[];
+export function exportProject(project: WrappedProject, extra?: Record<string, unknown>): Promise<string>;
+export function importProject(json: string): Promise<WrappedProject>;
+export function unpackProject(parsed: unknown): Promise<{ project: WrappedProject; photos: Map<string, Blob> }>;

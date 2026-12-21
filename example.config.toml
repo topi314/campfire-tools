@@ -1,4 +1,6 @@
 dev = false
+# Turns off the importers, for a second server on the same database.
+no_background_jobs = false
 warn_unknown_event_categorie = false
 
 [log]
@@ -9,8 +11,8 @@ add_source = false
 [server]
 tracker_addr = ":8084"
 public_tracker_url = "http://localhost:8084"
-rewards_addr = ":8085"
-public_rewards_url = "http://localhost:8085"
+# Where the links and QR codes of rewards point to. It can be its own domain, as long as it leads to this server.
+public_rewards_url = "http://localhost:8084"
 
 [database]
 host = "localhost" # replace with db in case you run with the compose.yml

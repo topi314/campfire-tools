@@ -3,24 +3,20 @@ package server
 import (
 	"bytes"
 	"context"
-	"database/sql"
-	"embed"
+	_ "embed"
 	"errors"
 	"fmt"
-	"html/template"
 	"image"
 	"image/png"
-	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"path"
 	"time"
 
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/rest"
 	"github.com/disgoorg/disgo/webhook"
-	"github.com/topi314/goreload"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/campfire"
@@ -28,59 +24,12 @@ import (
 	"github.com/topi314/campfire-tools/server/database"
 )
 
-const ReloadRoute = "/dev/reload"
-
-var (
-	//go:embed web/static
-	static embed.FS
-
-	//go:embed web
-	templates embed.FS
-
-	//go:embed web/static/campfire-tools-mini.png
-	logo []byte
-)
+// logo goes in the middle of the QR codes of rewards.
+//
+//go:embed campfire-tools-mini.png
+var logo []byte
 
 func New(cfg Config) (*Server, error) {
-	reloader := goreload.New(goreload.Config{
-		Logger:  slog.Default(),
-		Route:   ReloadRoute,
-		Enabled: cfg.Dev,
-		MaxAge:  time.Hour,
-	})
-
-	var staticFS http.FileSystem
-	var t func() *template.Template
-
-	if cfg.Dev {
-		root, err := os.OpenRoot("server/web/")
-		if err != nil {
-			return nil, fmt.Errorf("failed to open static directory: %w", err)
-		}
-		staticFS = http.FS(root.FS())
-		t = func() *template.Template {
-			return reloader.MustParseTemplate(template.Must(template.New("templates").
-				Funcs(templateFuncs).
-				ParseFS(root.FS(), "templates/*.gohtml", "tracker/templates/*.gohtml", "rewards/templates/*.gohtml")))
-		}
-		reloader.Start(root.FS())
-	} else {
-		subStaticFS, err := fs.Sub(static, "web")
-		if err != nil {
-			return nil, fmt.Errorf("failed to create sub FS for static files: %w", err)
-		}
-		staticFS = http.FS(subStaticFS)
-
-		st := reloader.MustParseTemplate(template.Must(template.New("templates").
-			Funcs(templateFuncs).
-			ParseFS(templates, "web/templates/*.gohtml", "web/tracker/templates/*.gohtml", "web/rewards/templates/*.gohtml"),
-		))
-
-		t = func() *template.Template {
-			return st
-		}
-	}
-
 	db, err := database.New(cfg.Database)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize database: %w", err)
@@ -117,18 +66,12 @@ func New(cfg Config) (*Server, error) {
 		TrackerServer: &http.Server{
 			Addr: cfg.Server.TrackerAddr,
 		},
-		RewardsServer: &http.Server{
-			Addr: cfg.Server.RewardsAddr,
-		},
 		HttpClient:    httpClient,
 		Campfire:      campfire.New(cfg.Campfire, campfireHTTPClient, getCampfireToken(db)),
 		DB:            db,
 		Auth:          auth.New(cfg.DiscordAuth, cfg.Server.PublicTrackerURL),
 		CampfireAuth:  cauth.New(cfg.CampfireAuth),
-		Templates:     t,
-		StaticFS:      staticFS,
 		WebhookClient: webhookClient,
-		Reloader:      reloader,
 		Logo:          logoPNG,
 	}
 
@@ -147,9 +90,9 @@ func New(cfg Config) (*Server, error) {
 
 func getCampfireToken(db *database.Database) func(ctx context.Context) (string, error) {
 	return func(ctx context.Context) (string, error) {
-		token, err := db.GetNextCampfireToken(ctx)
+		token, err := db.GetNextCampfireToken(ctx, time.Now().Add(time.Minute))
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return "", errors.New("oooops, no valid token found. Please ping me on Discord with this error")
 			}
 			return "", fmt.Errorf("failed to get next campfire token: %w", err)
@@ -168,25 +111,22 @@ func cleanPathMiddleware(next http.Handler) http.Handler {
 }
 
 type Server struct {
-	Cfg                    Config
-	TrackerServer          *http.Server
-	RewardsServer          *http.Server
-	HttpClient             *http.Client
-	Campfire               *campfire.Client
-	DB                     *database.Database
-	Auth                   *auth.Auth
-	CampfireAuth           *cauth.Auth
-	Templates              func() *template.Template
-	StaticFS               http.FileSystem
-	WebhookClient          *webhook.Client
-	SentTokenNotifications []int
-	Reloader               *goreload.Reloader
-	Logo                   image.Image
+	Cfg           Config
+	TrackerServer *http.Server
+	HttpClient    *http.Client
+	Campfire      *campfire.Client
+	DB            *database.Database
+	Auth          *auth.Auth
+	CampfireAuth  *cauth.Auth
+	WebhookClient *webhook.Client
+	Logo          image.Image
 
 	resync eventResync
+	// sentTokenWarnings is the last warning sent for each Campfire token, see campfire_token_cleaner.go.
+	sentTokenWarnings map[int]time.Duration
 }
 
-func (s *Server) Start(trackerHandler http.Handler, rewardsHandler http.Handler) {
+func (s *Server) Start(trackerHandler http.Handler) {
 	s.TrackerServer.Handler = cleanPathMiddleware(trackerHandler)
 	go func() {
 		if err := s.TrackerServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -194,13 +134,10 @@ func (s *Server) Start(trackerHandler http.Handler, rewardsHandler http.Handler)
 		}
 	}()
 
-	s.RewardsServer.Handler = cleanPathMiddleware(rewardsHandler)
-	go func() {
-		if err := s.RewardsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			fmt.Printf("Rewards server failed: %s\n", err)
-		}
-	}()
-
+	if s.Cfg.NoBackgroundJobs {
+		slog.Warn("Background jobs are turned off, clubs and events are not imported or updated")
+		return
+	}
 	go s.importClubs()
 	go s.importEvents()
 	go s.updateEvents()
@@ -219,19 +156,8 @@ func (s *Server) Stop() {
 	// 	}
 	// }()
 	//
-	// wg.Add(1)
-	// go func() {
-	// 	defer wg.Done()
-	// 	if err := s.RewardsServer.Shutdown(ctx); err != nil {
-	// 		slog.Error("Rewards server shutdown failed", slog.Any("err", err))
-	// 	}
-	// }()
-	//
 	// wg.Wait()
 
-	if s.Reloader != nil {
-		s.Reloader.Close()
-	}
 }
 
 func (s *Server) SendNotification(ctx context.Context, content string) {

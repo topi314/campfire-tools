@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import type { ClubListItem } from "~/types/clubs";
+
+definePageMeta({ auth: true });
+useHead({ title: "Clubs" });
+
+const route = useRoute();
+const router = useRouter();
+
+const { data: clubs, pending, error, refresh } = await useAsyncData("clubs", () => api<ClubListItem[]>("/clubs"), { default: () => [] });
+
+const search = ref(typeof route.query.q === "string" ? route.query.q : "");
+const sort = computed({
+  get: () => (route.query.sort === "events" ? "events" : "name"),
+  set: (value: string) => router.replace({ query: { ...route.query, sort: value === "name" ? undefined : value } }),
+});
+watchDebounced(search, (q) => router.replace({ query: { ...route.query, q: q || undefined } }), { debounce: 300 });
+
+const sortItems = [
+  { label: "Name", value: "name", icon: "i-lucide-arrow-down-a-z" },
+  { label: "Most events", value: "events", icon: "i-lucide-arrow-down-wide-narrow" },
+];
+
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  const list = clubs.value.filter((club) => !q || club.name.toLowerCase().includes(q) || club.id === q);
+  return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || a.name.localeCompare(b.name));
+});
+// Pins come from the shared list, so pinning here or in the sidebar shows everywhere at once, in the user's order.
+const { clubs: pinnedClubs, isPinned, setPinned } = usePinnedClubs();
+const pinned = computed(() => {
+  const order = pinnedClubs.value.map((club) => club.id);
+  return filtered.value.filter((club) => isPinned(club.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+});
+const others = computed(() => filtered.value.filter((club) => !isPinned(club.id)));
+
+const pinning = ref<string | null>(null);
+async function togglePin(clubId: string) {
+  pinning.value = clubId;
+  await setPinned(clubId, !isPinned(clubId));
+  pinning.value = null;
+}
+</script>
+
+<template>
+  <AppPage title="Clubs" icon="i-lucide-tent">
+    <template #actions>
+      <UButton label="Import events" icon="i-lucide-calendar-plus" color="neutral" variant="outline" to="/events/import" class="hidden sm:inline-flex" />
+      <UButton label="Import club" icon="i-lucide-plus" to="/clubs/import" />
+    </template>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <UInput v-model="search" icon="i-lucide-search" placeholder="Search clubs…" class="w-full sm:w-72" :ui="{ trailing: 'pe-1' }">
+        <template v-if="search" #trailing>
+          <UButton icon="i-lucide-x" color="neutral" variant="link" size="sm" aria-label="Clear search" @click="search = ''" />
+        </template>
+      </UInput>
+      <USelect v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
+      <p class="text-sm text-muted sm:ml-auto tabular">{{ countLabel(filtered.length, "club") }}</p>
+    </div>
+
+    <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the clubs" :description="errorMessage(error)">
+      <template #actions>
+        <UButton label="Try again" color="error" variant="outline" size="sm" @click="refresh()" />
+      </template>
+    </UAlert>
+
+    <div v-else-if="pending && !clubs.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <USkeleton v-for="i in 9" :key="i" class="h-18 rounded-lg" />
+    </div>
+
+    <UEmpty
+      v-else-if="!clubs.length"
+      icon="i-lucide-tent"
+      title="No clubs yet"
+      description="Import a club with its invite link to start tracking its events."
+      :actions="[{ label: 'Import club', icon: 'i-lucide-plus', to: '/clubs/import' }]"
+    />
+
+    <UEmpty v-else-if="!filtered.length" icon="i-lucide-search-x" title="No clubs found" :description="`No club matches “${search}”.`" />
+
+    <template v-else>
+      <section v-for="group in [{ name: 'Pinned', icon: 'i-lucide-pin', items: pinned }, { name: pinned.length ? 'All clubs' : '', icon: '', items: others }]" :key="group.name" class="flex flex-col gap-3">
+        <template v-if="group.items.length">
+          <h2 v-if="group.name" class="flex items-center gap-1.5 text-sm font-medium text-muted">
+            <UIcon v-if="group.icon" :name="group.icon" class="size-4" />
+            {{ group.name }}
+          </h2>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <NuxtLink v-for="club in group.items" :key="club.id" :to="`/clubs/${club.id}`" class="group">
+              <UCard class="h-full transition group-hover:ring-primary/50" :class="club.unavailableAt ? 'opacity-70' : ''" :ui="{ body: 'p-3 sm:p-3' }">
+                <div class="flex items-center gap-3">
+                  <UAvatar :src="club.avatarUrl || '/default.png'" :alt="club.name" size="lg" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="truncate font-medium text-highlighted">{{ club.name }}</span>
+                      <ClubsCaBadge v-if="club.createdByCommunityAmbassador" />
+                    </div>
+                    <p class="text-sm text-muted tabular">{{ countLabel(club.events, "event") }}</p>
+                  </div>
+                  <UTooltip :text="isPinned(club.id) ? 'Unpin' : 'Pin to the sidebar'">
+                    <UButton
+                      icon="i-lucide-pin"
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      square
+                      :loading="pinning === club.id"
+                      :aria-label="isPinned(club.id) ? `Unpin ${club.name}` : `Pin ${club.name}`"
+                      class="order-last opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                      :class="isPinned(club.id) && 'opacity-100 text-primary'"
+                      @click.prevent.stop="togglePin(club.id)"
+                    />
+                  </UTooltip>
+                  <UTooltip
+                    v-if="club.unavailableAt"
+                    text="Campfire no longer returns this club, so auto import skips it. Importing the club again clears this."
+                  >
+                    <UBadge label="Unavailable" color="warning" variant="subtle" icon="i-lucide-triangle-alert" size="sm" />
+                  </UTooltip>
+                  <UTooltip v-else-if="!club.autoEventImport" text="No auto import: new events are only imported when someone imports or refreshes them.">
+                    <UIcon name="i-lucide-refresh-cw-off" class="size-4 shrink-0 text-dimmed" aria-label="No auto import" />
+                  </UTooltip>
+                </div>
+              </UCard>
+            </NuxtLink>
+          </div>
+        </template>
+      </section>
+    </template>
+  </AppPage>
+</template>

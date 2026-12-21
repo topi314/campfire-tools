@@ -6,12 +6,27 @@ Campfire Tools is a collection of tools designed to help Community Ambassadors w
 
 ## Features
 
-- **Raffles**: Easily run raffles at https://campfire-tools.topi.wtf/raffle
+- **Raffles**: Easily run raffles at https://campfire-tools.topi.wtf/raffles
 - **Event Checkin Export**: Export event check-in data at https://campfire-tools.topi.wtf/export
 
 ## Development
 
-A docker compose file is provided for local development and testing. To run locally use the command `docker compose up -d --build` and view the site at `localhost:8085`
+A docker compose file is provided for local development and testing. To run locally use the command `docker compose up -d --build` and view the site at `localhost:8084`
+
+### Website
+
+The website is a Nuxt app in `frontend/`. `nuxt generate` builds it into static files, which the Go binary embeds and serves (see `frontend/embed.go`). The website talks to the backend through the API under `/api/web`, which uses the login session.
+
+To work on it, run the backend without the embedded website and the Nuxt dev server next to it:
+
+```sh
+go run -tags dev . -config config.toml
+cd frontend && npm install && npm run dev
+```
+
+The dev server forwards `/api`, `/images`, `/auth` and the login to `CAMPFIRE_TOOLS_BACKEND_URL` (default `http://127.0.0.1:8084`). Builds with `-tags dev` send page requests to the dev server (`CAMPFIRE_TOOLS_WEBSITE_URL`, default `http://localhost:3000`), so the Discord login, which comes back to the backend, ends on the dev server. With `dev = true` in the config they also have `/auth/dev-login`, which logs in as the first admin of the config without Discord. To build a binary with the website, run `npm run embed` in `frontend/` first, which copies the website to `frontend/dist`.
+
+A second server on the same database, like a dev server next to a running one, should set `no_background_jobs = true`, so only one of them imports clubs and events.
 
 ### Wrapped music
 

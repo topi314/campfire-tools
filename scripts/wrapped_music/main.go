@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	out := flag.String("out", "server/web/static/music", "folder for the MP3 files")
+	out := flag.String("out", "frontend/public/music", "folder for the MP3 files")
 	flag.Parse()
 
 	if err := run(*out); err != nil {

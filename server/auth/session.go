@@ -2,7 +2,8 @@ package auth
 
 import (
 	"context"
-	"math/rand"
+	"crypto/rand"
+	"math/big"
 	"net/http"
 
 	"github.com/topi314/campfire-tools/server/database"
@@ -22,10 +23,16 @@ func GetSession(r *http.Request) database.SessionWithUser {
 	return r.Context().Value(sessionContextKey).(database.SessionWithUser)
 }
 
+// RandomStr returns a random string for session IDs and OAuth states, so it has to come from a secure source.
 func RandomStr(length int) string {
 	b := make([]rune, length)
+	limit := big.NewInt(int64(len(letters)))
 	for i := range b {
-		b[i] = letters[rand.Intn(len(letters))]
+		n, err := rand.Int(rand.Reader, limit)
+		if err != nil {
+			panic(err)
+		}
+		b[i] = letters[n.Int64()]
 	}
 	return string(b)
 }
