@@ -19,6 +19,8 @@ export class Renderer {
   refresh(): void;
   transitionName(index: number): string;
   slideAt(t: number): { index: number; local: number };
+  // endOf is the time inside slide index at its last moment, when everything has moved in.
+  endOf(index: number): number;
   preload(): Promise<void>;
   drawFrame(t: number): void;
 }

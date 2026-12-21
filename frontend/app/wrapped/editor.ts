@@ -44,6 +44,7 @@ import {
 } from "./engine/store.js";
 import { chosenLook, loadFont, lookFor, presetTheme } from "./engine/themes.js";
 import { isMix, newSeed, TRANSITION_CHOICES } from "./engine/transitions.js";
+import { zip } from "./zip";
 import { clock, fetchJSON, fetchText, remember, remembered, scorePerson, useFormats } from "./playback";
 
 export const MEMBER_RESULTS = 8;
@@ -956,6 +957,34 @@ export function createEditor(initial: WrappedData) {
     renderer.canvas.toBlob((blob) => blob && download(blob, `${fileName()}-slide-${index + 1}.png`), "image/png");
   }
 
+  // downloadAllPNGs saves every slide as a picture of its last moment, when everything has moved in, in one ZIP.
+  const savingSlides = ref(false);
+  async function downloadAllPNGs() {
+    if (!renderer || savingSlides.value || exporting.value || renderer.slides.length === 0) {
+      return;
+    }
+    savingSlides.value = true;
+    try {
+      await renderer.preload();
+      const digits = String(renderer.slides.length).length;
+      const files: { name: string; blob: Blob }[] = [];
+      for (let i = 0; i < renderer.slides.length; i++) {
+        renderer.drawFrame(i * renderer.seconds + renderer.endOf(i));
+        const blob = await new Promise<Blob | null>((resolve) => renderer!.canvas.toBlob(resolve, "image/png"));
+        if (blob) {
+          files.push({ name: `${fileName()}-slide-${String(i + 1).padStart(digits, "0")}.png`, blob });
+        }
+      }
+      download(await zip(files), `${fileName()}-slides.zip`);
+      toast.add({ title: "Slides downloaded", description: `${files.length} pictures in ${fileName()}-slides.zip`, color: "success", icon: "i-lucide-check" });
+    } catch (e) {
+      fail("Couldn't save the slides", e);
+    } finally {
+      savingSlides.value = false;
+      requestDraw();
+    }
+  }
+
   function fileName() {
     return videoName(project.value.clubName || data.value.club.name, year);
   }
@@ -1264,6 +1293,8 @@ export function createEditor(initial: WrappedData) {
     setMusicFile,
     startExport,
     downloadPNG,
+    downloadAllPNGs,
+    savingSlides,
     saveForClub,
     loadSaved,
     removeSaved,

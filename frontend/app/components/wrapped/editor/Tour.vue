@@ -74,7 +74,7 @@ const STEPS: Step[] = [
   {
     target: "[data-tour='export']",
     title: "Take it with you",
-    text: "Export makes the video in your browser and downloads it. PNG saves only the slide that is showing. Pick the language and the format next to it.",
+    text: "Export makes the video in your browser and downloads it. PNG saves the slide that is showing, or all slides as pictures in a ZIP. Pick the language and the format next to it.",
   },
   {
     target: "[data-tour='save']",

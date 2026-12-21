@@ -4,7 +4,12 @@ import { useEditor } from "~/wrapped/editor";
 import { languageItems } from "~/wrapped/playback";
 
 const editor = useEditor();
-const { project, playing, exporting, progress, status, positionText, formats, music } = editor;
+const { project, playing, exporting, progress, status, positionText, formats, music, savingSlides } = editor;
+
+const pngItems = [
+  { label: "This slide", description: "The slide that is showing", icon: "i-lucide-image", onSelect: () => editor.downloadPNG() },
+  { label: "All slides", description: "Every slide as a picture, in a ZIP", icon: "i-lucide-images", onSelect: () => editor.downloadAllPNGs() },
+];
 
 const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
 const miniCanvas = useTemplateRef<HTMLCanvasElement>("miniCanvas");
@@ -174,9 +179,17 @@ async function onPointerUp(e: PointerEvent) {
             :disabled="!editor.ready.value"
             @click="editor.startExport()"
           />
-          <UTooltip text="Save the slide that is showing as a picture">
-            <UButton icon="i-lucide-image-down" label="PNG" color="neutral" variant="outline" :disabled="!!exporting || !editor.ready.value" @click="editor.downloadPNG()" />
-          </UTooltip>
+          <UDropdownMenu :items="pngItems" :content="{ align: 'end' }">
+            <UButton
+              icon="i-lucide-image-down"
+              label="PNG"
+              trailing-icon="i-lucide-chevron-down"
+              color="neutral"
+              variant="outline"
+              :loading="savingSlides"
+              :disabled="!!exporting || !editor.ready.value"
+            />
+          </UDropdownMenu>
         </div>
       </div>
       <UProgress v-if="progress !== null" :model-value="progress * 100" :max="100" size="sm" />
