@@ -24,7 +24,7 @@ const sortItems = [
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
   const list = clubs.value.filter((club) => !q || club.name.toLowerCase().includes(q) || club.id === q);
-  return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || a.name.localeCompare(b.name));
+  return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || compareClubNames(a.name, b.name));
 });
 // Pins come from the shared list, so pinning here or in the sidebar shows everywhere at once, in the user's order.
 const { clubs: pinnedClubs, isPinned, setPinned } = usePinnedClubs();

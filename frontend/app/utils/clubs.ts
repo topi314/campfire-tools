@@ -63,3 +63,10 @@ export function monthLabel(month: string, style: "short" | "long" = "short"): st
 export function countLabel(count: number, one: string, many = `${one}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
+
+// compareClubNames sorts club names A to Z by their first letter or digit. Many names start with emojis or brackets,
+// which would otherwise all sort before A.
+export function compareClubNames(a: string, b: string): number {
+  const key = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, "");
+  return key(a).localeCompare(key(b), undefined, { sensitivity: "base" });
+}

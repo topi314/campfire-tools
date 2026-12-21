@@ -21,8 +21,7 @@ const pinnedItems = computed(() =>
   })),
 );
 
-// All clubs for the search. They load the first time the search opens, and show once something is typed, so the
-// empty search isn't a list of hundreds of clubs.
+// All clubs for the search, A to Z. They load the first time the search opens.
 const searchOpen = ref(false);
 const searchTerm = ref("");
 const allClubs = ref<ClubSummary[] | null>(null);
@@ -39,9 +38,10 @@ watch(searchOpen, async (open) => {
   }
 });
 const clubItems = computed(() =>
-  searchTerm.value.trim() && allClubs.value
+  allClubs.value
     ? allClubs.value
         .filter((club) => !pinned.value.some((p) => p.id === club.id))
+        .sort((a, b) => compareClubNames(a.name, b.name))
         .map((club) => ({
           label: club.name,
           avatar: { src: club.avatarUrl || undefined, alt: club.name, size: "2xs" as const },
@@ -63,7 +63,7 @@ const searchGroups = computed(() => [
   },
   {
     id: "clubs",
-    label: "Clubs",
+    label: "All clubs",
     items: clubItems.value,
   },
 ]);
@@ -163,6 +163,8 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
       v-model:search-term="searchTerm"
       :groups="searchGroups"
       :loading="loadingClubs"
+      :fuse="{ resultLimit: 1000 }"
+      virtualize
       placeholder="Jump to a page or club…"
     />
 
