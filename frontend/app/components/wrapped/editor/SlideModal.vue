@@ -5,6 +5,18 @@ import { useEditor } from "~/wrapped/editor";
 import { MAX_LINES } from "~/wrapped/engine/slides.js";
 
 const editor = useEditor();
+
+// On wide screens the slide is edited in a panel over the sidebar, so the preview next to it stays visible. On small
+// screens the sidebar is below the preview, so it's a dialog there.
+const wide = useMediaQuery("(min-width: 1024px)");
+const [DefineBody, ReuseBody] = createReusableTemplate();
+const [DefineFooter, ReuseFooter] = createReusableTemplate();
+onKeyStroke("Escape", (event) => {
+  if (wide.value && form.value) {
+    event.preventDefault();
+    close(false);
+  }
+});
 const { dialog, photoURLs } = editor;
 
 // form is the slide while it is changed. It only goes into the project on save.
@@ -76,8 +88,7 @@ async function addPhotos(files: File[]) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :ui="{ content: 'sm:max-w-xl' }">
-    <template #body>
+  <DefineBody>
       <form v-if="form" id="wrapped-slide-form" class="flex flex-col gap-4" @submit.prevent="close(true)">
         <UFormField label="Title" :required="form.kind !== 'photo'" :error="titleError || undefined">
           <UInput v-model="form.title" :maxlength="80" autofocus class="w-full" @update:model-value="titleError = ''" />
@@ -130,12 +141,33 @@ async function addPhotos(files: File[]) {
           </div>
         </template>
       </form>
-    </template>
-    <template #footer>
+  </DefineBody>
+  <DefineFooter>
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancel" color="neutral" variant="outline" @click="close(false)" />
         <UButton label="Save" type="submit" form="wrapped-slide-form" />
       </div>
+  </DefineFooter>
+
+  <section v-if="wide && form" role="dialog" :aria-label="title" class="absolute inset-0 z-30 flex flex-col bg-default">
+    <header class="flex items-center justify-between gap-2 border-b border-default px-4 py-3">
+      <h2 class="font-semibold text-highlighted">{{ title }}</h2>
+      <UButton icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Close" @click="close(false)" />
+    </header>
+    <div class="scroll-list min-h-0 flex-1 p-4">
+      <ReuseBody />
+    </div>
+    <footer class="border-t border-default px-4 py-3">
+      <ReuseFooter />
+    </footer>
+  </section>
+
+  <UModal v-else-if="!wide" v-model:open="open" :title="title" :ui="{ content: 'sm:max-w-xl' }">
+    <template #body>
+      <ReuseBody />
+    </template>
+    <template #footer>
+      <ReuseFooter />
     </template>
   </UModal>
 </template>

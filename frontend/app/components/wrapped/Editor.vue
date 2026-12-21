@@ -98,7 +98,7 @@ useEventListener(window, "beforeunload", (e: BeforeUnloadEvent) => {
     </header>
 
     <div class="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-      <aside class="order-2 flex flex-col border-default lg:order-1 lg:w-[28rem] lg:shrink-0 lg:border-e xl:w-[32rem]">
+      <aside class="relative order-2 flex flex-col border-default lg:order-1 lg:w-[28rem] lg:shrink-0 lg:border-e xl:w-[32rem]">
         <UTabs
           v-model="tab"
           :items="tabs"
@@ -114,6 +114,7 @@ useEventListener(window, "beforeunload", (e: BeforeUnloadEvent) => {
           <WrappedEditorPeoplePanel v-show="tab === 'people'" />
           <WrappedEditorSharePanel v-show="tab === 'share'" />
         </div>
+        <WrappedEditorSlideModal />
       </aside>
 
       <main class="order-1 bg-muted/40 p-3 sm:p-4 lg:order-2 lg:min-h-0 lg:flex-1">
@@ -121,7 +122,6 @@ useEventListener(window, "beforeunload", (e: BeforeUnloadEvent) => {
       </main>
     </div>
 
-    <WrappedEditorSlideModal />
     <WrappedEditorTour v-model:open="touring" @tab="tab = $event" />
   </div>
 </template>
