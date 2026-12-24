@@ -10,7 +10,8 @@ const { project, data, canUndo } = editor;
 
 const CUSTOM = "custom";
 
-const theme = computed(() => project.value.theme);
+// The editor changes the project in place. Without a copy the theme stays the same object, and nothing below updates.
+const theme = computed(() => ({ ...project.value.theme }));
 const info = computed(() => DESIGN_INFO[theme.value.design] ?? DESIGN_INFO.glow!);
 const designs = computed(() =>
   Object.entries(DESIGN_INFO).map(([key, d]) => ({ key, label: d.label, colors: swatchColors(key, theme.value) })),

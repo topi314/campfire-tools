@@ -76,6 +76,7 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	// Events and members
 	mux.HandleFunc("POST /api/web/events/import", h.importEvents)
 	mux.HandleFunc("GET /api/web/events/{event_id}", h.getEvent)
+	mux.HandleFunc("GET /api/web/events/{event_id}/members", h.listEventMembers)
 	mux.HandleFunc("PUT /api/web/events/{event_id}/category", h.setEventCategory)
 	mux.HandleFunc("POST /api/web/events/{event_id}/share-link", h.createEventShareLink)
 	mux.HandleFunc("POST /api/web/events/{event_id}/refresh", h.refreshEvent)

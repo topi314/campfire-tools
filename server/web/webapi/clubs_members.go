@@ -11,11 +11,14 @@ import (
 )
 
 type clubMembers struct {
+	listPage
 	Members []TopMember `json:"members"`
-	Totals  totals      `json:"totals"`
+	// MemberCount and Totals are those of the events filter, whatever the search and page.
+	MemberCount int    `json:"memberCount"`
+	Totals      totals `json:"totals"`
 }
 
-// listClubMembers lists the members who went to the events of the filter, most check-ins first.
+// listClubMembers has a page of the members who went to the events of the filter, most check-ins first by default.
 func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -24,32 +27,63 @@ func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	ctx := r.Context()
 	clubID := club.Club.ID
 	filter := parseEventsFilter(r.URL.Query())
+	list := parseListQuery(r.URL.Query())
 
-	members, err := h.DB.GetTopMembersByClub(r.Context(), dbsqlc.GetTopMembersByClubParams{
+	params := dbsqlc.GetClubMembersPageParams{
 		ClubID:       clubID,
 		From:         filter.From,
 		To:           filter.To,
 		CaOnly:       filter.OnlyCA,
 		EventCreator: filter.Creator,
 		Category:     filter.Category,
-		Sort:         "check-ins",
-		RowLimit:     -1,
-	})
+		Search:       list.Search,
+		Sort:         list.Sort,
+		SortDesc:     list.Desc,
+		RowOffset:    (list.Page - 1) * listPageSize,
+		RowLimit:     listPageSize,
+	}
+	members, err := h.DB.GetClubMembersPage(ctx, params)
+	if err == nil && len(members) == 0 && list.Page > 1 {
+		// The page doesn't exist, like after the filter of a shared link changed.
+		list.Page, params.RowOffset = 1, 0
+		members, err = h.DB.GetClubMembersPage(ctx, params)
+	}
 	if err != nil {
 		writeServerError(w, r, "Failed to load the members", err)
 		return
 	}
 
-	result := clubMembers{Members: make([]TopMember, len(members))}
-	var totalAccepted, totalCheckIns int
+	result := clubMembers{
+		Members:  make([]TopMember, len(members)),
+		listPage: listPage{Page: list.Page, PageSize: listPageSize},
+	}
 	for i, member := range members {
 		result.Members[i] = NewTopMember(member, clubID, 32)
-		totalAccepted += member.Accepted
-		totalCheckIns += member.CheckIns
 	}
-	result.Totals = newTotals(0, totalAccepted, totalCheckIns)
+	if len(members) > 0 {
+		first := members[0]
+		result.Matches = first.Matches
+		result.MemberCount = first.ClubMembers
+		result.Totals = newTotals(0, first.ClubAccepted, first.ClubCheckIns)
+	} else {
+		total, err := h.DB.GetClubMemberTotals(ctx, dbsqlc.GetClubMemberTotalsParams{
+			ClubID:       clubID,
+			From:         filter.From,
+			To:           filter.To,
+			CaOnly:       filter.OnlyCA,
+			EventCreator: filter.Creator,
+			Category:     filter.Category,
+		})
+		if err != nil {
+			writeServerError(w, r, "Failed to load the totals", err)
+			return
+		}
+		result.MemberCount = total.Members
+		result.Totals = newTotals(0, total.Accepted, total.CheckIns)
+	}
 	writeJSON(w, http.StatusOK, result)
 }
 

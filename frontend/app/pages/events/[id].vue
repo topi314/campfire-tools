@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from "@nuxt/ui";
-import type { CategoryOption, EventDetail, MemberWithCheckIns, RefreshedEvent } from "~/types/clubs";
+import type { CategoryOption, EventDetail, EventMembers, MemberWithCheckIns, RefreshedEvent } from "~/types/clubs";
 
 definePageMeta({ auth: true });
 
@@ -84,7 +84,7 @@ async function refreshEvent() {
       await navigateTo(`/clubs/${result.clubId}`, { replace: true });
       return;
     }
-    await refresh();
+    await Promise.all([refresh(), refreshMembers()]);
     toast.add({ title: "Event refreshed", icon: "i-lucide-check", color: "success" });
   } catch (err) {
     toast.add({ title: "Could not refresh the event", description: errorMessage(err), color: "error" });
@@ -101,20 +101,33 @@ const moreItems = computed<DropdownMenuItem[]>(() => [
 
 // Members
 const memberTab = ref("checked-in");
-const memberTabs = computed(() => [
-  { label: "Checked in", value: "checked-in", icon: "i-lucide-map-pin-check", badge: data.value?.checkedIn.length ?? 0 },
-  { label: "Not checked in", value: "missed", icon: "i-lucide-map-pin-x", badge: data.value?.missed.length ?? 0 },
-]);
-const memberSearch = ref("");
-const memberSorting = ref<{ id: string; desc: boolean }[]>([]);
-const members = computed(() => {
-  const list = (memberTab.value === "missed" ? data.value?.missed : data.value?.checkedIn) ?? [];
-  const q = memberSearch.value.trim();
-  return q ? list.filter((m) => m.id === q || scorePerson(q, m.displayName, m.username) >= 2000) : list;
+const memberTabs = computed(() => {
+  const { checkIns = 0, accepted = 0 } = data.value?.totals ?? {};
+  return [
+    { label: "Checked in", value: "checked-in", icon: "i-lucide-map-pin-check", badge: checkIns },
+    { label: "Not checked in", value: "missed", icon: "i-lucide-map-pin-x", badge: accepted - checkIns },
+  ];
+});
+const { page, search: memberSearch, query: memberQuery, sorting: memberSorting, sort: memberSort } = useListState({ resetOn: () => memberTab.value });
+const memberRequest = computed(() => ({ status: memberTab.value, page: page.value, q: memberQuery.value || undefined, sort: memberSort.value || undefined }));
+const {
+  data: members,
+  pending: membersPending,
+  error: membersError,
+  refresh: refreshMembers,
+} = await useAsyncData(
+  () => `event-members-${eventId.value}`,
+  () => api<EventMembers>(`/events/${eventId.value}/members`, { query: memberRequest.value }),
+  { watch: [memberRequest], lazy: true },
+);
+// After a refresh there can be fewer pages.
+watch(members, (value) => {
+  if (value && !membersPending.value) page.value = value.page;
 });
 const memberColumns: TableColumn<MemberWithCheckIns>[] = [
   { id: "name", accessorFn: (row) => (row.displayName || row.username).toLowerCase(), header: clubsSortHeader("Member") },
   {
+    id: "check-ins",
     accessorKey: "checkIns",
     header: clubsSortHeader("Check-ins at the club", { align: "right", numeric: true }),
     meta: numberColumnMeta,
@@ -243,18 +256,37 @@ const memberColumns: TableColumn<MemberWithCheckIns>[] = [
             <UInput v-model="memberSearch" icon="i-lucide-search" placeholder="Search members…" size="sm" class="w-full sm:w-56" />
           </div>
         </template>
-        <UTable v-model:sorting="memberSorting" :data="members" :columns="memberColumns" sticky class="max-h-[70vh]" :ui="{ td: 'py-2' }">
+        <UAlert v-if="membersError" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the members" :description="errorMessage(membersError)" class="m-4">
+          <template #actions>
+            <UButton label="Try again" color="error" variant="outline" size="sm" @click="refreshMembers()" />
+          </template>
+        </UAlert>
+        <UTable
+          v-else
+          :key="`${memberTab}-${page}`"
+          v-model:sorting="memberSorting"
+          :sorting-options="{ manualSorting: true }"
+          :data="members?.members ?? []"
+          :columns="memberColumns"
+          :loading="membersPending"
+          sticky
+          class="max-h-[70vh]"
+          :ui="{ td: 'py-2' }"
+        >
           <template #name-cell="{ row }">
             <ClubsMemberLink :member="row.original" :club-id="club.id" />
           </template>
           <template #empty>
+            <div v-if="membersPending" class="py-6 text-center text-sm text-muted">Loading the members…</div>
             <UEmpty
+              v-else
               :icon="memberTab === 'missed' ? 'i-lucide-party-popper' : 'i-lucide-map-pin-off'"
               :title="memberSearch ? 'No members match your search' : memberTab === 'missed' ? 'Nobody is missing' : 'Nobody checked in yet'"
               variant="naked"
             />
           </template>
         </UTable>
+        <ListPager v-if="members && !membersError" v-model:page="page" :total="members.matches" />
       </UCard>
     </div>
 

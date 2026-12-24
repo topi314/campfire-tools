@@ -23,20 +23,31 @@ func sortEventMembers(members []Member, sortBy string) {
 	})
 }
 
-func sortEventMembersWithCheckIns(members []MemberWithCheckIns, sortBy string) {
+// sortEventMembersWithCheckIns sorts by "check-ins" or "name". By default Community Ambassadors come first, then the
+// others by name.
+func sortEventMembersWithCheckIns(members []MemberWithCheckIns, sortBy string, desc bool) {
 	slices.SortFunc(members, func(a, b MemberWithCheckIns) int {
+		var c int
 		switch sortBy {
 		case "check-ins":
-			if c := cmp.Compare(b.CheckIns, a.CheckIns); c != 0 {
-				return c
-			}
-		case "check-ins-asc":
-			if c := cmp.Compare(a.CheckIns, b.CheckIns); c != 0 {
-				return c
-			}
+			c = cmp.Compare(a.CheckIns, b.CheckIns)
+		case "name":
+			c = strings.Compare(strings.ToLower(a.DisplayName), strings.ToLower(b.DisplayName))
 		}
-		return compareEventMemberNames(a.Member, b.Member, sortBy)
+		if desc {
+			c = -c
+		}
+		if c != 0 {
+			return c
+		}
+		return compareEventMemberNames(a.Member, b.Member, "name")
 	})
+}
+
+// matchesMember tells whether a name of the member contains the search, or the search is their ID.
+func matchesMember(member Member, search string) bool {
+	q := strings.ToLower(search)
+	return strings.Contains(strings.ToLower(member.DisplayName), q) || strings.Contains(strings.ToLower(member.Username), q) || member.ID == search
 }
 
 func compareEventMemberNames(a, b Member, sortBy string) int {
@@ -87,16 +98,13 @@ func getEventMembers(event campfire.Event, status string, sortBy string) []Membe
 type eventDetail struct {
 	Event Event `json:"event"`
 	// Status is upcoming, running or finished.
-	Status     string               `json:"status"`
-	Club       Club                 `json:"club"`
-	Categories []categoryOption     `json:"categories"`
-	CheckedIn  []MemberWithCheckIns `json:"checkedIn"`
-	// Missed are the members who accepted but didn't check in.
-	Missed []MemberWithCheckIns `json:"missed"`
-	Totals totals               `json:"totals"`
+	Status     string           `json:"status"`
+	Club       Club             `json:"club"`
+	Categories []categoryOption `json:"categories"`
+	Totals     totals           `json:"totals"`
 }
 
-// getEvent has a tracked event with its members. The check-ins of the members count all meets of the club.
+// getEvent has a tracked event. Its members come in pages, see listEventMembers.
 func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -137,18 +145,10 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 	slices.Sort(categories)
 	categories = eventcategory.Sort(slices.Compact(categories))
 
-	members, err := h.DB.GetEventMembersWithClubCheckIns(ctx, eventID)
+	counts, err := h.DB.GetEventRSVPCounts(ctx, eventID)
 	if err != nil {
-		writeServerError(w, r, "Failed to load the members", err)
+		writeServerError(w, r, "Failed to count the members", err)
 		return
-	}
-	var checkedIn, missed []dbsqlc.GetEventMembersWithClubCheckInsRow
-	for _, member := range members {
-		if member.Status == "CHECKED_IN" {
-			checkedIn = append(checkedIn, member)
-		} else {
-			missed = append(missed, member)
-		}
 	}
 
 	clubModel := NewClub(club.Club, club.Member)
@@ -161,21 +161,47 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 		Status:     strings.ToLower(eventModel.Status()),
 		Club:       clubModel,
 		Categories: newCategoryOptions(categories),
-		CheckedIn:  make([]MemberWithCheckIns, len(checkedIn)),
-		Missed:     make([]MemberWithCheckIns, len(missed)),
+		Totals:     newTotals(1, counts.Accepted, counts.CheckIns),
 	}
-	for i, member := range checkedIn {
-		result.CheckedIn[i] = NewMemberWithCheckIns(member, event.Event.ClubID, 32)
-	}
-	sortEventMembersWithCheckIns(result.CheckedIn, "name")
-	for i, member := range missed {
-		result.Missed[i] = NewMemberWithCheckIns(member, event.Event.ClubID, 32)
-	}
-	sortEventMembersWithCheckIns(result.Missed, "name")
+	writeJSON(w, http.StatusOK, result)
+}
 
-	totalCheckIns := len(checkedIn)
-	totalAccepted := totalCheckIns + len(missed)
-	result.Totals = newTotals(1, totalAccepted, totalCheckIns)
+type eventMembers struct {
+	listPage
+	Members []MemberWithCheckIns `json:"members"`
+}
+
+// listEventMembers has a page of the members who checked in to an event, or with status=missed of the ones who accepted
+// but didn't. The check-ins of the members count all meets of the club.
+func (h *handler) listEventMembers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	list := parseListQuery(r.URL.Query())
+	status := "CHECKED_IN"
+	if r.URL.Query().Get("status") == "missed" {
+		status = "ACCEPTED"
+	}
+
+	rows, err := h.DB.GetEventMembersWithClubCheckIns(r.Context(), r.PathValue("event_id"))
+	if err != nil {
+		writeServerError(w, r, "Failed to load the members", err)
+		return
+	}
+	members := make([]MemberWithCheckIns, 0, len(rows))
+	for _, row := range rows {
+		if row.Status != status {
+			continue
+		}
+		member := NewMemberWithCheckIns(row, "", 32)
+		if list.Search == "" || matchesMember(member.Member, list.Search) {
+			members = append(members, member)
+		}
+	}
+	sortEventMembersWithCheckIns(members, list.Sort, list.Desc)
+
+	var result eventMembers
+	result.Members, result.listPage = pageOf(members, list.Page)
 	writeJSON(w, http.StatusOK, result)
 }
 

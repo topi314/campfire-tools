@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
+import { getPaginationRowModel } from "@tanstack/vue-table";
 import type { ClubImportJob, ClubImportStatus } from "~/types/clubs";
 
 definePageMeta({ auth: true });
@@ -62,7 +63,13 @@ const statusBadge: Record<ClubImportStatus, { label: string; color: "warning" | 
   failed: { label: "Failed", color: "error", icon: "i-lucide-x" },
 };
 
-const sorting = ref<{ id: string; desc: boolean }[]>([]);
+const { page, search, sorting } = useListState();
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return jobs.value;
+  return jobs.value.filter((job) => job.club.name.toLowerCase().includes(q) || job.club.id === q || statusBadge[job.status]?.label.toLowerCase() === q);
+});
+const pagination = useTablePages(page, () => filtered.value.length);
 const columns = computed<TableColumn<ClubImportJob>[]>(() => [
   { accessorKey: "id", header: clubsSortHeader("#", { numeric: true }), meta: { class: { td: "text-muted tabular" } } },
   { id: "club", accessorFn: (row) => row.club.name.toLowerCase(), header: clubsSortHeader("Club") },
@@ -100,16 +107,29 @@ const columns = computed<TableColumn<ClubImportJob>[]>(() => [
 
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="font-semibold">Import jobs</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <h2 class="font-semibold">Import jobs <span class="text-muted font-normal tabular">({{ filtered.length.toLocaleString() }})</span></h2>
             <p class="text-sm text-muted">Clubs that were imported, newest first.</p>
           </div>
+          <UInput v-model="search" icon="i-lucide-search" placeholder="Search club or status…" size="sm" class="order-last w-full sm:order-none sm:w-64" />
           <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" aria-label="Reload" :loading="pending" @click="refresh()" />
         </div>
       </template>
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the import jobs" :description="errorMessage(error)" class="m-4" />
-      <UTable v-else v-model:sorting="sorting" :data="jobs" :columns="columns" :loading="pending && !jobs.length" sticky class="max-h-[60vh]" :ui="{ td: 'py-2' }">
+      <UTable
+        v-else
+        :key="page"
+        v-model:sorting="sorting"
+        v-model:pagination="pagination"
+        :pagination-options="{ getPaginationRowModel: getPaginationRowModel(), autoResetPageIndex: false }"
+        :data="filtered"
+        :columns="columns"
+        :loading="pending && !jobs.length"
+        sticky
+        class="max-h-[60vh]"
+        :ui="{ td: 'py-2' }"
+      >
         <template #club-cell="{ row }">
           <NuxtLink :to="`/clubs/${row.original.club.id}`" class="group flex min-w-0 items-center gap-2">
             <UAvatar :src="row.original.club.avatarUrl || '/default.png'" :alt="row.original.club.name" size="xs" />
@@ -144,9 +164,10 @@ const columns = computed<TableColumn<ClubImportJob>[]>(() => [
         <template #completedAt-cell="{ row }"><LocalTime :value="row.original.completedAt" format="relative" /></template>
         <template #lastTriedAt-cell="{ row }"><LocalTime :value="row.original.lastTriedAt" format="relative" /></template>
         <template #empty>
-          <UEmpty icon="i-lucide-inbox" title="No imports yet" variant="naked" />
+          <UEmpty icon="i-lucide-inbox" :title="search ? 'No imports match your search' : 'No imports yet'" variant="naked" />
         </template>
       </UTable>
+      <ListPager v-model:page="page" :total="filtered.length" />
     </UCard>
   </AppPage>
 </template>

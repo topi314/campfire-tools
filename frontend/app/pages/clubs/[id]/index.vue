@@ -133,7 +133,7 @@ const hasRecentCheckIns = computed(() => months.value.some((m) => m.checkIns > 0
         <template #header>
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-semibold">Latest events</h2>
-            <UButton label="All events" trailing-icon="i-lucide-arrow-right" color="neutral" variant="ghost" size="sm" :to="{ path: `/clubs/${clubId}/events`, query: { sort: 'time' } }" />
+            <UButton label="All events" trailing-icon="i-lucide-arrow-right" color="neutral" variant="ghost" size="sm" :to="{ path: `/clubs/${clubId}/events`, query: { sort: '-time' } }" />
           </div>
         </template>
         <div v-if="!overview" class="flex flex-col gap-3">

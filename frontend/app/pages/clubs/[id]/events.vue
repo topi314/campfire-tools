@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
+import { getPaginationRowModel } from "@tanstack/vue-table";
 import type { ClubEvents, TopEvent } from "~/types/clubs";
 
 definePageMeta({ auth: true });
@@ -21,8 +22,7 @@ const { data, pending, error, refresh } = await useAsyncData(
 const rows = computed(() => (data.value?.events ?? []).map((event, i) => ({ ...event, rank: i + 1 })));
 type Row = TopEvent & { rank: number };
 
-const search = ref("");
-const sorting = ref<{ id: string; desc: boolean }[]>(route.query.sort === "time" ? [{ id: "time", desc: true }] : []);
+const { page, search, sorting } = useListState({ url: true, resetOn: () => JSON.stringify(params.value) });
 
 const columns: TableColumn<Row>[] = [
   { accessorKey: "rank", header: "#", meta: { class: { th: "w-10", td: "text-muted tabular" } } },
@@ -37,6 +37,7 @@ const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
   return q ? rows.value.filter((e) => e.name.toLowerCase().includes(q) || e.category.toLowerCase().includes(q)) : rows.value;
 });
+const pagination = useTablePages(page, () => filtered.value.length);
 </script>
 
 <template>
@@ -70,7 +71,10 @@ const filtered = computed(() => {
       </template>
 
       <UTable
+        :key="page"
         v-model:sorting="sorting"
+        v-model:pagination="pagination"
+        :pagination-options="{ getPaginationRowModel: getPaginationRowModel(), autoResetPageIndex: false }"
         :data="filtered"
         :columns="columns"
         :loading="pending"
@@ -114,6 +118,7 @@ const filtered = computed(() => {
           />
         </template>
       </UTable>
+      <ListPager v-model:page="page" :total="filtered.length" />
     </UCard>
   </div>
 </template>

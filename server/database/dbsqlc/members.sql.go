@@ -11,6 +11,198 @@ import (
 	"time"
 )
 
+const getClubMemberTotals = `-- name: GetClubMemberTotals :one
+WITH counts AS (
+    SELECT COUNT(*) AS accepted,
+        COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') AS check_ins
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = $1
+    AND er.event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
+    AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $2::timestamp)
+    AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $3::timestamp)
+    AND (NOT $4::boolean OR e.event_created_by_community_ambassador = TRUE)
+    AND ($5::text = '' OR e.event_creator_id = $5::text)
+    AND ($6::text = '' OR e.event_category = $6::text)
+    GROUP BY er.event_rsvp_member_id
+)
+SELECT COUNT(*)::bigint AS members,
+    COALESCE(SUM(accepted), 0)::bigint AS accepted,
+    COALESCE(SUM(check_ins), 0)::bigint AS check_ins
+FROM counts
+`
+
+type GetClubMemberTotalsParams struct {
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+}
+
+type GetClubMemberTotalsRow struct {
+	Members  int
+	Accepted int
+	CheckIns int
+}
+
+// The totals of GetClubMembersPage, for when its search finds nobody.
+func (q *Queries) GetClubMemberTotals(ctx context.Context, arg GetClubMemberTotalsParams) (GetClubMemberTotalsRow, error) {
+	row := q.db.QueryRow(ctx, getClubMemberTotals,
+		arg.ClubID,
+		arg.From,
+		arg.To,
+		arg.CaOnly,
+		arg.EventCreator,
+		arg.Category,
+	)
+	var i GetClubMemberTotalsRow
+	err := row.Scan(&i.Members, &i.Accepted, &i.CheckIns)
+	return i, err
+}
+
+const getClubMembersPage = `-- name: GetClubMembersPage :many
+WITH counts AS (
+    SELECT er.event_rsvp_member_id AS member_id,
+        COUNT(*) AS accepted,
+        COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') AS check_ins
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = $3
+    AND er.event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
+    AND ($4::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $4::timestamp)
+    AND ($5::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $5::timestamp)
+    AND (NOT $6::boolean OR e.event_created_by_community_ambassador = TRUE)
+    AND ($7::text = '' OR e.event_creator_id = $7::text)
+    AND ($8::text = '' OR e.event_category = $8::text)
+    GROUP BY er.event_rsvp_member_id
+),
+ranked AS MATERIALIZED (
+    SELECT counts.member_id, counts.accepted, counts.check_ins,
+        n.member_username AS username,
+        COALESCE(NULLIF(n.member_display_name, ''), NULLIF(n.member_username, ''), n.member_id) AS shown_name,
+        ROW_NUMBER() OVER (
+            ORDER BY counts.check_ins DESC, counts.accepted DESC, n.member_display_name, n.member_username, n.member_id
+        ) AS member_rank
+    FROM counts
+    JOIN members n ON n.member_id = counts.member_id
+    WHERE n.member_id = ANY(ARRAY(SELECT counts.member_id FROM counts))
+),
+page AS (
+    SELECT ranked.member_id, ranked.accepted, ranked.check_ins, ranked.username, ranked.shown_name, ranked.member_rank,
+        COUNT(*) OVER () AS matches,
+        ROW_NUMBER() OVER (
+            ORDER BY
+                CASE WHEN $9::text = 'name' AND NOT $10::boolean THEN lower(shown_name) END ASC,
+                CASE WHEN $9::text = 'name' AND $10::boolean THEN lower(shown_name) END DESC,
+                CASE $9::text
+                    WHEN 'accepted' THEN accepted::float8
+                    WHEN 'check-ins' THEN check_ins::float8
+                    WHEN 'rate' THEN check_ins::float8 / accepted
+                    ELSE 0
+                END * CASE WHEN $10::boolean THEN -1 ELSE 1 END,
+                member_rank
+        ) AS place
+    FROM ranked
+    WHERE $11::text = ''
+        OR strpos(lower(shown_name), lower($11::text)) > 0
+        OR strpos(lower(username), lower($11::text)) > 0
+        OR ranked.member_id = $11::text
+)
+SELECT m.member_id, m.member_username, m.member_display_name, m.member_avatar_url, m.member_imported_at, m.member_raw_json,
+    page.member_rank::bigint AS member_rank,
+    page.accepted::bigint AS accepted,
+    page.check_ins::bigint AS check_ins,
+    page.matches::bigint AS matches,
+    (SELECT COUNT(*) FROM ranked)::bigint AS club_members,
+    (SELECT SUM(ranked.accepted) FROM ranked)::bigint AS club_accepted,
+    (SELECT SUM(ranked.check_ins) FROM ranked)::bigint AS club_check_ins
+FROM page
+JOIN members m ON m.member_id = page.member_id
+WHERE page.place > $1::int
+AND page.place <= $1::int + $2::int
+ORDER BY page.place
+`
+
+type GetClubMembersPageParams struct {
+	RowOffset    int
+	RowLimit     int
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+	Sort         string
+	SortDesc     bool
+	Search       string
+}
+
+type GetClubMembersPageRow struct {
+	Member       Member
+	MemberRank   int
+	Accepted     int
+	CheckIns     int
+	Matches      int
+	ClubMembers  int
+	ClubAccepted int
+	ClubCheckIns int
+}
+
+// One page of the members who accepted or checked in to the events of a club.
+// sort: "name", "accepted", "check-ins", "rate"; anything else is the rank. Members that are equal keep the rank order.
+// The rank and the club_ totals count all members of the events filter, matches only the ones the search finds.
+// A zero from/to, an empty creator, category or search means no filter.
+// Counts first and looks up only the members with a count: grouping the joined member rows was several times slower.
+// The ANY(ARRAY(...)) makes Postgres look the members up by their id; it can't guess how many members are counted
+// and would otherwise read all members.
+func (q *Queries) GetClubMembersPage(ctx context.Context, arg GetClubMembersPageParams) ([]GetClubMembersPageRow, error) {
+	rows, err := q.db.Query(ctx, getClubMembersPage,
+		arg.RowOffset,
+		arg.RowLimit,
+		arg.ClubID,
+		arg.From,
+		arg.To,
+		arg.CaOnly,
+		arg.EventCreator,
+		arg.Category,
+		arg.Sort,
+		arg.SortDesc,
+		arg.Search,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetClubMembersPageRow{}
+	for rows.Next() {
+		var i GetClubMembersPageRow
+		if err := rows.Scan(
+			&i.Member.ID,
+			&i.Member.Username,
+			&i.Member.DisplayName,
+			&i.Member.AvatarURL,
+			&i.Member.ImportedAt,
+			&i.Member.RawJSON,
+			&i.MemberRank,
+			&i.Accepted,
+			&i.CheckIns,
+			&i.Matches,
+			&i.ClubMembers,
+			&i.ClubAccepted,
+			&i.ClubCheckIns,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClubTotalCheckInsAccepted = `-- name: GetClubTotalCheckInsAccepted :one
 SELECT
     (COUNT(CASE WHEN er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN' THEN 1 END))::bigint AS accepted,
@@ -248,7 +440,7 @@ type GetEventMembersWithClubCheckInsRow struct {
 
 // The members who accepted or checked in to an event, with their RSVP status and their all-time check-ins at the club
 // of the event. Counts the check-ins of the whole club once: looking them up per member reads the events of every other
-// club the members go to as well. See GetTopMembersByClub for the ANY(ARRAY(...)).
+// club the members go to as well. See GetClubMembersPage for the ANY(ARRAY(...)).
 func (q *Queries) GetEventMembersWithClubCheckIns(ctx context.Context, eventID string) ([]GetEventMembersWithClubCheckInsRow, error) {
 	rows, err := q.db.Query(ctx, getEventMembersWithClubCheckIns, eventID)
 	if err != nil {
@@ -296,103 +488,6 @@ func (q *Queries) GetMember(ctx context.Context, memberID string) (Member, error
 		&i.RawJSON,
 	)
 	return i, err
-}
-
-const getTopMembersByClub = `-- name: GetTopMembersByClub :many
-WITH counts AS (
-    SELECT er.event_rsvp_member_id AS member_id,
-        (COUNT(*))::bigint AS accepted,
-        (COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
-    FROM event_rsvps er
-    JOIN events e ON er.event_rsvp_event_id = e.event_id
-    WHERE e.event_club_id = $3
-    AND er.event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
-    AND ($4::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $4::timestamp)
-    AND ($5::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $5::timestamp)
-    AND (NOT $6::boolean OR e.event_created_by_community_ambassador = TRUE)
-    AND ($7::text = '' OR e.event_creator_id = $7::text)
-    AND ($8::text = '' OR e.event_category = $8::text)
-    GROUP BY er.event_rsvp_member_id
-)
-SELECT m.member_id, m.member_username, m.member_display_name, m.member_avatar_url, m.member_imported_at, m.member_raw_json, counts.accepted, counts.check_ins
-FROM counts
-JOIN members m ON m.member_id = counts.member_id
-WHERE m.member_id = ANY(ARRAY(SELECT counts.member_id FROM counts))
-ORDER BY
-    -- check-ins: check_ins DESC, accepted DESC, then display name, username, id
-    CASE WHEN $1::text NOT IN ('check-ins-asc', 'name', 'name-desc') THEN counts.check_ins END DESC,
-    CASE WHEN $1::text NOT IN ('check-ins-asc', 'name', 'name-desc') THEN counts.accepted END DESC,
-    -- check-ins-asc: check_ins ASC, accepted ASC, then display name, username, id
-    CASE WHEN $1::text = 'check-ins-asc' THEN counts.check_ins END ASC,
-    CASE WHEN $1::text = 'check-ins-asc' THEN counts.accepted END ASC,
-    -- name-desc: display name DESC, username DESC, id
-    CASE WHEN $1::text = 'name-desc' THEN m.member_display_name END DESC,
-    CASE WHEN $1::text = 'name-desc' THEN m.member_username END DESC,
-    -- name: display name ASC, username ASC, id
-    m.member_display_name ASC,
-    m.member_username ASC,
-    m.member_id
-LIMIT CASE WHEN $2::int < 0 THEN NULL ELSE $2::int END
-`
-
-type GetTopMembersByClubParams struct {
-	Sort         string
-	RowLimit     int
-	ClubID       string
-	From         time.Time
-	To           time.Time
-	CaOnly       bool
-	EventCreator string
-	Category     string
-}
-
-type GetTopMembersByClubRow struct {
-	Member   Member
-	Accepted int
-	CheckIns int
-}
-
-// sort: "check-ins" (default, also for unknown values), "check-ins-asc", "name", "name-desc".
-// A zero from/to, an empty creator or category means no filter. A negative row_limit means no limit.
-// Counts first and looks up only the members with a count: grouping the joined member rows was several times slower.
-// The ANY(ARRAY(...)) makes Postgres look the members up by their id; it can't guess how many members are counted
-// and would otherwise read all members.
-func (q *Queries) GetTopMembersByClub(ctx context.Context, arg GetTopMembersByClubParams) ([]GetTopMembersByClubRow, error) {
-	rows, err := q.db.Query(ctx, getTopMembersByClub,
-		arg.Sort,
-		arg.RowLimit,
-		arg.ClubID,
-		arg.From,
-		arg.To,
-		arg.CaOnly,
-		arg.EventCreator,
-		arg.Category,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetTopMembersByClubRow{}
-	for rows.Next() {
-		var i GetTopMembersByClubRow
-		if err := rows.Scan(
-			&i.Member.ID,
-			&i.Member.Username,
-			&i.Member.DisplayName,
-			&i.Member.AvatarURL,
-			&i.Member.ImportedAt,
-			&i.Member.RawJSON,
-			&i.Accepted,
-			&i.CheckIns,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const searchMembersByText = `-- name: SearchMembersByText :many

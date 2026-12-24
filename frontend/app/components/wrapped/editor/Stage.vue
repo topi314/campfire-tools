@@ -128,7 +128,7 @@ async function onPointerUp(e: PointerEvent) {
 
 <template>
   <section class="flex h-full min-h-0 flex-col gap-3">
-    <div class="relative h-[62dvh] min-h-80 lg:h-auto lg:flex-1">
+    <div class="relative h-[74dvh] min-h-80 lg:h-auto lg:flex-1">
       <canvas
         ref="canvas"
         width="1080"
@@ -155,7 +155,7 @@ async function onPointerUp(e: PointerEvent) {
           @next="editor.step(1)"
           @last="editor.seek(Infinity)"
         />
-        <WrappedVolume :music="music" class="min-w-24 justify-end" />
+        <WrappedVolume :music="music" class="justify-end sm:min-w-24" />
       </div>
 
       <div class="flex flex-wrap items-center gap-2" data-tour="export">
@@ -200,7 +200,7 @@ async function onPointerUp(e: PointerEvent) {
       <div
         v-if="showMini"
         ref="miniBox"
-        class="fixed z-40 w-28 touch-none overflow-hidden rounded-lg shadow-2xl ring ring-default sm:w-32"
+        class="fixed z-40 w-40 touch-none overflow-hidden rounded-lg shadow-2xl ring ring-default sm:w-48"
         :class="cornerClass"
         :style="dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`, transition: 'none' } : undefined"
       >

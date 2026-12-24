@@ -314,9 +314,10 @@ func GroupEventsByClub(events []database.EventSummary, clubs []database.Club, ic
 	return groups
 }
 
-func NewTopMember(member dbsqlc.GetTopMembersByClubRow, clubID string, size int) TopMember {
+func NewTopMember(member dbsqlc.GetClubMembersPageRow, clubID string, size int) TopMember {
 	return TopMember{
 		Member:      NewMember(member.Member, clubID, size),
+		Rank:        member.MemberRank,
 		Accepted:    member.Accepted,
 		CheckIns:    member.CheckIns,
 		CheckInRate: CalcCheckInRate(member.Accepted, member.CheckIns),
@@ -325,6 +326,8 @@ func NewTopMember(member dbsqlc.GetTopMembersByClubRow, clubID string, size int)
 
 type TopMember struct {
 	Member
+	// Rank is the place by check-ins, whatever the list is sorted by.
+	Rank        int     `json:"rank"`
 	Accepted    int     `json:"accepted"`
 	CheckIns    int     `json:"checkIns"`
 	CheckInRate float64 `json:"checkInRate"`

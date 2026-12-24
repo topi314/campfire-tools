@@ -11,20 +11,20 @@ useHead({ title: () => `Members · ${club.value?.name ?? "Club"}` });
 
 const { params, active } = useEventsFilter();
 
+const { page, search, query, sorting, sort } = useListState({ url: true, resetOn: () => JSON.stringify(params.value) });
+const request = computed(() => ({ ...params.value, page: page.value, q: query.value || undefined, sort: sort.value || undefined }));
+
 const { data, pending, error, refresh } = await useAsyncData(
   () => `club-members-${clubId.value}`,
-  () => api<ClubMembers>(`/clubs/${clubId.value}/members`, { query: params.value }),
-  { watch: [params], lazy: true },
+  () => api<ClubMembers>(`/clubs/${clubId.value}/members`, { query: request.value }),
+  { watch: [request], lazy: true },
 );
+// The server sends another page when the one asked for doesn't exist.
+watch(data, (value) => {
+  if (value && !pending.value) page.value = value.page;
+});
 
-// The rank is by check-ins, the order the server sends.
-const rows = computed(() => (data.value?.members ?? []).map((member, i) => ({ ...member, rank: i + 1 })));
-type Row = TopMember & { rank: number };
-
-const search = ref("");
-const sorting = ref<{ id: string; desc: boolean }[]>([]);
-
-const columns: TableColumn<Row>[] = [
+const columns: TableColumn<TopMember>[] = [
   { accessorKey: "rank", header: "#", meta: { class: { th: "w-10", td: "text-muted tabular" } } },
   {
     id: "name",
@@ -33,15 +33,9 @@ const columns: TableColumn<Row>[] = [
     footer: "Total",
   },
   { accessorKey: "accepted", header: clubsSortHeader("Accepted", { align: "right", numeric: true }), meta: numberColumnMeta },
-  { accessorKey: "checkIns", header: clubsSortHeader("Check-ins", { align: "right", numeric: true }), meta: numberColumnMeta },
-  { accessorKey: "checkInRate", header: clubsSortHeader("Rate", { align: "right", numeric: true }), meta: numberColumnMeta },
+  { id: "check-ins", accessorKey: "checkIns", header: clubsSortHeader("Check-ins", { align: "right", numeric: true }), meta: numberColumnMeta },
+  { id: "rate", accessorKey: "checkInRate", header: clubsSortHeader("Rate", { align: "right", numeric: true }), meta: numberColumnMeta },
 ];
-
-const filtered = computed(() => {
-  const q = search.value.trim();
-  if (!q) return rows.value;
-  return rows.value.filter((m) => m.id === q || scorePerson(q, m.displayName, m.username) >= 2000);
-});
 </script>
 
 <template>
@@ -56,7 +50,7 @@ const filtered = computed(() => {
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <template v-if="data">
-        <StatTile label="Members" :value="data.members.length" icon="i-lucide-users" hint="Accepted at least one event" />
+        <StatTile label="Members" :value="data.memberCount" icon="i-lucide-users" hint="Accepted at least one event" />
         <StatTile label="Check-ins" :value="data.totals.checkIns" icon="i-lucide-map-pin-check" />
         <StatTile label="Accepted" :value="data.totals.accepted" icon="i-lucide-user-check" />
         <StatTile label="Check-in rate" :value="checkInRateText(data.totals.checkInRate)" icon="i-lucide-percent" />
@@ -69,14 +63,16 @@ const filtered = computed(() => {
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="font-semibold">Members <span v-if="data" class="text-muted font-normal tabular">({{ filtered.length.toLocaleString() }})</span></h2>
+          <h2 class="font-semibold">Members <span v-if="data" class="text-muted font-normal tabular">({{ data.matches.toLocaleString() }})</span></h2>
           <UInput v-model="search" icon="i-lucide-search" placeholder="Search members…" size="sm" class="w-full sm:w-64" />
         </div>
       </template>
 
       <UTable
+        :key="page"
         v-model:sorting="sorting"
-        :data="filtered"
+        :sorting-options="{ manualSorting: true }"
+        :data="data?.members ?? []"
         :columns="columns"
         :loading="pending"
         sticky
@@ -86,14 +82,14 @@ const filtered = computed(() => {
         <template #name-cell="{ row }">
           <ClubsMemberLink :member="row.original" :club-id="clubId" />
         </template>
-        <template #checkInRate-cell="{ row }">{{ checkInRateText(row.original.checkInRate) }}</template>
+        <template #rate-cell="{ row }">{{ checkInRateText(row.original.checkInRate) }}</template>
         <template #accepted-footer>
           <span class="font-semibold">{{ data?.totals.accepted.toLocaleString() }}</span>
         </template>
-        <template #checkIns-footer>
+        <template #check-ins-footer>
           <span class="font-semibold">{{ data?.totals.checkIns.toLocaleString() }}</span>
         </template>
-        <template #checkInRate-footer>
+        <template #rate-footer>
           <span class="font-semibold">{{ data ? checkInRateText(data.totals.checkInRate) : "" }}</span>
         </template>
         <template #empty>
@@ -105,6 +101,7 @@ const filtered = computed(() => {
           />
         </template>
       </UTable>
+      <ListPager v-if="data" v-model:page="page" :total="data.matches" />
     </UCard>
   </div>
 </template>

@@ -70,7 +70,17 @@ export interface TopEvent extends Event {
   checkInRate: number;
 }
 
+// ListPage tells which page of a long list the server sent.
+export interface ListPage {
+  page: number;
+  pageSize: number;
+  // The number of rows on all pages.
+  matches: number;
+}
+
 export interface TopMember extends Member {
+  // The place by check-ins, whatever the list is sorted by.
+  rank: number;
   accepted: number;
   checkIns: number;
   checkInRate: number;
@@ -177,8 +187,10 @@ export interface ClubEvents {
   totals: Totals;
 }
 
-export interface ClubMembers {
+export interface ClubMembers extends ListPage {
   members: TopMember[];
+  // The number of members and the totals of the events filter, whatever the search and page.
+  memberCount: number;
   totals: Totals;
 }
 
@@ -206,10 +218,11 @@ export interface EventDetail {
   status: EventStatus;
   club: Club;
   categories: CategoryOption[];
-  checkedIn: MemberWithCheckIns[];
-  // Missed are the members who accepted but didn't check in.
-  missed: MemberWithCheckIns[];
   totals: Totals;
+}
+
+export interface EventMembers extends ListPage {
+  members: MemberWithCheckIns[];
 }
 
 export interface RefreshedEvent {

@@ -23,3 +23,11 @@ JOIN event_rsvps er ON e.event_id = er.event_rsvp_event_id
 JOIN members m ON er.event_rsvp_member_id = m.member_id
 WHERE e.event_club_id = ANY(sqlc.arg('club_ids')::text[]) AND e.event_campfire_live_event_id = ANY(sqlc.arg('live_event_ids')::text[])
 GROUP BY e.event_club_id, e.event_campfire_live_event_id, m.member_id;
+
+-- name: GetEventRSVPCounts :one
+-- accepted counts the members who checked in as well.
+SELECT COUNT(*)::bigint AS accepted,
+    (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+FROM event_rsvps
+WHERE event_rsvp_event_id = $1
+AND event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN');

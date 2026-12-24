@@ -8,6 +8,13 @@ const { user } = useAuth();
 
 const { data: raffles, status } = await useAsyncData("raffles", () => api<Raffle[]>("/raffles"), { default: () => [], lazy: true });
 
+const { page, search } = useListState();
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return q ? raffles.value.filter((raffle) => raffle.title?.toLowerCase().includes(q) || String(raffle.id) === q.replace(/^#/, "")) : raffles.value;
+});
+const shown = computed(() => filtered.value.slice((page.value - 1) * LIST_PAGE_SIZE, page.value * LIST_PAGE_SIZE));
+
 const prefill = computed(() => (typeof route.query.event === "string" ? route.query.event : undefined));
 </script>
 
@@ -28,9 +35,12 @@ const prefill = computed(() => (typeof route.query.event === "string" ? route.qu
 
       <UCard :ui="{ body: 'p-0 sm:p-0' }">
         <template #header>
-          <div class="flex items-center justify-between">
-            <h2 class="font-semibold">Your raffles</h2>
-            <UBadge v-if="raffles.length" :label="String(raffles.length)" variant="subtle" color="neutral" />
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2 font-semibold">
+              Your raffles
+              <UBadge v-if="raffles.length" :label="filtered.length.toLocaleString()" variant="subtle" color="neutral" />
+            </h2>
+            <UInput v-if="raffles.length" v-model="search" icon="i-lucide-search" placeholder="Search raffles…" size="sm" class="w-full sm:w-56" />
           </div>
         </template>
 
@@ -46,8 +56,9 @@ const prefill = computed(() => (typeof route.query.event === "string" ? route.qu
           <USkeleton v-for="i in 4" :key="i" class="h-12 w-full" />
         </div>
         <UEmpty v-else-if="!raffles.length" icon="i-lucide-ticket" title="No raffles yet" description="Your raffles and the ones shared with you show up here." class="py-10" />
+        <UEmpty v-else-if="!filtered.length" icon="i-lucide-search-x" title="No raffles match your search" class="py-10" />
         <ul v-else class="divide-y divide-default">
-          <li v-for="raffle in raffles" :key="raffle.token">
+          <li v-for="raffle in shown" :key="raffle.token">
             <NuxtLink :to="`/raffles/${raffle.token}`" class="flex items-center gap-3 px-4 py-3 transition hover:bg-elevated/50">
               <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <UIcon name="i-lucide-ticket" class="size-4" />
@@ -64,6 +75,7 @@ const prefill = computed(() => (typeof route.query.event === "string" ? route.qu
             </NuxtLink>
           </li>
         </ul>
+        <ListPager v-model:page="page" :total="filtered.length" />
       </UCard>
     </div>
   </AppPage>

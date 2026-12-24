@@ -9,6 +9,27 @@ import (
 	"context"
 )
 
+const getEventRSVPCounts = `-- name: GetEventRSVPCounts :one
+SELECT COUNT(*)::bigint AS accepted,
+    (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+FROM event_rsvps
+WHERE event_rsvp_event_id = $1
+AND event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
+`
+
+type GetEventRSVPCountsRow struct {
+	Accepted int
+	CheckIns int
+}
+
+// accepted counts the members who checked in as well.
+func (q *Queries) GetEventRSVPCounts(ctx context.Context, eventRsvpEventID string) (GetEventRSVPCountsRow, error) {
+	row := q.db.QueryRow(ctx, getEventRSVPCounts, eventRsvpEventID)
+	var i GetEventRSVPCountsRow
+	err := row.Scan(&i.Accepted, &i.CheckIns)
+	return i, err
+}
+
 const getLiveEventRSVPs = `-- name: GetLiveEventRSVPs :many
 SELECT e.event_club_id,
        e.event_campfire_live_event_id AS live_event_id,
