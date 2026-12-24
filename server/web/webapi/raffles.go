@@ -28,7 +28,7 @@ func (h *handler) fetchRaffleRenderEvents(ctx context.Context, clubID string, ev
 	for i, eventID := range eventIDs {
 		eg.Go(func() error {
 			if dbEvent, err := h.DB.GetEvent(egCtx, eventID); err == nil {
-				event := NewEvent(dbEvent.Event, 32, "")
+				event := NewEvent(database.NewEventSummary(dbEvent.Event), 32, "")
 				results[i] = event
 				return nil
 			}

@@ -78,51 +78,64 @@ WHERE event_rsvp_event_id = $1
 ORDER BY member_display_name, member_username, member_id;
 
 -- name: GetEventMembersWithClubCheckIns :many
--- The members with the given RSVP status at an event, each with their all-time check-ins at the club of the event.
+-- The members who accepted or checked in to an event, with their RSVP status and their all-time check-ins at the club
+-- of the event. Counts the check-ins of the whole club once: looking them up per member reads the events of every other
+-- club the members go to as well. See GetTopMembersByClub for the ANY(ARRAY(...)).
+WITH event_members AS (
+    SELECT event_er.event_rsvp_member_id AS member_id, event_er.event_rsvp_status
+    FROM event_rsvps event_er
+    WHERE event_er.event_rsvp_event_id = sqlc.arg('event_id')
+    AND event_er.event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
+),
+club_check_ins AS (
+    SELECT er.event_rsvp_member_id AS member_id, COUNT(*) AS check_ins
+    FROM events e
+    JOIN event_rsvps er ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = (SELECT this_e.event_club_id FROM events this_e WHERE this_e.event_id = sqlc.arg('event_id'))
+    AND er.event_rsvp_status = 'CHECKED_IN'
+    GROUP BY er.event_rsvp_member_id
+)
 SELECT sqlc.embed(m),
-    (COUNT(club_e.event_id))::bigint AS check_ins
-FROM members m
-JOIN event_rsvps er ON m.member_id = er.event_rsvp_member_id
-JOIN events e ON e.event_id = er.event_rsvp_event_id
-LEFT JOIN event_rsvps club_er
-    ON club_er.event_rsvp_member_id = m.member_id
-    AND club_er.event_rsvp_status = 'CHECKED_IN'
-LEFT JOIN events club_e
-    ON club_e.event_id = club_er.event_rsvp_event_id
-    AND club_e.event_club_id = e.event_club_id
-WHERE er.event_rsvp_event_id = sqlc.arg('event_id')
-    AND er.event_rsvp_status = sqlc.arg('status')
-GROUP BY m.member_id
+    em.event_rsvp_status,
+    COALESCE(c.check_ins, 0)::bigint AS check_ins
+FROM event_members em
+JOIN members m ON m.member_id = em.member_id
+LEFT JOIN club_check_ins c ON c.member_id = em.member_id
+WHERE m.member_id = ANY(ARRAY(SELECT event_members.member_id FROM event_members))
 ORDER BY m.member_display_name, m.member_username, m.member_id;
 
 -- name: GetTopMembersByClub :many
 -- sort: "check-ins" (default, also for unknown values), "check-ins-asc", "name", "name-desc".
 -- A zero from/to, an empty creator or category means no filter. A negative row_limit means no limit.
-SELECT sqlc.embed(m),
-    (COUNT(CASE WHEN er.event_rsvp_status = 'ACCEPTED' or er.event_rsvp_status = 'CHECKED_IN' THEN 1 END))::bigint AS accepted,
-    (COUNT(CASE WHEN er.event_rsvp_status = 'CHECKED_IN' THEN 1 END))::bigint AS check_ins
-FROM event_rsvps er
-JOIN events e ON er.event_rsvp_event_id = e.event_id
-JOIN members m ON er.event_rsvp_member_id = m.member_id
-WHERE e.event_club_id = sqlc.arg('event_club_id')
-AND (sqlc.arg('from')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= sqlc.arg('from')::timestamp)
-AND (sqlc.arg('to')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= sqlc.arg('to')::timestamp)
-AND (NOT sqlc.arg('ca_only')::boolean OR e.event_created_by_community_ambassador = TRUE)
-AND (sqlc.arg('event_creator')::text = '' OR e.event_creator_id = sqlc.arg('event_creator')::text)
-AND (sqlc.arg('event_category')::text = '' OR e.event_category = sqlc.arg('event_category')::text)
-GROUP BY m.member_id, m.member_username, m.member_display_name, m.member_avatar_url
-HAVING COUNT(CASE WHEN er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN' THEN 1 END) > 0
+-- Counts first and looks up only the members with a count: grouping the joined member rows was several times slower.
+-- The ANY(ARRAY(...)) makes Postgres look the members up by their id; it can't guess how many members are counted
+-- and would otherwise read all members.
+WITH counts AS (
+    SELECT er.event_rsvp_member_id AS member_id,
+        (COUNT(*))::bigint AS accepted,
+        (COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = sqlc.arg('event_club_id')
+    AND er.event_rsvp_status IN ('ACCEPTED', 'CHECKED_IN')
+    AND (sqlc.arg('from')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= sqlc.arg('from')::timestamp)
+    AND (sqlc.arg('to')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= sqlc.arg('to')::timestamp)
+    AND (NOT sqlc.arg('ca_only')::boolean OR e.event_created_by_community_ambassador = TRUE)
+    AND (sqlc.arg('event_creator')::text = '' OR e.event_creator_id = sqlc.arg('event_creator')::text)
+    AND (sqlc.arg('event_category')::text = '' OR e.event_category = sqlc.arg('event_category')::text)
+    GROUP BY er.event_rsvp_member_id
+)
+SELECT sqlc.embed(m), counts.accepted, counts.check_ins
+FROM counts
+JOIN members m ON m.member_id = counts.member_id
+WHERE m.member_id = ANY(ARRAY(SELECT counts.member_id FROM counts))
 ORDER BY
     -- check-ins: check_ins DESC, accepted DESC, then display name, username, id
-    CASE WHEN sqlc.arg('sort')::text NOT IN ('check-ins-asc', 'name', 'name-desc')
-        THEN COUNT(CASE WHEN er.event_rsvp_status = 'CHECKED_IN' THEN 1 END) END DESC,
-    CASE WHEN sqlc.arg('sort')::text NOT IN ('check-ins-asc', 'name', 'name-desc')
-        THEN COUNT(CASE WHEN er.event_rsvp_status = 'ACCEPTED' or er.event_rsvp_status = 'CHECKED_IN' THEN 1 END) END DESC,
+    CASE WHEN sqlc.arg('sort')::text NOT IN ('check-ins-asc', 'name', 'name-desc') THEN counts.check_ins END DESC,
+    CASE WHEN sqlc.arg('sort')::text NOT IN ('check-ins-asc', 'name', 'name-desc') THEN counts.accepted END DESC,
     -- check-ins-asc: check_ins ASC, accepted ASC, then display name, username, id
-    CASE WHEN sqlc.arg('sort')::text = 'check-ins-asc'
-        THEN COUNT(CASE WHEN er.event_rsvp_status = 'CHECKED_IN' THEN 1 END) END ASC,
-    CASE WHEN sqlc.arg('sort')::text = 'check-ins-asc'
-        THEN COUNT(CASE WHEN er.event_rsvp_status = 'ACCEPTED' or er.event_rsvp_status = 'CHECKED_IN' THEN 1 END) END ASC,
+    CASE WHEN sqlc.arg('sort')::text = 'check-ins-asc' THEN counts.check_ins END ASC,
+    CASE WHEN sqlc.arg('sort')::text = 'check-ins-asc' THEN counts.accepted END ASC,
     -- name-desc: display name DESC, username DESC, id
     CASE WHEN sqlc.arg('sort')::text = 'name-desc' THEN m.member_display_name END DESC,
     CASE WHEN sqlc.arg('sort')::text = 'name-desc' THEN m.member_username END DESC,

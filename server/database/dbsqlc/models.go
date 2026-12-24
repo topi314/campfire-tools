@@ -105,6 +105,28 @@ type EventRsvp struct {
 	ImportedAt time.Time
 }
 
+type EventSummary struct {
+	ID                           string
+	Name                         string
+	Details                      string
+	Address                      string
+	Location                     string
+	CreatorID                    string
+	CoverPhotoURL                string
+	Time                         time.Time
+	EndTime                      time.Time
+	DiscordInterested            int
+	CreatedByCommunityAmbassador bool
+	CampfireLiveEventID          string
+	CampfireLiveEventName        string
+	ClubID                       string
+	ImportedAt                   time.Time
+	Finished                     bool
+	LastAutoImportedAt           time.Time
+	Category                     string
+	UnavailableAt                *time.Time
+}
+
 type Member struct {
 	ID          string
 	Username    string

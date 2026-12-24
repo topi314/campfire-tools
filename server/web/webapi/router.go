@@ -71,6 +71,7 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/members/{member_id}", h.getClubMember)
 	mux.HandleFunc("GET /api/web/club-imports", h.listClubImports)
 	mux.HandleFunc("POST /api/web/club-imports", h.importClub)
+	mux.HandleFunc("POST /api/web/club-imports/{job_id}/retry", h.retryClubImport)
 
 	// Events and members
 	mux.HandleFunc("POST /api/web/events/import", h.importEvents)

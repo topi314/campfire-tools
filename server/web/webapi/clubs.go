@@ -296,7 +296,7 @@ func (h *handler) getClubOverview(w http.ResponseWriter, r *http.Request) {
 	clubAvatarURL := server.ImageURL(club.Club.AvatarURL, 32)
 	trackerEvents := make([]Event, len(events))
 	for i, event := range events {
-		trackerEvents[i] = NewEventWithCheckIns(event.Event, event.Accepted, event.CheckIns, 64, clubAvatarURL)
+		trackerEvents[i] = NewEventWithCheckIns(event.EventSummary, event.Accepted, event.CheckIns, 64, clubAvatarURL)
 		// Lists don't show the description, and it makes up most of the size.
 		trackerEvents[i].Details = ""
 	}

@@ -287,9 +287,9 @@ func (h *handler) calculateLeagueGoals(ctx context.Context, clubID string, from 
 	if err == nil {
 		trackerBiggestEvent = &TopEvent{
 			Event: Event{
-				ID:            biggestEvent.Event.ID,
-				Name:          biggestEvent.Event.Name,
-				CoverPhotoURL: server.ImageURL(biggestEvent.Event.CoverPhotoURL, 60),
+				ID:            biggestEvent.EventSummary.ID,
+				Name:          biggestEvent.EventSummary.Name,
+				CoverPhotoURL: server.ImageURL(biggestEvent.EventSummary.CoverPhotoURL, 60),
 			},
 			Accepted:    biggestEvent.Accepted,
 			CheckIns:    biggestEvent.CheckIns,
@@ -398,7 +398,7 @@ func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 	}
 	months := make([]statsMonth, 0)
 	for _, event := range events {
-		month := event.Event.Time.UTC().Format("2006-01")
+		month := event.EventSummary.Time.UTC().Format("2006-01")
 		if len(months) == 0 || months[len(months)-1].Month != month {
 			months = append(months, statsMonth{Month: month})
 		}

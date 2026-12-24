@@ -92,7 +92,7 @@ func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to get club", err)
 		return
 	}
-	events, err := h.DB.GetEvents(ctx, dbsqlc.GetEventsParams{ClubID: clubID})
+	events, err := h.DB.GetClubEventSummaries(ctx, clubID)
 	if err != nil {
 		writeServerError(w, r, "Failed to get the events of the club", err)
 		return
@@ -122,7 +122,7 @@ func (h *handler) listClubEventOptions(w http.ResponseWriter, r *http.Request) {
 		Categories: make([]categoryOption, len(categories)),
 	}
 	for i, event := range events {
-		e := NewEventWithCheckIns(event.Event, event.Accepted, event.CheckIns, 64, clubAvatarURL)
+		e := NewEventWithCheckIns(event.EventSummary, event.Accepted, event.CheckIns, 64, clubAvatarURL)
 		// Pickers only show names, dates and counts; descriptions would make the list many times larger.
 		e.Details, e.Address, e.Location, e.MapURL = "", "", "", ""
 		out.Events[i] = e

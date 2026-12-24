@@ -409,7 +409,7 @@ func buildTopEvents(events []dbsqlc.GetClubStatsEventsRow) []ClubStatsEvent {
 		if sorted[i].Rsvps != sorted[j].Rsvps {
 			return sorted[i].Rsvps > sorted[j].Rsvps
 		}
-		return sorted[i].Event.Time.After(sorted[j].Event.Time)
+		return sorted[i].EventSummary.Time.After(sorted[j].EventSummary.Time)
 	})
 
 	limit := min(topEventsLimit, len(sorted))
@@ -563,10 +563,10 @@ func buildLoyalty(memberCheckIns []dbsqlc.GetClubMemberCheckInCountsRow) ClubSta
 
 func newClubStatsEvent(event dbsqlc.GetClubStatsEventsRow) ClubStatsEvent {
 	return ClubStatsEvent{
-		ID:       event.Event.ID,
-		Name:     event.Event.Name,
-		Date:     event.Event.Time.UTC(),
-		Address:  event.Event.Address,
+		ID:       event.EventSummary.ID,
+		Name:     event.EventSummary.Name,
+		Date:     event.EventSummary.Time.UTC(),
+		Address:  event.EventSummary.Address,
 		RSVPs:    event.Rsvps,
 		CheckIns: event.CheckIns,
 		Accepted: event.Accepted,
@@ -576,10 +576,10 @@ func newClubStatsEvent(event dbsqlc.GetClubStatsEventsRow) ClubStatsEvent {
 }
 
 func eventCategoryForStats(event dbsqlc.GetClubStatsEventsRow) string {
-	if event.Event.Category != "" {
-		return event.Event.Category
+	if event.EventSummary.Category != "" {
+		return event.EventSummary.Category
 	}
-	return eventcategory.FromName(event.Event.CampfireLiveEventName)
+	return eventcategory.FromName(event.EventSummary.CampfireLiveEventName)
 }
 
 func eventTypeFromCategory(category string) string {

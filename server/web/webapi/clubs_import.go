@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,22 +47,48 @@ func (h *handler) listClubImports(w http.ResponseWriter, r *http.Request) {
 	result := make([]clubImportJob, len(jobs))
 	for i, job := range jobs {
 		result[i] = clubImportJob{
-			ID: job.ClubImportJob.ID,
+			ID: job.ID,
 			Club: clubSummary{
-				ID:        job.Club.ID,
-				Name:      job.Club.Name,
-				AvatarURL: server.ImageURL(job.Club.AvatarURL, 32),
+				ID:        job.ClubID,
+				Name:      job.Name,
+				AvatarURL: server.ImageURL(job.AvatarURL, 32),
 			},
-			CreatedAt:   job.ClubImportJob.CreatedAt,
-			CompletedAt: job.ClubImportJob.CompletedAt,
-			LastTriedAt: job.ClubImportJob.LastTriedAt,
-			Status:      job.ClubImportJob.Status,
+			CreatedAt:   job.CreatedAt,
+			CompletedAt: job.CompletedAt,
+			LastTriedAt: job.LastTriedAt,
+			Status:      job.Status,
 		}
 		if session.Admin {
-			result[i].Error = job.ClubImportJob.Error
+			result[i].Error = job.Error
 		}
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+// retryClubImport queues a failed import job again, from the start.
+func (h *handler) retryClubImport(w http.ResponseWriter, r *http.Request) {
+	session, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	jobID, err := strconv.ParseInt(r.PathValue("job_id"), 10, 32)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid import job ID")
+		return
+	}
+
+	retried, err := h.DB.RetryClubImportJob(r.Context(), int(jobID))
+	if err != nil {
+		writeServerError(w, r, "Failed to retry the import", err)
+		return
+	}
+	if retried == 0 {
+		writeError(w, http.StatusConflict, "Only failed imports can be retried.")
+		return
+	}
+	slog.InfoContext(r.Context(), "Club import retried", slog.Int64("job_id", jobID), slog.String("user_id", session.UserID))
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type importClubRequest struct {

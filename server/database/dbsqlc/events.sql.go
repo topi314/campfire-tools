@@ -22,27 +22,28 @@ func (q *Queries) DeleteEvent(ctx context.Context, eventID string) error {
 }
 
 const getAcceptedClubEventsByMember = `-- name: GetAcceptedClubEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at
-FROM events e
-JOIN event_rsvps re ON e.event_id = re.event_rsvp_event_id
-WHERE e.event_club_id = $1 AND re.event_rsvp_member_id = $2 AND re.event_rsvp_status = 'ACCEPTED'
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at
+FROM event_rsvps re
+JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
+WHERE re.event_rsvp_member_id = $1 AND re.event_rsvp_status = 'ACCEPTED' AND e.event_club_id = $2
 ORDER BY e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetAcceptedClubEventsByMemberParams struct {
-	ClubID   string
 	MemberID string
+	ClubID   string
 }
 
-func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcceptedClubEventsByMemberParams) ([]Event, error) {
-	rows, err := q.db.Query(ctx, getAcceptedClubEventsByMember, arg.ClubID, arg.MemberID)
+// Starts from the RSVPs of the member, with event_rsvps_member_id_status_idx.
+func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcceptedClubEventsByMemberParams) ([]EventSummary, error) {
+	rows, err := q.db.Query(ctx, getAcceptedClubEventsByMember, arg.MemberID, arg.ClubID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Event{}
+	items := []EventSummary{}
 	for rows.Next() {
-		var i Event
+		var i EventSummary
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -58,7 +59,6 @@ func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcce
 			&i.CampfireLiveEventID,
 			&i.CampfireLiveEventName,
 			&i.ClubID,
-			&i.RawJSON,
 			&i.ImportedAt,
 			&i.Finished,
 			&i.LastAutoImportedAt,
@@ -76,17 +76,17 @@ func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcce
 }
 
 const getAcceptedEventsByMember = `-- name: GetAcceptedEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
-FROM events e
-JOIN event_rsvps re ON e.event_id = re.event_rsvp_event_id
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
+FROM event_rsvps re
+JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
 JOIN clubs c ON e.event_club_id = c.club_id
 WHERE re.event_rsvp_member_id = $1 AND re.event_rsvp_status = 'ACCEPTED'
 ORDER BY c.club_name, e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetAcceptedEventsByMemberRow struct {
-	Event Event
-	Club  Club
+	EventSummary EventSummary
+	Club         Club
 }
 
 func (q *Queries) GetAcceptedEventsByMember(ctx context.Context, eventRsvpMemberID string) ([]GetAcceptedEventsByMemberRow, error) {
@@ -99,26 +99,25 @@ func (q *Queries) GetAcceptedEventsByMember(ctx context.Context, eventRsvpMember
 	for rows.Next() {
 		var i GetAcceptedEventsByMemberRow
 		if err := rows.Scan(
-			&i.Event.ID,
-			&i.Event.Name,
-			&i.Event.Details,
-			&i.Event.Address,
-			&i.Event.Location,
-			&i.Event.CreatorID,
-			&i.Event.CoverPhotoURL,
-			&i.Event.Time,
-			&i.Event.EndTime,
-			&i.Event.DiscordInterested,
-			&i.Event.CreatedByCommunityAmbassador,
-			&i.Event.CampfireLiveEventID,
-			&i.Event.CampfireLiveEventName,
-			&i.Event.ClubID,
-			&i.Event.RawJSON,
-			&i.Event.ImportedAt,
-			&i.Event.Finished,
-			&i.Event.LastAutoImportedAt,
-			&i.Event.Category,
-			&i.Event.UnavailableAt,
+			&i.EventSummary.ID,
+			&i.EventSummary.Name,
+			&i.EventSummary.Details,
+			&i.EventSummary.Address,
+			&i.EventSummary.Location,
+			&i.EventSummary.CreatorID,
+			&i.EventSummary.CoverPhotoURL,
+			&i.EventSummary.Time,
+			&i.EventSummary.EndTime,
+			&i.EventSummary.DiscordInterested,
+			&i.EventSummary.CreatedByCommunityAmbassador,
+			&i.EventSummary.CampfireLiveEventID,
+			&i.EventSummary.CampfireLiveEventName,
+			&i.EventSummary.ClubID,
+			&i.EventSummary.ImportedAt,
+			&i.EventSummary.Finished,
+			&i.EventSummary.LastAutoImportedAt,
+			&i.EventSummary.Category,
+			&i.EventSummary.UnavailableAt,
 			&i.Club.ID,
 			&i.Club.Name,
 			&i.Club.AvatarURL,
@@ -142,16 +141,21 @@ func (q *Queries) GetAcceptedEventsByMember(ctx context.Context, eventRsvpMember
 }
 
 const getBiggestCheckInEvent = `-- name: GetBiggestCheckInEvent :one
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
-FROM events e
-LEFT JOIN event_rsvps er ON e.event_id = er.event_rsvp_event_id
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
+    COALESCE(r.accepted, 0)::bigint AS accepted,
+    COALESCE(r.check_ins, 0)::bigint AS check_ins
+FROM event_summaries e
+LEFT JOIN LATERAL (
+    SELECT
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'ACCEPTED' OR event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+    FROM event_rsvps
+    WHERE event_rsvp_event_id = e.event_id
+) r ON TRUE
 WHERE e.event_club_id = $1
 AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $2::timestamp)
 AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $3::timestamp)
 AND (NOT $4::boolean OR e.event_created_by_community_ambassador = TRUE)
-GROUP BY e.event_id, e.event_time, e.event_name
 ORDER BY check_ins DESC, e.event_time DESC, e.event_name DESC, e.event_id
 LIMIT 1
 `
@@ -164,9 +168,9 @@ type GetBiggestCheckInEventParams struct {
 }
 
 type GetBiggestCheckInEventRow struct {
-	Event    Event
-	Accepted int
-	CheckIns int
+	EventSummary EventSummary
+	Accepted     int
+	CheckIns     int
 }
 
 func (q *Queries) GetBiggestCheckInEvent(ctx context.Context, arg GetBiggestCheckInEventParams) (GetBiggestCheckInEventRow, error) {
@@ -178,26 +182,25 @@ func (q *Queries) GetBiggestCheckInEvent(ctx context.Context, arg GetBiggestChec
 	)
 	var i GetBiggestCheckInEventRow
 	err := row.Scan(
-		&i.Event.ID,
-		&i.Event.Name,
-		&i.Event.Details,
-		&i.Event.Address,
-		&i.Event.Location,
-		&i.Event.CreatorID,
-		&i.Event.CoverPhotoURL,
-		&i.Event.Time,
-		&i.Event.EndTime,
-		&i.Event.DiscordInterested,
-		&i.Event.CreatedByCommunityAmbassador,
-		&i.Event.CampfireLiveEventID,
-		&i.Event.CampfireLiveEventName,
-		&i.Event.ClubID,
-		&i.Event.RawJSON,
-		&i.Event.ImportedAt,
-		&i.Event.Finished,
-		&i.Event.LastAutoImportedAt,
-		&i.Event.Category,
-		&i.Event.UnavailableAt,
+		&i.EventSummary.ID,
+		&i.EventSummary.Name,
+		&i.EventSummary.Details,
+		&i.EventSummary.Address,
+		&i.EventSummary.Location,
+		&i.EventSummary.CreatorID,
+		&i.EventSummary.CoverPhotoURL,
+		&i.EventSummary.Time,
+		&i.EventSummary.EndTime,
+		&i.EventSummary.DiscordInterested,
+		&i.EventSummary.CreatedByCommunityAmbassador,
+		&i.EventSummary.CampfireLiveEventID,
+		&i.EventSummary.CampfireLiveEventName,
+		&i.EventSummary.ClubID,
+		&i.EventSummary.ImportedAt,
+		&i.EventSummary.Finished,
+		&i.EventSummary.LastAutoImportedAt,
+		&i.EventSummary.Category,
+		&i.EventSummary.UnavailableAt,
 		&i.Accepted,
 		&i.CheckIns,
 	)
@@ -205,27 +208,28 @@ func (q *Queries) GetBiggestCheckInEvent(ctx context.Context, arg GetBiggestChec
 }
 
 const getCheckedInClubEventsByMember = `-- name: GetCheckedInClubEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at
-FROM events e
-JOIN event_rsvps re ON e.event_id = re.event_rsvp_event_id
-WHERE e.event_club_id = $1 AND re.event_rsvp_member_id = $2 AND re.event_rsvp_status = 'CHECKED_IN'
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at
+FROM event_rsvps re
+JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
+WHERE re.event_rsvp_member_id = $1 AND re.event_rsvp_status = 'CHECKED_IN' AND e.event_club_id = $2
 ORDER BY e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetCheckedInClubEventsByMemberParams struct {
-	ClubID   string
 	MemberID string
+	ClubID   string
 }
 
-func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetCheckedInClubEventsByMemberParams) ([]Event, error) {
-	rows, err := q.db.Query(ctx, getCheckedInClubEventsByMember, arg.ClubID, arg.MemberID)
+// Starts from the RSVPs of the member, with event_rsvps_member_id_status_idx.
+func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetCheckedInClubEventsByMemberParams) ([]EventSummary, error) {
+	rows, err := q.db.Query(ctx, getCheckedInClubEventsByMember, arg.MemberID, arg.ClubID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Event{}
+	items := []EventSummary{}
 	for rows.Next() {
-		var i Event
+		var i EventSummary
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -241,7 +245,6 @@ func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetChe
 			&i.CampfireLiveEventID,
 			&i.CampfireLiveEventName,
 			&i.ClubID,
-			&i.RawJSON,
 			&i.ImportedAt,
 			&i.Finished,
 			&i.LastAutoImportedAt,
@@ -259,17 +262,17 @@ func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetChe
 }
 
 const getCheckedInEventsByMember = `-- name: GetCheckedInEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
-FROM events e
-JOIN event_rsvps re ON e.event_id = re.event_rsvp_event_id
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
+FROM event_rsvps re
+JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
 JOIN clubs c ON e.event_club_id = c.club_id
 WHERE re.event_rsvp_member_id = $1 AND re.event_rsvp_status = 'CHECKED_IN'
 ORDER BY c.club_name, e.event_time DESC, e.event_name, e.event_id
 `
 
 type GetCheckedInEventsByMemberRow struct {
-	Event Event
-	Club  Club
+	EventSummary EventSummary
+	Club         Club
 }
 
 func (q *Queries) GetCheckedInEventsByMember(ctx context.Context, eventRsvpMemberID string) ([]GetCheckedInEventsByMemberRow, error) {
@@ -282,26 +285,25 @@ func (q *Queries) GetCheckedInEventsByMember(ctx context.Context, eventRsvpMembe
 	for rows.Next() {
 		var i GetCheckedInEventsByMemberRow
 		if err := rows.Scan(
-			&i.Event.ID,
-			&i.Event.Name,
-			&i.Event.Details,
-			&i.Event.Address,
-			&i.Event.Location,
-			&i.Event.CreatorID,
-			&i.Event.CoverPhotoURL,
-			&i.Event.Time,
-			&i.Event.EndTime,
-			&i.Event.DiscordInterested,
-			&i.Event.CreatedByCommunityAmbassador,
-			&i.Event.CampfireLiveEventID,
-			&i.Event.CampfireLiveEventName,
-			&i.Event.ClubID,
-			&i.Event.RawJSON,
-			&i.Event.ImportedAt,
-			&i.Event.Finished,
-			&i.Event.LastAutoImportedAt,
-			&i.Event.Category,
-			&i.Event.UnavailableAt,
+			&i.EventSummary.ID,
+			&i.EventSummary.Name,
+			&i.EventSummary.Details,
+			&i.EventSummary.Address,
+			&i.EventSummary.Location,
+			&i.EventSummary.CreatorID,
+			&i.EventSummary.CoverPhotoURL,
+			&i.EventSummary.Time,
+			&i.EventSummary.EndTime,
+			&i.EventSummary.DiscordInterested,
+			&i.EventSummary.CreatedByCommunityAmbassador,
+			&i.EventSummary.CampfireLiveEventID,
+			&i.EventSummary.CampfireLiveEventName,
+			&i.EventSummary.ClubID,
+			&i.EventSummary.ImportedAt,
+			&i.EventSummary.Finished,
+			&i.EventSummary.LastAutoImportedAt,
+			&i.EventSummary.Category,
+			&i.EventSummary.UnavailableAt,
 			&i.Club.ID,
 			&i.Club.Name,
 			&i.Club.AvatarURL,
@@ -313,6 +315,71 @@ func (q *Queries) GetCheckedInEventsByMember(ctx context.Context, eventRsvpMembe
 			&i.Club.LastAutoEventImportedAt,
 			&i.Club.ClubVerificationChannelID,
 			&i.Club.UnavailableAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getClubEventSummaries = `-- name: GetClubEventSummaries :many
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
+    COALESCE(r.accepted, 0)::bigint AS accepted,
+    COALESCE(r.check_ins, 0)::bigint AS check_ins
+FROM event_summaries e
+LEFT JOIN LATERAL (
+    SELECT
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'ACCEPTED' OR event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+    FROM event_rsvps
+    WHERE event_rsvp_event_id = e.event_id
+) r ON TRUE
+WHERE e.event_club_id = $1
+ORDER BY e.event_time DESC, e.event_name DESC
+`
+
+type GetClubEventSummariesRow struct {
+	EventSummary EventSummary
+	Accepted     int
+	CheckIns     int
+}
+
+// The events of a club without their raw JSON, newest first.
+func (q *Queries) GetClubEventSummaries(ctx context.Context, eventClubID string) ([]GetClubEventSummariesRow, error) {
+	rows, err := q.db.Query(ctx, getClubEventSummaries, eventClubID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetClubEventSummariesRow{}
+	for rows.Next() {
+		var i GetClubEventSummariesRow
+		if err := rows.Scan(
+			&i.EventSummary.ID,
+			&i.EventSummary.Name,
+			&i.EventSummary.Details,
+			&i.EventSummary.Address,
+			&i.EventSummary.Location,
+			&i.EventSummary.CreatorID,
+			&i.EventSummary.CoverPhotoURL,
+			&i.EventSummary.Time,
+			&i.EventSummary.EndTime,
+			&i.EventSummary.DiscordInterested,
+			&i.EventSummary.CreatedByCommunityAmbassador,
+			&i.EventSummary.CampfireLiveEventID,
+			&i.EventSummary.CampfireLiveEventName,
+			&i.EventSummary.ClubID,
+			&i.EventSummary.ImportedAt,
+			&i.EventSummary.Finished,
+			&i.EventSummary.LastAutoImportedAt,
+			&i.EventSummary.Category,
+			&i.EventSummary.UnavailableAt,
+			&i.Accepted,
+			&i.CheckIns,
 		); err != nil {
 			return nil, err
 		}
@@ -371,18 +438,24 @@ func (q *Queries) GetEvent(ctx context.Context, eventID string) (GetEventRow, er
 }
 
 const getEvents = `-- name: GetEvents :many
-SELECT events.event_id, events.event_name, events.event_details, events.event_address, events.event_location, events.event_creator_id, events.event_cover_photo_url, events.event_time, events.event_end_time, events.event_discord_interested, events.event_created_by_community_ambassador, events.event_campfire_live_event_id, events.event_campfire_live_event_name, events.event_club_id, events.event_raw_json, events.event_imported_at, events.event_finished, events.event_last_auto_imported_at, events.event_category, events.event_unavailable_at,
-    (COUNT(event_rsvp_member_id) FILTER (WHERE event_rsvp_status = 'ACCEPTED' OR event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
-    (COUNT(event_rsvp_member_id) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
-FROM events
-LEFT JOIN event_rsvps ON event_id = event_rsvp_event_id WHERE event_club_id = $1
-AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR event_time >= $2::timestamp)
-AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR event_time <= $3::timestamp)
-AND (NOT $4::boolean OR event_created_by_community_ambassador = TRUE)
-AND ($5::text = '' OR event_creator_id = $5::text)
-AND ($6::text = '' OR event_category = $6::text)
-GROUP BY event_id, event_time, event_name
-ORDER BY event_time DESC, event_name DESC
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
+    COALESCE(r.accepted, 0)::bigint AS accepted,
+    COALESCE(r.check_ins, 0)::bigint AS check_ins
+FROM events e
+LEFT JOIN LATERAL (
+    SELECT
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'ACCEPTED' OR event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+    FROM event_rsvps
+    WHERE event_rsvp_event_id = e.event_id
+) r ON TRUE
+WHERE e.event_club_id = $1
+AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $2::timestamp)
+AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $3::timestamp)
+AND (NOT $4::boolean OR e.event_created_by_community_ambassador = TRUE)
+AND ($5::text = '' OR e.event_creator_id = $5::text)
+AND ($6::text = '' OR e.event_category = $6::text)
+ORDER BY e.event_time DESC, e.event_name DESC
 `
 
 type GetEventsParams struct {
@@ -400,7 +473,8 @@ type GetEventsRow struct {
 	CheckIns int
 }
 
-// A zero from/to, an empty creator or category means no filter.
+// A zero from/to, an empty creator or category means no filter. With the raw JSON, for the API export; see
+// GetClubEventSummaries for lists.
 func (q *Queries) GetEvents(ctx context.Context, arg GetEventsParams) ([]GetEventsRow, error) {
 	rows, err := q.db.Query(ctx, getEvents,
 		arg.ClubID,
@@ -486,8 +560,8 @@ func (q *Queries) GetLiveEventCategoryCounts(ctx context.Context) ([]GetLiveEven
 }
 
 const getNextUpdateEvent = `-- name: GetNextUpdateEvent :one
-SELECT events.event_id, events.event_name, events.event_details, events.event_address, events.event_location, events.event_creator_id, events.event_cover_photo_url, events.event_time, events.event_end_time, events.event_discord_interested, events.event_created_by_community_ambassador, events.event_campfire_live_event_id, events.event_campfire_live_event_name, events.event_club_id, events.event_raw_json, events.event_imported_at, events.event_finished, events.event_last_auto_imported_at, events.event_category, events.event_unavailable_at
-FROM events
+SELECT event_summaries.event_id, event_summaries.event_name, event_summaries.event_details, event_summaries.event_address, event_summaries.event_location, event_summaries.event_creator_id, event_summaries.event_cover_photo_url, event_summaries.event_time, event_summaries.event_end_time, event_summaries.event_discord_interested, event_summaries.event_created_by_community_ambassador, event_summaries.event_campfire_live_event_id, event_summaries.event_campfire_live_event_name, event_summaries.event_club_id, event_summaries.event_imported_at, event_summaries.event_finished, event_summaries.event_last_auto_imported_at, event_summaries.event_category, event_summaries.event_unavailable_at
+FROM event_summaries
 JOIN clubs ON event_club_id = club_id
 WHERE event_finished = FALSE AND event_unavailable_at IS NULL AND club_unavailable_at IS NULL AND club_auto_event_import = TRUE AND event_last_auto_imported_at < now() - INTERVAL '1 hour'
 ORDER BY event_last_auto_imported_at, event_end_time
@@ -495,9 +569,10 @@ LIMIT 1
 `
 
 // The first event which has not finished yet of a club that auto imports its events.
-func (q *Queries) GetNextUpdateEvent(ctx context.Context) (Event, error) {
+// Uses events_next_update_idx.
+func (q *Queries) GetNextUpdateEvent(ctx context.Context) (EventSummary, error) {
 	row := q.db.QueryRow(ctx, getNextUpdateEvent)
-	var i Event
+	var i EventSummary
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -513,7 +588,6 @@ func (q *Queries) GetNextUpdateEvent(ctx context.Context) (Event, error) {
 		&i.CampfireLiveEventID,
 		&i.CampfireLiveEventName,
 		&i.ClubID,
-		&i.RawJSON,
 		&i.ImportedAt,
 		&i.Finished,
 		&i.LastAutoImportedAt,
@@ -549,29 +623,34 @@ func (q *Queries) GetStoredEventIDs(ctx context.Context, eventIds []string) ([]s
 }
 
 const getTopEventsByClub = `-- name: GetTopEventsByClub :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
-FROM events e
-LEFT JOIN event_rsvps er ON e.event_id = er.event_rsvp_event_id
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
+    COALESCE(r.accepted, 0)::bigint AS accepted,
+    COALESCE(r.check_ins, 0)::bigint AS check_ins
+FROM event_summaries e
+LEFT JOIN LATERAL (
+    SELECT
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'ACCEPTED' OR event_rsvp_status = 'CHECKED_IN'))::bigint AS accepted,
+        (COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins
+    FROM event_rsvps
+    WHERE event_rsvp_event_id = e.event_id
+) r ON TRUE
 WHERE e.event_club_id = $1
 AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $2::timestamp)
 AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $3::timestamp)
 AND (NOT $4::boolean OR e.event_created_by_community_ambassador = TRUE)
 AND ($5::text = '' OR e.event_creator_id = $5::text)
 AND ($6::text = '' OR e.event_category = $6::text)
-GROUP BY e.event_id, e.event_time, e.event_name
 ORDER BY
     -- check-ins: check_ins DESC, accepted DESC, then time DESC, name DESC, id
     CASE WHEN $7::text NOT IN ('check-ins-asc', 'time', 'time-asc', 'name', 'name-desc')
-        THEN COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') END DESC,
+        THEN r.check_ins END DESC,
     CASE WHEN $7::text NOT IN ('check-ins-asc', 'time', 'time-asc', 'name', 'name-desc')
-        THEN COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN') END DESC,
+        THEN r.accepted END DESC,
     -- check-ins-asc: check_ins ASC, accepted ASC, then time DESC, name DESC, id
     CASE WHEN $7::text = 'check-ins-asc'
-        THEN COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') END ASC,
+        THEN r.check_ins END ASC,
     CASE WHEN $7::text = 'check-ins-asc'
-        THEN COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED' OR er.event_rsvp_status = 'CHECKED_IN') END ASC,
+        THEN r.accepted END ASC,
     -- time-asc: time ASC, name ASC, id
     CASE WHEN $7::text = 'time-asc' THEN e.event_time END ASC,
     CASE WHEN $7::text = 'time-asc' THEN e.event_name END ASC,
@@ -598,9 +677,9 @@ type GetTopEventsByClubParams struct {
 }
 
 type GetTopEventsByClubRow struct {
-	Event    Event
-	Accepted int
-	CheckIns int
+	EventSummary EventSummary
+	Accepted     int
+	CheckIns     int
 }
 
 // sort: "check-ins" (default, also for unknown values), "check-ins-asc", "time", "time-asc", "name", "name-desc".
@@ -624,26 +703,25 @@ func (q *Queries) GetTopEventsByClub(ctx context.Context, arg GetTopEventsByClub
 	for rows.Next() {
 		var i GetTopEventsByClubRow
 		if err := rows.Scan(
-			&i.Event.ID,
-			&i.Event.Name,
-			&i.Event.Details,
-			&i.Event.Address,
-			&i.Event.Location,
-			&i.Event.CreatorID,
-			&i.Event.CoverPhotoURL,
-			&i.Event.Time,
-			&i.Event.EndTime,
-			&i.Event.DiscordInterested,
-			&i.Event.CreatedByCommunityAmbassador,
-			&i.Event.CampfireLiveEventID,
-			&i.Event.CampfireLiveEventName,
-			&i.Event.ClubID,
-			&i.Event.RawJSON,
-			&i.Event.ImportedAt,
-			&i.Event.Finished,
-			&i.Event.LastAutoImportedAt,
-			&i.Event.Category,
-			&i.Event.UnavailableAt,
+			&i.EventSummary.ID,
+			&i.EventSummary.Name,
+			&i.EventSummary.Details,
+			&i.EventSummary.Address,
+			&i.EventSummary.Location,
+			&i.EventSummary.CreatorID,
+			&i.EventSummary.CoverPhotoURL,
+			&i.EventSummary.Time,
+			&i.EventSummary.EndTime,
+			&i.EventSummary.DiscordInterested,
+			&i.EventSummary.CreatedByCommunityAmbassador,
+			&i.EventSummary.CampfireLiveEventID,
+			&i.EventSummary.CampfireLiveEventName,
+			&i.EventSummary.ClubID,
+			&i.EventSummary.ImportedAt,
+			&i.EventSummary.Finished,
+			&i.EventSummary.LastAutoImportedAt,
+			&i.EventSummary.Category,
+			&i.EventSummary.UnavailableAt,
 			&i.Accepted,
 			&i.CheckIns,
 		); err != nil {

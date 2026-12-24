@@ -13,6 +13,7 @@ import (
 	"github.com/topi314/campfire-tools/internal/eventcategory"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
+	"github.com/topi314/campfire-tools/server/database"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
 )
 
@@ -136,25 +137,22 @@ func (h *handler) getEvent(w http.ResponseWriter, r *http.Request) {
 	slices.Sort(categories)
 	categories = eventcategory.Sort(slices.Compact(categories))
 
-	checkedIn, err := h.DB.GetEventMembersWithClubCheckIns(ctx, dbsqlc.GetEventMembersWithClubCheckInsParams{
-		ID:     eventID,
-		Status: "CHECKED_IN",
-	})
+	members, err := h.DB.GetEventMembersWithClubCheckIns(ctx, eventID)
 	if err != nil {
 		writeServerError(w, r, "Failed to load the members", err)
 		return
 	}
-	missed, err := h.DB.GetEventMembersWithClubCheckIns(ctx, dbsqlc.GetEventMembersWithClubCheckInsParams{
-		ID:     eventID,
-		Status: "ACCEPTED",
-	})
-	if err != nil {
-		writeServerError(w, r, "Failed to load the members", err)
-		return
+	var checkedIn, missed []dbsqlc.GetEventMembersWithClubCheckInsRow
+	for _, member := range members {
+		if member.Status == "CHECKED_IN" {
+			checkedIn = append(checkedIn, member)
+		} else {
+			missed = append(missed, member)
+		}
 	}
 
 	clubModel := NewClub(club.Club, club.Member)
-	eventModel := NewEventWithCreator(event.Event, event.Member, clubModel.AvatarURL)
+	eventModel := NewEventWithCreator(database.NewEventSummary(event.Event), event.Member, clubModel.AvatarURL)
 	// The page shows the cover photo large.
 	eventModel.CoverPhotoURL = server.ImageURL(event.Event.CoverPhotoURL, 512)
 

@@ -79,7 +79,7 @@ type ClubWithEvents struct {
 	Pinned bool `json:"pinned"`
 }
 
-func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
+func NewEvent(event database.EventSummary, iconSize int, clubAvatarURL string) Event {
 	return Event{
 		ID:            event.ID,
 		Name:          event.Name,
@@ -104,14 +104,14 @@ func NewEvent(event database.Event, iconSize int, clubAvatarURL string) Event {
 	}
 }
 
-func NewEventWithCheckIns(event database.Event, accepted int, checkIns int, iconSize int, clubAvatarURL string) Event {
+func NewEventWithCheckIns(event database.EventSummary, accepted int, checkIns int, iconSize int, clubAvatarURL string) Event {
 	e := NewEvent(event, iconSize, clubAvatarURL)
 	e.Accepted = accepted
 	e.CheckIns = checkIns
 	return e
 }
 
-func NewEventWithCreator(event database.Event, creator database.Member, clubAvatarURL string) Event {
+func NewEventWithCreator(event database.EventSummary, creator database.Member, clubAvatarURL string) Event {
 	e := NewEvent(event, 48, clubAvatarURL)
 	e.Creator = NewMember(creator, event.ClubID, 32)
 	return e
@@ -291,7 +291,7 @@ type ClubMemberEvents struct {
 }
 
 // GroupEventsByClub groups events by their club, in the order they come. clubs[i] is the club of events[i].
-func GroupEventsByClub(events []database.Event, clubs []database.Club, iconSize int) []ClubMemberEvents {
+func GroupEventsByClub(events []database.EventSummary, clubs []database.Club, iconSize int) []ClubMemberEvents {
 	groups := make([]ClubMemberEvents, 0)
 	index := make(map[string]int)
 
@@ -332,7 +332,7 @@ type TopMember struct {
 
 func NewTopEvent(event dbsqlc.GetTopEventsByClubRow, iconSize int, clubAvatarURL string) TopEvent {
 	return TopEvent{
-		Event:       NewEvent(event.Event, iconSize, clubAvatarURL),
+		Event:       NewEvent(event.EventSummary, iconSize, clubAvatarURL),
 		Accepted:    event.Accepted,
 		CheckIns:    event.CheckIns,
 		CheckInRate: CalcCheckInRate(event.Accepted, event.CheckIns),

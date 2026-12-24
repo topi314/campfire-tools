@@ -90,13 +90,13 @@ func (h *handler) getMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checkedInEvents, checkedInClubs := make([]database.Event, len(checkedIn)), make([]database.Club, len(checkedIn))
+	checkedInEvents, checkedInClubs := make([]database.EventSummary, len(checkedIn)), make([]database.Club, len(checkedIn))
 	for i, row := range checkedIn {
-		checkedInEvents[i], checkedInClubs[i] = row.Event, row.Club
+		checkedInEvents[i], checkedInClubs[i] = row.EventSummary, row.Club
 	}
-	missedEvents, missedClubs := make([]database.Event, len(missed)), make([]database.Club, len(missed))
+	missedEvents, missedClubs := make([]database.EventSummary, len(missed)), make([]database.Club, len(missed))
 	for i, row := range missed {
-		missedEvents[i], missedClubs[i] = row.Event, row.Club
+		missedEvents[i], missedClubs[i] = row.EventSummary, row.Club
 	}
 
 	checkedInByClub := withoutEventDetails(GroupEventsByClub(checkedInEvents, checkedInClubs, 64))

@@ -48,24 +48,31 @@ func (q *Queries) GetClubMemberCheckInCounts(ctx context.Context, eventClubID st
 
 const getClubStatsEvents = `-- name: GetClubStatsEvents :many
 SELECT
-    e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_raw_json, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED'))::bigint AS accepted,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins,
-    (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'DECLINED'))::bigint AS declined,
-    (COUNT(er.event_rsvp_member_id))::bigint AS rsvps
-FROM events e
-LEFT JOIN event_rsvps er ON e.event_id = er.event_rsvp_event_id
+    e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,
+    COALESCE(r.accepted, 0)::bigint AS accepted,
+    COALESCE(r.check_ins, 0)::bigint AS check_ins,
+    COALESCE(r.declined, 0)::bigint AS declined,
+    COALESCE(r.rsvps, 0)::bigint AS rsvps
+FROM event_summaries e
+LEFT JOIN LATERAL (
+    SELECT
+        COUNT(*) FILTER (WHERE event_rsvp_status = 'ACCEPTED') AS accepted,
+        COUNT(*) FILTER (WHERE event_rsvp_status = 'CHECKED_IN') AS check_ins,
+        COUNT(*) FILTER (WHERE event_rsvp_status = 'DECLINED') AS declined,
+        COUNT(*) AS rsvps
+    FROM event_rsvps
+    WHERE event_rsvp_event_id = e.event_id
+) r ON TRUE
 WHERE e.event_club_id = $1
-GROUP BY e.event_id
 ORDER BY e.event_time ASC, e.event_name ASC, e.event_id ASC
 `
 
 type GetClubStatsEventsRow struct {
-	Event    Event
-	Accepted int
-	CheckIns int
-	Declined int
-	Rsvps    int
+	EventSummary EventSummary
+	Accepted     int
+	CheckIns     int
+	Declined     int
+	Rsvps        int
 }
 
 func (q *Queries) GetClubStatsEvents(ctx context.Context, eventClubID string) ([]GetClubStatsEventsRow, error) {
@@ -78,26 +85,25 @@ func (q *Queries) GetClubStatsEvents(ctx context.Context, eventClubID string) ([
 	for rows.Next() {
 		var i GetClubStatsEventsRow
 		if err := rows.Scan(
-			&i.Event.ID,
-			&i.Event.Name,
-			&i.Event.Details,
-			&i.Event.Address,
-			&i.Event.Location,
-			&i.Event.CreatorID,
-			&i.Event.CoverPhotoURL,
-			&i.Event.Time,
-			&i.Event.EndTime,
-			&i.Event.DiscordInterested,
-			&i.Event.CreatedByCommunityAmbassador,
-			&i.Event.CampfireLiveEventID,
-			&i.Event.CampfireLiveEventName,
-			&i.Event.ClubID,
-			&i.Event.RawJSON,
-			&i.Event.ImportedAt,
-			&i.Event.Finished,
-			&i.Event.LastAutoImportedAt,
-			&i.Event.Category,
-			&i.Event.UnavailableAt,
+			&i.EventSummary.ID,
+			&i.EventSummary.Name,
+			&i.EventSummary.Details,
+			&i.EventSummary.Address,
+			&i.EventSummary.Location,
+			&i.EventSummary.CreatorID,
+			&i.EventSummary.CoverPhotoURL,
+			&i.EventSummary.Time,
+			&i.EventSummary.EndTime,
+			&i.EventSummary.DiscordInterested,
+			&i.EventSummary.CreatedByCommunityAmbassador,
+			&i.EventSummary.CampfireLiveEventID,
+			&i.EventSummary.CampfireLiveEventName,
+			&i.EventSummary.ClubID,
+			&i.EventSummary.ImportedAt,
+			&i.EventSummary.Finished,
+			&i.EventSummary.LastAutoImportedAt,
+			&i.EventSummary.Category,
+			&i.EventSummary.UnavailableAt,
 			&i.Accepted,
 			&i.CheckIns,
 			&i.Declined,
@@ -114,32 +120,33 @@ func (q *Queries) GetClubStatsEvents(ctx context.Context, eventClubID string) ([
 }
 
 const getClubStatsMonthly = `-- name: GetClubStatsMonthly :many
-WITH monthly AS (
-    SELECT
-        to_char(date_trunc('month', e.event_time), 'YYYY-MM') AS month,
-        (COUNT(DISTINCT e.event_id))::bigint AS events,
-        (COUNT(er.event_rsvp_member_id) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins,
-        (COUNT(er.event_rsvp_member_id))::bigint AS rsvps
+WITH club_rsvps AS (
+    SELECT e.event_id, date_trunc('month', e.event_time) AS month, e.event_time, er.event_rsvp_member_id, er.event_rsvp_status
     FROM events e
     LEFT JOIN event_rsvps er ON e.event_id = er.event_rsvp_event_id
     WHERE e.event_club_id = $1
-    GROUP BY date_trunc('month', e.event_time)
+),
+monthly AS (
+    SELECT
+        month,
+        (COUNT(DISTINCT event_id))::bigint AS events,
+        (COUNT(event_rsvp_member_id) FILTER (WHERE event_rsvp_status = 'CHECKED_IN'))::bigint AS check_ins,
+        (COUNT(event_rsvp_member_id))::bigint AS rsvps
+    FROM club_rsvps
+    GROUP BY month
 ),
 new_participants AS (
-    SELECT
-        to_char(date_trunc('month', first_seen), 'YYYY-MM') AS month,
-        (COUNT(*))::bigint AS new_participants
+    SELECT first_month AS month, (COUNT(*))::bigint AS new_participants
     FROM (
-        SELECT er.event_rsvp_member_id, MIN(e.event_time) AS first_seen
-        FROM event_rsvps er
-        JOIN events e ON er.event_rsvp_event_id = e.event_id
-        WHERE e.event_club_id = $1
-        GROUP BY er.event_rsvp_member_id
+        SELECT event_rsvp_member_id, date_trunc('month', MIN(event_time)) AS first_month
+        FROM club_rsvps
+        WHERE event_rsvp_member_id IS NOT NULL
+        GROUP BY event_rsvp_member_id
     ) member_first
-    GROUP BY date_trunc('month', first_seen)
+    GROUP BY first_month
 )
 SELECT
-    m.month::text AS month,
+    (to_char(m.month, 'YYYY-MM'))::text AS month,
     m.events,
     m.check_ins,
     m.rsvps,
@@ -157,6 +164,7 @@ type GetClubStatsMonthlyRow struct {
 	NewParticipants int
 }
 
+// Reads the RSVPs of the club once, for the monthly counts and for the month each member came first.
 func (q *Queries) GetClubStatsMonthly(ctx context.Context, eventClubID string) ([]GetClubStatsMonthlyRow, error) {
 	rows, err := q.db.Query(ctx, getClubStatsMonthly, eventClubID)
 	if err != nil {
@@ -184,30 +192,31 @@ func (q *Queries) GetClubStatsMonthly(ctx context.Context, eventClubID string) (
 }
 
 const getClubStatsTotals = `-- name: GetClubStatsTotals :one
+WITH club_events AS (
+    SELECT event_id, event_time
+    FROM events
+    WHERE event_club_id = $1
+),
+rsvps AS (
+    SELECT
+        COUNT(DISTINCT er.event_rsvp_member_id) AS unique_participants,
+        COUNT(*) AS total_rsvps,
+        COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') AS total_check_ins,
+        COUNT(*) FILTER (WHERE er.event_rsvp_status = 'ACCEPTED') AS total_accepted,
+        COUNT(*) FILTER (WHERE er.event_rsvp_status = 'DECLINED') AS total_declined
+    FROM event_rsvps er
+    JOIN club_events ce ON er.event_rsvp_event_id = ce.event_id
+)
 SELECT
-    (SELECT COUNT(*) FROM events ev WHERE ev.event_club_id = $1)::bigint AS events,
-    (SELECT COUNT(DISTINCT er.event_rsvp_member_id)
-     FROM event_rsvps er
-     JOIN events e ON er.event_rsvp_event_id = e.event_id
-     WHERE e.event_club_id = $1)::bigint AS unique_participants,
-    (SELECT COUNT(*)
-     FROM event_rsvps er
-     JOIN events e ON er.event_rsvp_event_id = e.event_id
-     WHERE e.event_club_id = $1)::bigint AS total_rsvps,
-    (SELECT COUNT(*)
-     FROM event_rsvps er
-     JOIN events e ON er.event_rsvp_event_id = e.event_id
-     WHERE e.event_club_id = $1 AND er.event_rsvp_status = 'CHECKED_IN')::bigint AS total_check_ins,
-    (SELECT COUNT(*)
-     FROM event_rsvps er
-     JOIN events e ON er.event_rsvp_event_id = e.event_id
-     WHERE e.event_club_id = $1 AND er.event_rsvp_status = 'ACCEPTED')::bigint AS total_accepted,
-    (SELECT COUNT(*)
-     FROM event_rsvps er
-     JOIN events e ON er.event_rsvp_event_id = e.event_id
-     WHERE e.event_club_id = $1 AND er.event_rsvp_status = 'DECLINED')::bigint AS total_declined,
-    COALESCE((SELECT MIN(ev.event_time) FROM events ev WHERE ev.event_club_id = $1), '0001-01-01'::timestamp)::timestamp AS first_event_date,
-    COALESCE((SELECT MAX(ev.event_time) FROM events ev WHERE ev.event_club_id = $1), '0001-01-01'::timestamp)::timestamp AS last_event_date
+    (SELECT COUNT(*) FROM club_events)::bigint AS events,
+    rsvps.unique_participants::bigint AS unique_participants,
+    rsvps.total_rsvps::bigint AS total_rsvps,
+    rsvps.total_check_ins::bigint AS total_check_ins,
+    rsvps.total_accepted::bigint AS total_accepted,
+    rsvps.total_declined::bigint AS total_declined,
+    COALESCE((SELECT MIN(event_time) FROM club_events), '0001-01-01'::timestamp)::timestamp AS first_event_date,
+    COALESCE((SELECT MAX(event_time) FROM club_events), '0001-01-01'::timestamp)::timestamp AS last_event_date
+FROM rsvps
 `
 
 type GetClubStatsTotalsRow struct {
@@ -221,6 +230,7 @@ type GetClubStatsTotalsRow struct {
 	LastEventDate      time.Time
 }
 
+// Reads the RSVPs of the club once for all counts.
 func (q *Queries) GetClubStatsTotals(ctx context.Context, eventClubID string) (GetClubStatsTotalsRow, error) {
 	row := q.db.QueryRow(ctx, getClubStatsTotals, eventClubID)
 	var i GetClubStatsTotalsRow

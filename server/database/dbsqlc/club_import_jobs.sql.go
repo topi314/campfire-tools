@@ -12,18 +12,34 @@ import (
 )
 
 const getClubImportJobs = `-- name: GetClubImportJobs :many
-SELECT club_import_jobs.club_import_job_id, club_import_jobs.club_import_job_club_id, club_import_jobs.club_import_job_created_at, club_import_jobs.club_import_job_completed_at, club_import_jobs.club_import_job_last_tried_at, club_import_jobs.club_import_job_status, club_import_jobs.club_import_job_state, club_import_jobs.club_import_job_error, clubs.club_id, clubs.club_name, clubs.club_avatar_url, clubs.club_creator_id, clubs.club_created_by_community_ambassador, clubs.club_imported_at, clubs.club_raw_json, clubs.club_auto_event_import, clubs.club_last_auto_event_imported_at, clubs.club_verification_channel_id, clubs.club_unavailable_at
+SELECT club_import_job_id,
+       club_import_job_club_id,
+       club_import_job_created_at,
+       club_import_job_completed_at,
+       club_import_job_last_tried_at,
+       club_import_job_status,
+       club_import_job_error,
+       club_name,
+       club_avatar_url
 FROM club_import_jobs
 JOIN clubs ON club_import_job_club_id = club_id
 ORDER BY club_import_job_created_at DESC
 `
 
 type GetClubImportJobsRow struct {
-	ClubImportJob ClubImportJob
-	Club          Club
+	ID          int
+	ClubID      string
+	CreatedAt   time.Time
+	CompletedAt time.Time
+	LastTriedAt time.Time
+	Status      string
+	Error       string
+	Name        string
+	AvatarURL   string
 }
 
-// club_import_job_club_id references clubs, so every job has its club.
+// club_import_job_club_id references clubs, so every job has its club. Leaves out club_import_job_state: it can be many
+// megabytes per job, and only the importer needs it.
 func (q *Queries) GetClubImportJobs(ctx context.Context) ([]GetClubImportJobsRow, error) {
 	rows, err := q.db.Query(ctx, getClubImportJobs)
 	if err != nil {
@@ -34,25 +50,15 @@ func (q *Queries) GetClubImportJobs(ctx context.Context) ([]GetClubImportJobsRow
 	for rows.Next() {
 		var i GetClubImportJobsRow
 		if err := rows.Scan(
-			&i.ClubImportJob.ID,
-			&i.ClubImportJob.ClubID,
-			&i.ClubImportJob.CreatedAt,
-			&i.ClubImportJob.CompletedAt,
-			&i.ClubImportJob.LastTriedAt,
-			&i.ClubImportJob.Status,
-			&i.ClubImportJob.State,
-			&i.ClubImportJob.Error,
-			&i.Club.ID,
-			&i.Club.Name,
-			&i.Club.AvatarURL,
-			&i.Club.CreatorID,
-			&i.Club.CreatedByCommunityAmbassador,
-			&i.Club.ImportedAt,
-			&i.Club.RawJSON,
-			&i.Club.AutoEventImport,
-			&i.Club.LastAutoEventImportedAt,
-			&i.Club.ClubVerificationChannelID,
-			&i.Club.UnavailableAt,
+			&i.ID,
+			&i.ClubID,
+			&i.CreatedAt,
+			&i.CompletedAt,
+			&i.LastTriedAt,
+			&i.Status,
+			&i.Error,
+			&i.Name,
+			&i.AvatarURL,
 		); err != nil {
 			return nil, err
 		}
@@ -115,6 +121,25 @@ func (q *Queries) InsertClubImportJob(ctx context.Context, arg InsertClubImportJ
 	var club_import_job_id int
 	err := row.Scan(&club_import_job_id)
 	return club_import_job_id, err
+}
+
+const retryClubImportJob = `-- name: RetryClubImportJob :execrows
+UPDATE club_import_jobs
+SET club_import_job_status = 'pending',
+    club_import_job_state = '{}',
+    club_import_job_error = ''
+WHERE club_import_job_id = $1
+AND club_import_job_status = 'failed'
+`
+
+// Queues a failed job again. It starts over with an empty state, because the state of a failed job can be the reason it
+// failed, or miss events. Changes nothing if the job isn't failed.
+func (q *Queries) RetryClubImportJob(ctx context.Context, clubImportJobID int) (int64, error) {
+	result, err := q.db.Exec(ctx, retryClubImportJob, clubImportJobID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateClubImportJob = `-- name: UpdateClubImportJob :exec

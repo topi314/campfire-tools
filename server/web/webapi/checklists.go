@@ -52,7 +52,7 @@ func (h *handler) checklistEventModels(ctx context.Context, eventIDs []string) [
 			})
 			continue
 		}
-		event := NewEvent(dbEvent.Event, 32, "")
+		event := NewEvent(database.NewEventSummary(dbEvent.Event), 32, "")
 		events = append(events, event)
 	}
 	return events

@@ -41,6 +41,21 @@ async function submit() {
   }
 }
 
+const retrying = ref<number | null>(null);
+
+async function retry(job: ClubImportJob) {
+  retrying.value = job.id;
+  try {
+    await api(`/club-imports/${job.id}/retry`, { method: "POST" });
+    toast.add({ title: `Importing ${job.club.name} again`, icon: "i-lucide-check", color: "success" });
+  } catch (err) {
+    toast.add({ title: "Could not retry the import", description: errorMessage(err), icon: "i-lucide-circle-alert", color: "error" });
+  } finally {
+    retrying.value = null;
+  }
+  await refresh();
+}
+
 const statusBadge: Record<ClubImportStatus, { label: string; color: "warning" | "success" | "error"; icon: string }> = {
   pending: { label: "Pending", color: "warning", icon: "i-lucide-loader" },
   completed: { label: "Done", color: "success", icon: "i-lucide-check" },
@@ -102,14 +117,28 @@ const columns = computed<TableColumn<ClubImportJob>[]>(() => [
           </NuxtLink>
         </template>
         <template #status-cell="{ row }">
-          <UBadge
-            :label="statusBadge[row.original.status]?.label ?? row.original.status"
-            :color="statusBadge[row.original.status]?.color ?? 'neutral'"
-            :icon="statusBadge[row.original.status]?.icon"
-            :ui="{ leadingIcon: row.original.status === 'pending' ? 'animate-spin' : '' }"
-            variant="subtle"
-            size="sm"
-          />
+          <div class="flex items-center gap-2">
+            <UBadge
+              :label="statusBadge[row.original.status]?.label ?? row.original.status"
+              :color="statusBadge[row.original.status]?.color ?? 'neutral'"
+              :icon="statusBadge[row.original.status]?.icon"
+              :ui="{ leadingIcon: row.original.status === 'pending' ? 'animate-spin' : '' }"
+              variant="subtle"
+              size="sm"
+            />
+            <UButton
+              v-if="row.original.status === 'failed'"
+              label="Retry"
+              icon="i-lucide-rotate-cw"
+              color="neutral"
+              variant="outline"
+              size="xs"
+              :aria-label="`Retry the import of ${row.original.club.name}`"
+              :loading="retrying === row.original.id"
+              :disabled="retrying !== null"
+              @click="retry(row.original)"
+            />
+          </div>
         </template>
         <template #createdAt-cell="{ row }"><LocalTime :value="row.original.createdAt" format="relative" /></template>
         <template #completedAt-cell="{ row }"><LocalTime :value="row.original.completedAt" format="relative" /></template>
