@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MemberDetail } from "~/types/members";
+import type { MemberClubEvents, MemberDetail } from "~/types/members";
 
 definePageMeta({ auth: true });
 
@@ -25,7 +25,37 @@ const tabs = computed(() => [
   { label: "Checked in", value: "checked-in", icon: "i-lucide-map-pin-check", badge: data.value?.totals.checkIns ?? 0 },
   { label: "Missed", value: "missed", icon: "i-lucide-map-pin-x", badge: data.value?.totals.missed ?? 0 },
 ]);
-const groups = computed(() => (tab.value === "missed" ? data.value?.missed : data.value?.checkedIn) ?? []);
+
+// The events of a club come newest first, so its first one is the latest.
+const latest = (group: MemberClubEvents) => new Date(group.events[0]?.time ?? 0).getTime();
+const byName = (a: MemberClubEvents, b: MemberClubEvents) => a.club.name.localeCompare(b.club.name, undefined, { sensitivity: "base", numeric: true });
+const orders: Record<string, (a: MemberClubEvents, b: MemberClubEvents) => number> = {
+  most: (a, b) => b.events.length - a.events.length,
+  fewest: (a, b) => a.events.length - b.events.length,
+  latest: (a, b) => latest(b) - latest(a),
+  oldest: (a, b) => latest(a) - latest(b),
+  name: byName,
+  "-name": (a, b) => byName(b, a),
+};
+const sortItems = computed(() => {
+  const what = tab.value === "missed" ? "missed" : "check-ins";
+  return [
+    { value: "most", label: `Most ${what}`, icon: "i-lucide-arrow-down-wide-narrow" },
+    { value: "fewest", label: `Fewest ${what}`, icon: "i-lucide-arrow-up-narrow-wide" },
+    { value: "latest", label: "Latest event first", icon: "i-lucide-calendar-arrow-down" },
+    { value: "oldest", label: "Latest event last", icon: "i-lucide-calendar-arrow-up" },
+    { value: "name", label: "Club name A–Z", icon: "i-lucide-arrow-down-a-z" },
+    { value: "-name", label: "Club name Z–A", icon: "i-lucide-arrow-up-z-a" },
+  ];
+});
+const sort = computed({
+  get: () => (typeof route.query.sort === "string" && Object.hasOwn(orders, route.query.sort) ? route.query.sort : "most"),
+  set: (value: string) => router.replace({ query: { ...route.query, sort: value === "most" ? undefined : value } }),
+});
+// Clubs that are equal are sorted by name.
+const groups = computed(() =>
+  [...((tab.value === "missed" ? data.value?.missed : data.value?.checkedIn) ?? [])].sort((a, b) => orders[sort.value]!(a, b) || byName(a, b)),
+);
 
 // A club with hundreds of events would push the other clubs far down, so each card starts with the latest ones.
 const PREVIEW = 8;
@@ -52,7 +82,17 @@ function toggle(clubId: string) {
       <StatTile label="Check-in rate" :value="checkInRateText(data.totals.checkInRate)" icon="i-lucide-percent" />
     </div>
 
-    <UTabs v-model="tab" :items="tabs" :content="false" />
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <UTabs v-model="tab" :items="tabs" :content="false" class="w-full sm:w-auto" />
+      <USelect
+        v-if="groups.length > 1"
+        v-model="sort"
+        :items="sortItems"
+        :icon="sortItems.find((item) => item.value === sort)?.icon"
+        aria-label="Sort the clubs"
+        class="w-full sm:w-56"
+      />
+    </div>
 
     <UEmpty
       v-if="!groups.length"
