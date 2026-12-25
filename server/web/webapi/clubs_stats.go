@@ -504,6 +504,33 @@ func (h *handler) getClubMemberStats(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type clubMemberCount struct {
+	Day     string `json:"day"`
+	Members int    `json:"members"`
+}
+
+// getClubMemberCounts has how many members the club had on each day it was fetched, oldest first.
+func (h *handler) getClubMemberCounts(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+
+	rows, err := h.DB.GetClubMemberCounts(r.Context(), club.Club.ID)
+	if err != nil {
+		writeServerError(w, r, "Failed to load the member counts", err)
+		return
+	}
+	counts := make([]clubMemberCount, len(rows))
+	for i, row := range rows {
+		counts[i] = clubMemberCount{Day: row.Day, Members: row.Members}
+	}
+	writeJSON(w, http.StatusOK, counts)
+}
+
 type digitalCodeMonth struct {
 	Date              time.Time `json:"date"`
 	CheckIns          int       `json:"checkIns"`

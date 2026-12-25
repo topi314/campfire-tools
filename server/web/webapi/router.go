@@ -63,6 +63,7 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/filters", h.getClubFilters)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/stats", h.getClubStats)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/stats/members", h.getClubMemberStats)
+	mux.HandleFunc("GET /api/web/clubs/{club_id}/stats/member-counts", h.getClubMemberCounts)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/stats/digital-codes", h.getClubDigitalCodes)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/stats/league-goals", h.getClubLeagueGoals)
 	mux.HandleFunc("GET /api/web/clubs/{club_id}/events", h.listClubEvents)

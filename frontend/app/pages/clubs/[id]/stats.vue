@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
-import type { ClubMemberStats, ClubStats, DigitalCodes, EventCategoryStats } from "~/types/clubs";
+import type { ClubMemberCount, ClubMemberStats, ClubStats, DigitalCodes, EventCategoryStats } from "~/types/clubs";
 
 definePageMeta({ auth: true });
 
@@ -29,7 +29,13 @@ const {
   { watch: [params], lazy: true },
 );
 
-// Digital codes don't follow the filter, so they load once.
+// The member counts and digital codes don't follow the filter, so they load once.
+const {
+  data: memberCounts,
+  error: memberCountsError,
+  refresh: refreshMemberCounts,
+} = await useAsyncData(() => `club-member-counts-${clubId.value}`, () => api<ClubMemberCount[]>(`/clubs/${clubId.value}/stats/member-counts`), { lazy: true });
+
 const {
   data: codes,
   pending: codesPending,
@@ -234,6 +240,22 @@ const leagueOpen = computed({
         :height="256"
       />
       <UEmpty v-else icon="i-lucide-users" title="Nobody checked in in these months" variant="naked" />
+    </UCard>
+
+    <UAlert v-if="memberCountsError" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the club size" :description="errorMessage(memberCountsError)">
+      <template #actions>
+        <UButton label="Try again" color="error" variant="outline" size="sm" @click="refreshMemberCounts()" />
+      </template>
+    </UAlert>
+
+    <UCard v-else>
+      <template #header>
+        <h2 class="font-semibold">Club size</h2>
+        <p class="text-sm text-muted">Everybody who joined the club on Campfire, day by day. Not affected by the filter.</p>
+      </template>
+      <USkeleton v-if="!memberCounts" class="h-64" />
+      <ClubsMemberCounts v-else-if="memberCounts.length" :counts="memberCounts" />
+      <UEmpty v-else icon="i-lucide-users" title="No numbers yet" description="They are kept with each import of the club." variant="naked" />
     </UCard>
 
     <div class="grid items-start gap-6 lg:grid-cols-2">

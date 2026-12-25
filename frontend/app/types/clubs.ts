@@ -160,6 +160,12 @@ export interface ClubMemberStats {
   frequency: { label: string; members: number }[];
 }
 
+export interface ClubMemberCount {
+  // A UTC day like "2026-12-25".
+  day: string;
+  members: number;
+}
+
 export interface DigitalCodeMonth {
   date: string;
   checkIns: number;
