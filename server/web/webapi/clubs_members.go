@@ -42,8 +42,8 @@ func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 		Search:       list.Search,
 		Sort:         list.Sort,
 		SortDesc:     list.Desc,
-		RowOffset:    (list.Page - 1) * listPageSize,
-		RowLimit:     listPageSize,
+		RowOffset:    (list.Page - 1) * list.PageSize,
+		RowLimit:     list.PageSize,
 	}
 	members, err := h.DB.GetClubMembersPage(ctx, params)
 	if err == nil && len(members) == 0 && list.Page > 1 {
@@ -58,7 +58,7 @@ func (h *handler) listClubMembers(w http.ResponseWriter, r *http.Request) {
 
 	result := clubMembers{
 		Members:  make([]TopMember, len(members)),
-		listPage: listPage{Page: list.Page, PageSize: listPageSize},
+		listPage: listPage{Page: list.Page, PageSize: list.PageSize},
 	}
 	for i, member := range members {
 		result.Members[i] = NewTopMember(member, clubID, 32)

@@ -201,7 +201,7 @@ func (h *handler) listEventMembers(w http.ResponseWriter, r *http.Request) {
 	sortEventMembersWithCheckIns(members, list.Sort, list.Desc)
 
 	var result eventMembers
-	result.Members, result.listPage = pageOf(members, list.Page)
+	result.Members, result.listPage = pageOf(members, list.Page, list.PageSize)
 	writeJSON(w, http.StatusOK, result)
 }
 

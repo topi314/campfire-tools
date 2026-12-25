@@ -8,12 +8,12 @@ const { user } = useAuth();
 
 const { data: raffles, status } = await useAsyncData("raffles", () => api<Raffle[]>("/raffles"), { default: () => [], lazy: true });
 
-const { page, search } = useListState();
+const { page, size, search } = useListState();
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
   return q ? raffles.value.filter((raffle) => raffle.title?.toLowerCase().includes(q) || String(raffle.id) === q.replace(/^#/, "")) : raffles.value;
 });
-const shown = computed(() => filtered.value.slice((page.value - 1) * LIST_PAGE_SIZE, page.value * LIST_PAGE_SIZE));
+const shown = computed(() => filtered.value.slice((page.value - 1) * size.value, page.value * size.value));
 
 const prefill = computed(() => (typeof route.query.event === "string" ? route.query.event : undefined));
 </script>

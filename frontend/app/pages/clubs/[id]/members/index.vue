@@ -11,8 +11,8 @@ useHead({ title: () => `Members · ${club.value?.name ?? "Club"}` });
 
 const { params, active } = useEventsFilter();
 
-const { page, search, query, sorting, sort } = useListState({ url: true, resetOn: () => JSON.stringify(params.value) });
-const request = computed(() => ({ ...params.value, page: page.value, q: query.value || undefined, sort: sort.value || undefined }));
+const { page, size, search, query, sorting, sort } = useListState({ url: true, resetOn: () => JSON.stringify(params.value) });
+const request = computed(() => ({ ...params.value, page: page.value, size: size.value, q: query.value || undefined, sort: sort.value || undefined }));
 
 const { data, pending, error, refresh } = await useAsyncData(
   () => `club-members-${clubId.value}`,

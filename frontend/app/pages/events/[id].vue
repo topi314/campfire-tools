@@ -108,8 +108,8 @@ const memberTabs = computed(() => {
     { label: "Not checked in", value: "missed", icon: "i-lucide-map-pin-x", badge: accepted - checkIns },
   ];
 });
-const { page, search: memberSearch, query: memberQuery, sorting: memberSorting, sort: memberSort } = useListState({ resetOn: () => memberTab.value });
-const memberRequest = computed(() => ({ status: memberTab.value, page: page.value, q: memberQuery.value || undefined, sort: memberSort.value || undefined }));
+const { page, size, search: memberSearch, query: memberQuery, sorting: memberSorting, sort: memberSort } = useListState({ resetOn: () => memberTab.value });
+const memberRequest = computed(() => ({ status: memberTab.value, page: page.value, size: size.value, q: memberQuery.value || undefined, sort: memberSort.value || undefined }));
 const {
   data: members,
   pending: membersPending,
