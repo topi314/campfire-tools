@@ -156,7 +156,7 @@ const leagueOpen = computed({
       <template #header>
         <h2 class="font-semibold">Digital codes</h2>
         <p class="text-sm text-muted">
-          The month is when the codes arrive. They are roughly 25% of the CA check-ins of the month before. Not affected by the filter.
+          The month is when the codes arrive. They are roughly 25% of the CA check-ins of the month before, at most 250. Not affected by the filter.
         </p>
       </template>
       <UAlert v-if="codesError" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the digital codes" :description="errorMessage(codesError)" class="m-4" />

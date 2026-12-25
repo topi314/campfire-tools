@@ -28,12 +28,15 @@ const (
 const (
 	digitalCodeRate        = 0.25
 	digitalCodeSpecialRate = 0.35
+	// digitalCodeLimit is the most codes a club gets in a month.
+	digitalCodeLimit        = 250
+	digitalCodeSpecialLimit = 300
 )
 
 // After January 2026 use 1 month average.
 var oneMonthAverage = time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 
-// In July 2026 we get 35% of check-ins as digital codes
+// In July 2026 we get 35% of check-ins as digital codes, and up to 300
 var digitalCodeRateExceptionMonth = time.Date(2026, time.July, 1, 0, 0, 0, 0, time.UTC)
 
 // Starting November 2026, Friendship Friday check-ins count toward digital codes.
@@ -205,15 +208,11 @@ func (h *handler) calculateDigitalCodes(ctx context.Context, clubID string, digi
 		checkIns := total.CheckIns
 
 		predictedCheckIns, _, daysRemaining := CalcCAProjectedCheckIns(from, to, checkIns)
-		rate := digitalCodeRate
-		if date.Month() == digitalCodeRateExceptionMonth.Month() && date.Year() == digitalCodeRateExceptionMonth.Year() {
-			rate = digitalCodeSpecialRate
-		}
-		codes := int(float64(checkIns/months) * rate)
+		codes := digitalCodeCount(date, checkIns/months)
 		showPredicted := daysRemaining > 0
 		var predictedCodes int
 		if showPredicted {
-			predictedCodes = int(float64(predictedCheckIns/months) * rate)
+			predictedCodes = digitalCodeCount(date, predictedCheckIns/months)
 		}
 
 		var noteMark int
@@ -243,12 +242,20 @@ func (h *handler) calculateDigitalCodes(ctx context.Context, clubID string, digi
 	}, nil
 }
 
+// digitalCodeCount is how many codes arrive in the month of date for the check-ins of a month.
+func digitalCodeCount(date time.Time, checkIns int) int {
+	if sameYearMonth(date, digitalCodeRateExceptionMonth) {
+		return min(int(float64(checkIns)*digitalCodeSpecialRate), digitalCodeSpecialLimit)
+	}
+	return min(int(float64(checkIns)*digitalCodeRate), digitalCodeLimit)
+}
+
 func digitalCodeChange(date time.Time) string {
 	switch {
 	case sameYearMonth(date, friendshipFridayCountsFrom):
 		return "Friendship Friday check-ins start counting"
 	case sameYearMonth(date, digitalCodeRateExceptionMonth):
-		return "Rate temporarily ~35% instead of ~25%"
+		return "Rate temporarily ~35% instead of ~25%, and at most 300 codes instead of 250"
 	case sameYearMonth(date, oneMonthAverage.AddDate(0, 1, 0)):
 		return "Lookback changed from 3-month average to 1 month"
 	default:
