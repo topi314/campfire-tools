@@ -362,11 +362,12 @@ func EventMapURL(location string, address string) string {
 	return ""
 }
 
+// CalcCheckInRate is a share in percent with two decimals, so a small one isn't 0.
 func CalcCheckInRate(accepted int, checkIns int) float64 {
 	if checkIns == 0 {
 		return 0
 	}
-	return math.RoundToEven(float64(checkIns) / float64(accepted) * 100)
+	return math.Round(float64(checkIns)/float64(accepted)*10_000) / 100
 }
 
 func CalcQuarterProgress(days int, daysRemaining int) float64 {

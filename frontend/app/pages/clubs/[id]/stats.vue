@@ -131,7 +131,7 @@ const leagueOpen = computed({
         <template #totalCheckInRate-cell="{ row }">
           <div class="flex items-center gap-2">
             <UProgress :model-value="row.original.totalCheckInRate" size="sm" class="flex-1" />
-            <span class="w-10 text-right text-xs text-muted tabular">{{ checkInRateText(row.original.totalCheckInRate) }}</span>
+            <span class="w-12 text-right text-xs text-muted tabular">{{ checkInRateText(row.original.totalCheckInRate) }}</span>
           </div>
         </template>
         <template #events-footer>

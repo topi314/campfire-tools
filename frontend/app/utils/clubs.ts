@@ -34,8 +34,11 @@ export function clubsSortHeader(label: string, options: { align?: "right"; numer
 // numberColumnMeta right-aligns a number column.
 export const numberColumnMeta = { class: { th: "text-right", td: "text-right tabular" } };
 
+// checkInRateText writes a percentage with one decimal, or two below 1%. Only a real 0 is "0%", and only a real 100 "100%".
 export function checkInRateText(rate: number): string {
-  return `${Math.round(rate)}%`;
+  if (rate > 0 && rate < 0.01) return `<${(0.01).toLocaleString()}%`;
+  const shown = rate < 100 ? Math.min(rate, 99.9) : rate;
+  return `${shown.toLocaleString(undefined, { maximumFractionDigits: rate < 1 ? 2 : 1 })}%`;
 }
 
 // eventStatus tells whether an event is still to come, running or over.

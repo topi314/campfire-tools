@@ -154,7 +154,7 @@ const checkedIn = computed(() => arrange(data.value?.checkedIn ?? []));
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Check-ins" :value="data.totalCheckIns" icon="i-lucide-map-pin-check" />
         <StatTile label="Accepted" :value="data.totalAccepted" icon="i-lucide-user-check" hint="Including check-ins" />
-        <StatTile label="Check-in rate" :value="`${data.checkInRate}%`" icon="i-lucide-percent" />
+        <StatTile label="Check-in rate" :value="checkInRateText(data.checkInRate)" icon="i-lucide-percent" />
         <StatTile v-if="event.discordInterested > 0" label="Discord interested" :value="event.discordInterested" icon="i-lucide-message-circle" />
       </div>
 
