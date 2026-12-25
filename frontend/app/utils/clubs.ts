@@ -57,6 +57,13 @@ export const eventStatusBadge: Record<EventStatus, { label: string; color: "info
   finished: { label: "Finished", color: "neutral", icon: "i-lucide-flag" },
 };
 
+// monthAxis is a month as BarChart labels it: its short name below the bar, and the year below the months of a year.
+export function monthAxis(month: string) {
+  const [year, m] = month.split("-").map(Number);
+  const short = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(year!, (m ?? 1) - 1, 1)));
+  return { label: monthLabel(month), short, year: String(year) };
+}
+
 // monthLabel turns "2026-03" into "Mar 2026".
 export function monthLabel(month: string, style: "short" | "long" = "short"): string {
   const [year, m] = month.split("-").map(Number);

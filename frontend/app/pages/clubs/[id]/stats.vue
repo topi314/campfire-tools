@@ -25,28 +25,83 @@ const {
   error: codesError,
 } = await useAsyncData(() => `club-digital-codes-${clubId.value}`, () => api<DigitalCodes>(`/clubs/${clubId.value}/stats/digital-codes`), { lazy: true });
 
+// The months of the chart: the last 12 by default, all, or a range like "2025-01..2025-06". The dates of the filter go
+// before it, then the chart has exactly those.
+const LAST_12 = "last-12";
+const ALL = "all";
+const CUSTOM = "custom";
+
+const monthKey = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+function addMonths(month: string, count: number): string {
+  const [year, m] = month.split("-").map(Number) as [number, number];
+  return monthKey(new Date(Date.UTC(year, m - 1 + count, 1)));
+}
+const thisMonth = monthKey(new Date());
+
+const filteredByDate = computed(() => !!(params.value.from || params.value.to));
+const firstMonth = computed(() => stats.value?.months[0]?.month ?? thisMonth);
+// Planned events can be after this month.
+const lastMonth = computed(() => {
+  const last = stats.value?.months.at(-1)?.month ?? thisMonth;
+  return last > thisMonth ? last : thisMonth;
+});
+
+const customRange = computed(() => {
+  const [, from, to] = /^(\d{4}-(?:0[1-9]|1[0-2]))\.\.(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(String(route.query.months ?? "")) ?? [];
+  return from && to && from <= to ? { from, to } : null;
+});
+function setMonths(value: string | undefined) {
+  router.replace({ query: { ...route.query, months: value } });
+}
+const last12 = computed(() => {
+  const from = addMonths(thisMonth, -11);
+  return { from: from > firstMonth.value ? from : firstMonth.value, to: lastMonth.value };
+});
+const range = computed({
+  get: () => (customRange.value ? CUSTOM : route.query.months === ALL ? ALL : LAST_12),
+  set: (value: string) => setMonths(value === ALL ? ALL : value === CUSTOM ? `${last12.value.from}..${last12.value.to}` : undefined),
+});
+const rangeItems = [
+  { value: LAST_12, label: "Last 12 months" },
+  { value: ALL, label: "All time" },
+  { value: CUSTOM, label: "Custom range" },
+];
+// Newest first, that's what is picked most.
+const monthItems = computed(() => {
+  const items: { value: string; label: string }[] = [];
+  for (let month = lastMonth.value; month >= firstMonth.value; month = addMonths(month, -1)) items.push({ value: month, label: monthLabel(month) });
+  return items;
+});
+// A start after the end moves the end along, and the other way around.
+const customFrom = computed({
+  get: () => customRange.value?.from,
+  set: (from) => from && setMonths(`${from}..${customRange.value && customRange.value.to > from ? customRange.value.to : from}`),
+});
+const customTo = computed({
+  get: () => customRange.value?.to,
+  set: (to) => to && setMonths(`${customRange.value && customRange.value.from < to ? customRange.value.from : to}..${to}`),
+});
+
 // Months without events are in the chart too, so gaps show.
 const months = computed(() => {
   const list = stats.value?.months ?? [];
   if (!list.length) return [];
+  let { from, to } = { from: firstMonth.value, to: list.at(-1)!.month };
+  if (!filteredByDate.value && range.value === LAST_12) ({ from, to } = last12.value);
+  if (!filteredByDate.value && customRange.value) {
+    // Links can name any month, but there is nothing outside of the club's.
+    from = customRange.value.from > firstMonth.value ? customRange.value.from : firstMonth.value;
+    to = customRange.value.to < lastMonth.value ? customRange.value.to : lastMonth.value;
+  }
   const byMonth = new Map(list.map((m) => [m.month, m]));
-  const [firstYear, firstMonth] = list[0]!.month.split("-").map(Number) as [number, number];
-  const [lastYear, lastMonth] = list[list.length - 1]!.month.split("-").map(Number) as [number, number];
-  const result: { label: string; accepted: number; checkIns: number; events: number }[] = [];
-  let y = firstYear;
-  let m = firstMonth;
-  while (y < lastYear || (y === lastYear && m <= lastMonth)) {
-    const key = `${y}-${String(m).padStart(2, "0")}`;
+  const result: { label: string; short: string; year: string; accepted: number; checkIns: number; events: number }[] = [];
+  for (let key = from; key <= to; key = addMonths(key, 1)) {
     const month = byMonth.get(key);
-    result.push({ label: monthLabel(key), accepted: month?.accepted ?? 0, checkIns: month?.checkIns ?? 0, events: month?.events ?? 0 });
-    m++;
-    if (m > 12) {
-      m = 1;
-      y++;
-    }
+    result.push({ ...monthAxis(key), accepted: month?.accepted ?? 0, checkIns: month?.checkIns ?? 0, events: month?.events ?? 0 });
   }
   return result;
 });
+const hasMonths = computed(() => months.value.some((month) => month.events > 0));
 
 const categorySorting = ref<{ id: string; desc: boolean }[]>([]);
 const categoryColumns: TableColumn<EventCategoryStats>[] = [
@@ -93,15 +148,36 @@ const leagueOpen = computed({
 
     <UCard>
       <template #header>
-        <h2 class="font-semibold">Check-ins per month</h2>
-        <p class="text-sm text-muted">Everybody who accepted, and who of them checked in.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-semibold">Check-ins per month</h2>
+            <p class="text-sm text-muted">Everybody who accepted, and who of them checked in.{{ filteredByDate ? " Shows the dates of the filter." : "" }}</p>
+          </div>
+          <div v-if="stats?.months.length && !filteredByDate" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <USelect v-model="range" :items="rangeItems" size="sm" icon="i-lucide-calendar-range" aria-label="Months of the chart" class="w-full sm:w-44" />
+            <div v-if="range === CUSTOM" class="flex w-full items-center gap-2 sm:w-auto">
+              <USelect v-model="customFrom" :items="monthItems" size="sm" aria-label="First month" class="min-w-0 flex-1 sm:w-32" />
+              <span class="text-sm text-muted">to</span>
+              <USelect v-model="customTo" :items="monthItems" size="sm" aria-label="Last month" class="min-w-0 flex-1 sm:w-32" />
+            </div>
+          </div>
+        </div>
       </template>
       <USkeleton v-if="!stats" class="h-64" />
-      <UEmpty v-else-if="!months.length" icon="i-lucide-chart-line" title="No events found" :description="active ? 'Try another filter.' : undefined" variant="naked" />
+      <UEmpty v-else-if="!stats.months.length" icon="i-lucide-chart-line" title="No events found" :description="active ? 'Try another filter.' : undefined" variant="naked" />
+      <UEmpty
+        v-else-if="!hasMonths"
+        icon="i-lucide-chart-line"
+        :title="range === LAST_12 ? 'No events in the last 12 months' : 'No events in these months'"
+        :actions="[{ label: 'Show all time', color: 'neutral', variant: 'outline', onClick: () => setMonths(ALL) }]"
+        variant="naked"
+      />
       <ClubsBarChart
         v-else
         :data="months"
         index="label"
+        short="short"
+        group="year"
         :series="[
           { key: 'accepted', label: 'Accepted', class: 'bg-neutral-300 dark:bg-neutral-600' },
           { key: 'checkIns', label: 'Check-ins', class: 'bg-primary' },

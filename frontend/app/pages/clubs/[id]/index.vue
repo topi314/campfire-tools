@@ -21,11 +21,11 @@ const top = computed(() =>
 // The check-ins of the last 12 months, also the months without events.
 const months = computed(() => {
   const now = new Date();
-  const result: { month: string; label: string; checkIns: number; events: number }[] = [];
+  const result: { month: string; label: string; short: string; year: string; checkIns: number; events: number }[] = [];
   for (let i = 11; i >= 0; i--) {
     const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    result.push({ month: key, label: date.toLocaleDateString(undefined, { month: "short" }), checkIns: 0, events: 0 });
+    result.push({ month: key, ...monthAxis(key), checkIns: 0, events: 0 });
   }
   for (const event of overview.value?.events ?? []) {
     const date = new Date(event.time);
@@ -77,6 +77,8 @@ const hasRecentCheckIns = computed(() => months.value.some((m) => m.checkIns > 0
           v-else-if="hasRecentCheckIns"
           :data="months"
           index="label"
+          short="short"
+          group="year"
           :series="[{ key: 'checkIns', label: 'Check-ins', class: 'bg-primary' }]"
           :height="224"
         />
