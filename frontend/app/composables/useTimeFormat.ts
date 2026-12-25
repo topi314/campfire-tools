@@ -38,5 +38,8 @@ export function useTimeFormat(source?: () => Pick<Settings, "timezone" | "hourCy
     }
   }
 
-  return { formatTime };
+  // timeZone is the zone times are shown in.
+  const timeZone = computed(() => settings.value.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+  return { formatTime, timeZone, options };
 }

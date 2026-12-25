@@ -364,6 +364,13 @@ type clubStats struct {
 	Categories []EventCategory `json:"categories"`
 	Total      EventCategory   `json:"total"`
 	Months     []statsMonth    `json:"months"`
+	// EventTimes are the events that are over, to see when the most people come.
+	EventTimes []statsEventTime `json:"eventTimes"`
+}
+
+type statsEventTime struct {
+	Time     time.Time `json:"time"`
+	CheckIns int       `json:"checkIns"`
 }
 
 // getClubStats has the event categories and the check-ins per month of a club, for the events of the filter.
@@ -403,7 +410,9 @@ func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "Failed to load the events", err)
 		return
 	}
+	now := time.Now().UTC()
 	months := make([]statsMonth, 0)
+	eventTimes := make([]statsEventTime, 0, len(events))
 	for _, event := range events {
 		month := event.EventSummary.Time.UTC().Format("2006-01")
 		if len(months) == 0 || months[len(months)-1].Month != month {
@@ -413,12 +422,85 @@ func (h *handler) getClubStats(w http.ResponseWriter, r *http.Request) {
 		last.Events++
 		last.Accepted += event.Accepted
 		last.CheckIns += event.CheckIns
+		if event.EventSummary.EndTime.Before(now) {
+			eventTimes = append(eventTimes, statsEventTime{Time: event.EventSummary.Time, CheckIns: event.CheckIns})
+		}
 	}
 
 	writeJSON(w, http.StatusOK, clubStats{
 		Categories: rows,
 		Total:      total,
 		Months:     months,
+		EventTimes: eventTimes,
+	})
+}
+
+type memberMonth struct {
+	Month     string `json:"month"` // YYYY-MM
+	New       int    `json:"new"`
+	Returning int    `json:"returning"`
+}
+
+type memberFrequency struct {
+	Label   string `json:"label"`
+	Members int    `json:"members"`
+}
+
+type clubMemberStats struct {
+	Months    []memberMonth     `json:"months"`
+	Frequency []memberFrequency `json:"frequency"`
+}
+
+// getClubMemberStats has the new and returning members per month and how often members come, for the events of the
+// filter. Only check-ins count.
+func (h *handler) getClubMemberStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireUser(w, r); !ok {
+		return
+	}
+	club, ok := h.clubFromPath(w, r)
+	if !ok {
+		return
+	}
+	filter := parseEventsFilter(r.URL.Query())
+
+	rows, err := h.DB.GetClubMemberMonths(r.Context(), dbsqlc.GetClubMemberMonthsParams{
+		ClubID:       club.Club.ID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+	})
+	if err != nil {
+		writeServerError(w, r, "Failed to load the members per month", err)
+		return
+	}
+	frequency, err := h.DB.GetClubMemberFrequency(r.Context(), dbsqlc.GetClubMemberFrequencyParams{
+		ClubID:       club.Club.ID,
+		From:         filter.From,
+		To:           filter.To,
+		CaOnly:       filter.OnlyCA,
+		EventCreator: filter.Creator,
+		Category:     filter.Category,
+	})
+	if err != nil {
+		writeServerError(w, r, "Failed to load how often members come", err)
+		return
+	}
+
+	months := make([]memberMonth, len(rows))
+	for i, row := range rows {
+		months[i] = memberMonth{Month: row.Month, New: row.NewMembers, Returning: row.Members - row.NewMembers}
+	}
+	writeJSON(w, http.StatusOK, clubMemberStats{
+		Months: months,
+		Frequency: []memberFrequency{
+			{Label: "Once", Members: frequency.Once},
+			{Label: "2–5 times", Members: frequency.UpTo5},
+			{Label: "6–10 times", Members: frequency.UpTo10},
+			{Label: "11–25 times", Members: frequency.UpTo25},
+			{Label: "More than 25 times", Members: frequency.More},
+		},
 	})
 }
 

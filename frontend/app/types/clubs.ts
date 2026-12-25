@@ -144,6 +144,20 @@ export interface ClubStats {
   categories: EventCategoryStats[];
   total: EventCategoryStats;
   months: MonthStats[];
+  // The events that are over.
+  eventTimes: EventTime[];
+}
+
+export interface EventTime {
+  time: string;
+  checkIns: number;
+}
+
+export interface ClubMemberStats {
+  // Members who checked in per month. New ones never checked in at the club before.
+  months: { month: string; new: number; returning: number }[];
+  // How many members came how often.
+  frequency: { label: string; members: number }[];
 }
 
 export interface DigitalCodeMonth {

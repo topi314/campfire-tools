@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from "@nuxt/ui";
-import type { ClubStats, DigitalCodes, EventCategoryStats } from "~/types/clubs";
+import type { ClubMemberStats, ClubStats, DigitalCodes, EventCategoryStats } from "~/types/clubs";
 
 definePageMeta({ auth: true });
 
@@ -15,6 +15,17 @@ const { params, active } = useEventsFilter();
 const { data: stats, pending, error, refresh } = await useAsyncData(
   () => `club-stats-${clubId.value}`,
   () => api<ClubStats>(`/clubs/${clubId.value}/stats`, { query: params.value }),
+  { watch: [params], lazy: true },
+);
+
+const {
+  data: memberStats,
+  pending: memberStatsPending,
+  error: memberStatsError,
+  refresh: refreshMemberStats,
+} = await useAsyncData(
+  () => `club-member-stats-${clubId.value}`,
+  () => api<ClubMemberStats>(`/clubs/${clubId.value}/stats/members`, { query: params.value }),
   { watch: [params], lazy: true },
 );
 
@@ -82,8 +93,8 @@ const customTo = computed({
   set: (to) => to && setMonths(`${customRange.value && customRange.value.from < to ? customRange.value.from : to}..${to}`),
 });
 
-// Months without events are in the chart too, so gaps show.
-const months = computed(() => {
+// Months without events are in the charts too, so gaps show.
+const shownMonths = computed(() => {
   const list = stats.value?.months ?? [];
   if (!list.length) return [];
   let { from, to } = { from: firstMonth.value, to: list.at(-1)!.month };
@@ -93,14 +104,25 @@ const months = computed(() => {
     from = customRange.value.from > firstMonth.value ? customRange.value.from : firstMonth.value;
     to = customRange.value.to < lastMonth.value ? customRange.value.to : lastMonth.value;
   }
-  const byMonth = new Map(list.map((m) => [m.month, m]));
-  const result: { label: string; short: string; year: string; accepted: number; checkIns: number; events: number }[] = [];
-  for (let key = from; key <= to; key = addMonths(key, 1)) {
-    const month = byMonth.get(key);
-    result.push({ ...monthAxis(key), accepted: month?.accepted ?? 0, checkIns: month?.checkIns ?? 0, events: month?.events ?? 0 });
-  }
+  const result: string[] = [];
+  for (let key = from; key <= to; key = addMonths(key, 1)) result.push(key);
   return result;
 });
+const months = computed(() => {
+  const byMonth = new Map(stats.value?.months.map((m) => [m.month, m]));
+  return shownMonths.value.map((key) => {
+    const month = byMonth.get(key);
+    return { ...monthAxis(key), accepted: month?.accepted ?? 0, checkIns: month?.checkIns ?? 0, events: month?.events ?? 0 };
+  });
+});
+const memberMonths = computed(() => {
+  const byMonth = new Map(memberStats.value?.months.map((m) => [m.month, m]));
+  return shownMonths.value.map((key) => ({ ...monthAxis(key), returning: byMonth.get(key)?.returning ?? 0, new: byMonth.get(key)?.new ?? 0 }));
+});
+const hasMemberMonths = computed(() => memberMonths.value.some((month) => month.returning + month.new > 0));
+
+const checkedInMembers = computed(() => memberStats.value?.frequency.reduce((sum, group) => sum + group.members, 0) ?? 0);
+const memberShare = (members: number) => (checkedInMembers.value ? (members / checkedInMembers.value) * 100 : 0);
 const hasMonths = computed(() => months.value.some((month) => month.events > 0));
 
 const categorySorting = ref<{ id: string; desc: boolean }[]>([]);
@@ -185,6 +207,66 @@ const leagueOpen = computed({
         :height="256"
       />
     </UCard>
+
+    <UAlert v-if="memberStatsError" color="error" variant="subtle" icon="i-lucide-circle-alert" title="Could not load the members" :description="errorMessage(memberStatsError)">
+      <template #actions>
+        <UButton label="Try again" color="error" variant="outline" size="sm" @click="refreshMemberStats()" />
+      </template>
+    </UAlert>
+
+    <UCard v-else>
+      <template #header>
+        <h2 class="font-semibold">New and returning members</h2>
+        <p class="text-sm text-muted">Members who checked in, for the months of the chart above. New ones never checked in at this club before.</p>
+      </template>
+      <USkeleton v-if="!memberStats || !stats" class="h-64" />
+      <ClubsBarChart
+        v-else-if="hasMemberMonths"
+        :data="memberMonths"
+        index="label"
+        short="short"
+        group="year"
+        stacked
+        :series="[
+          { key: 'returning', label: 'Returning', class: 'bg-primary' },
+          { key: 'new', label: 'New', class: 'bg-teal-600' },
+        ]"
+        :height="256"
+      />
+      <UEmpty v-else icon="i-lucide-users" title="Nobody checked in in these months" variant="naked" />
+    </UCard>
+
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+      <UCard>
+        <template #header>
+          <h2 class="font-semibold">Best weekday and time</h2>
+          <p class="text-sm text-muted">When the most people come. Follows the filter, not the months of the charts.</p>
+        </template>
+        <USkeleton v-if="!stats" class="h-64" />
+        <ClubsEventTimes v-else-if="stats.eventTimes.some((event) => event.checkIns > 0)" :key="JSON.stringify(params)" :events="stats.eventTimes" />
+        <UEmpty v-else icon="i-lucide-calendar-clock" title="No check-ins yet" variant="naked" />
+      </UCard>
+
+      <UCard v-if="!memberStatsError">
+        <template #header>
+          <h2 class="font-semibold">How often members come</h2>
+          <p class="text-sm text-muted">Members by their number of check-ins. Follows the filter, not the months of the charts.</p>
+        </template>
+        <USkeleton v-if="!memberStats" class="h-64" />
+        <ul v-else-if="checkedInMembers" class="flex flex-col gap-4" :class="memberStatsPending && 'opacity-60'">
+          <li v-for="group in memberStats.frequency" :key="group.label" class="flex flex-col gap-1.5">
+            <div class="flex items-baseline justify-between gap-2 text-sm">
+              <span>{{ group.label }}</span>
+              <span class="tabular"><span class="font-medium">{{ group.members.toLocaleString() }}</span> <span class="text-muted">· {{ checkInRateText(memberShare(group.members)) }}</span></span>
+            </div>
+            <div class="h-2.5 overflow-hidden rounded-full bg-elevated">
+              <div class="h-full rounded-full bg-primary" :style="{ width: `${memberShare(group.members)}%` }" />
+            </div>
+          </li>
+        </ul>
+        <UEmpty v-else icon="i-lucide-users" title="Nobody checked in yet" variant="naked" />
+      </UCard>
+    </div>
 
     <UCard :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>

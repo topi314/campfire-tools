@@ -10,13 +10,18 @@ const props = withDefaults(
     group?: string;
     series: { key: string; label: string; class: string }[];
     height?: number;
+    // Puts the series of a bar group on top of each other, for parts of a whole. The first one is at the bottom.
+    stacked?: boolean;
   }>(),
   { height: 220 },
 );
 
 const max = computed(() => {
   let m = 0;
-  for (const row of props.data) for (const s of props.series) m = Math.max(m, Number(row[s.key]) || 0);
+  for (const row of props.data) {
+    const values = props.series.map((s) => Number(row[s.key]) || 0);
+    m = Math.max(m, props.stacked ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values));
+  }
   return m || 1;
 });
 
@@ -108,8 +113,8 @@ function tooltip(row: Record<string, string | number>): string {
           <div
             v-for="(row, i) in data"
             :key="i"
-            class="group relative flex h-full min-w-0 flex-1 items-end justify-center gap-px rounded-t hover:bg-elevated/60"
-            :class="picked === i && 'bg-elevated'"
+            class="group relative flex h-full min-w-0 flex-1 rounded-t hover:bg-elevated/60"
+            :class="[stacked ? 'flex-col-reverse items-center gap-0.5' : 'items-end justify-center gap-px', picked === i && 'bg-elevated']"
             :style="{ paddingInline: `${step * 0.14}px` }"
             :title="tooltip(row)"
             @click="picked = picked === i ? undefined : i"

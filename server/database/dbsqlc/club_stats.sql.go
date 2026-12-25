@@ -46,6 +46,138 @@ func (q *Queries) GetClubMemberCheckInCounts(ctx context.Context, eventClubID st
 	return items, nil
 }
 
+const getClubMemberFrequency = `-- name: GetClubMemberFrequency :one
+WITH counts AS (
+    SELECT COUNT(*) AS check_ins
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = $1
+    AND er.event_rsvp_status = 'CHECKED_IN'
+    AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $2::timestamp)
+    AND ($3::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $3::timestamp)
+    AND (NOT $4::boolean OR e.event_created_by_community_ambassador = TRUE)
+    AND ($5::text = '' OR e.event_creator_id = $5::text)
+    AND ($6::text = '' OR e.event_category = $6::text)
+    GROUP BY er.event_rsvp_member_id
+)
+SELECT (COUNT(*) FILTER (WHERE check_ins = 1))::bigint AS once,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 2 AND 5))::bigint AS up_to_5,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 6 AND 10))::bigint AS up_to_10,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 11 AND 25))::bigint AS up_to_25,
+    (COUNT(*) FILTER (WHERE check_ins > 25))::bigint AS more
+FROM counts
+`
+
+type GetClubMemberFrequencyParams struct {
+	ClubID       string
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+}
+
+type GetClubMemberFrequencyRow struct {
+	Once   int
+	UpTo5  int
+	UpTo10 int
+	UpTo25 int
+	More   int
+}
+
+// How many members checked in how often. A zero from/to, an empty creator or category means no filter.
+func (q *Queries) GetClubMemberFrequency(ctx context.Context, arg GetClubMemberFrequencyParams) (GetClubMemberFrequencyRow, error) {
+	row := q.db.QueryRow(ctx, getClubMemberFrequency,
+		arg.ClubID,
+		arg.From,
+		arg.To,
+		arg.CaOnly,
+		arg.EventCreator,
+		arg.Category,
+	)
+	var i GetClubMemberFrequencyRow
+	err := row.Scan(
+		&i.Once,
+		&i.UpTo5,
+		&i.UpTo10,
+		&i.UpTo25,
+		&i.More,
+	)
+	return i, err
+}
+
+const getClubMemberMonths = `-- name: GetClubMemberMonths :many
+WITH member_months AS (
+    SELECT er.event_rsvp_member_id,
+        date_trunc('month', e.event_time) AS month,
+        MIN(date_trunc('month', e.event_time)) OVER (PARTITION BY er.event_rsvp_member_id) AS first_month,
+        BOOL_OR(
+            ($1::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= $1::timestamp)
+            AND ($2::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= $2::timestamp)
+            AND (NOT $3::boolean OR e.event_created_by_community_ambassador = TRUE)
+            AND ($4::text = '' OR e.event_creator_id = $4::text)
+            AND ($5::text = '' OR e.event_category = $5::text)
+        ) AS counted
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = $6
+    AND er.event_rsvp_status = 'CHECKED_IN'
+    GROUP BY er.event_rsvp_member_id, date_trunc('month', e.event_time)
+)
+SELECT to_char(month, 'YYYY-MM')::text AS month,
+    COUNT(*)::bigint AS members,
+    (COUNT(*) FILTER (WHERE month = first_month))::bigint AS new_members
+FROM member_months
+WHERE counted
+GROUP BY member_months.month
+ORDER BY member_months.month
+`
+
+type GetClubMemberMonthsParams struct {
+	From         time.Time
+	To           time.Time
+	CaOnly       bool
+	EventCreator string
+	Category     string
+	ClubID       string
+}
+
+type GetClubMemberMonthsRow struct {
+	Month      string
+	Members    int
+	NewMembers int
+}
+
+// How many members checked in per month, and how many of them for the first time ever at the club. The events filter
+// only decides who is counted: somebody who came to another kind of event before isn't new.
+// A zero from/to, an empty creator or category means no filter.
+func (q *Queries) GetClubMemberMonths(ctx context.Context, arg GetClubMemberMonthsParams) ([]GetClubMemberMonthsRow, error) {
+	rows, err := q.db.Query(ctx, getClubMemberMonths,
+		arg.From,
+		arg.To,
+		arg.CaOnly,
+		arg.EventCreator,
+		arg.Category,
+		arg.ClubID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetClubMemberMonthsRow{}
+	for rows.Next() {
+		var i GetClubMemberMonthsRow
+		if err := rows.Scan(&i.Month, &i.Members, &i.NewMembers); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClubStatsEvents = `-- name: GetClubStatsEvents :many
 SELECT
     e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at,

@@ -92,3 +92,54 @@ JOIN events e ON er.event_rsvp_event_id = e.event_id
 WHERE e.event_club_id = $1
 GROUP BY er.event_rsvp_member_id
 HAVING COUNT(*) FILTER (WHERE er.event_rsvp_status = 'CHECKED_IN') > 0;
+
+-- name: GetClubMemberMonths :many
+-- How many members checked in per month, and how many of them for the first time ever at the club. The events filter
+-- only decides who is counted: somebody who came to another kind of event before isn't new.
+-- A zero from/to, an empty creator or category means no filter.
+WITH member_months AS (
+    SELECT er.event_rsvp_member_id,
+        date_trunc('month', e.event_time) AS month,
+        MIN(date_trunc('month', e.event_time)) OVER (PARTITION BY er.event_rsvp_member_id) AS first_month,
+        BOOL_OR(
+            (sqlc.arg('from')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= sqlc.arg('from')::timestamp)
+            AND (sqlc.arg('to')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= sqlc.arg('to')::timestamp)
+            AND (NOT sqlc.arg('ca_only')::boolean OR e.event_created_by_community_ambassador = TRUE)
+            AND (sqlc.arg('event_creator')::text = '' OR e.event_creator_id = sqlc.arg('event_creator')::text)
+            AND (sqlc.arg('event_category')::text = '' OR e.event_category = sqlc.arg('event_category')::text)
+        ) AS counted
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = sqlc.arg('event_club_id')
+    AND er.event_rsvp_status = 'CHECKED_IN'
+    GROUP BY er.event_rsvp_member_id, date_trunc('month', e.event_time)
+)
+SELECT to_char(month, 'YYYY-MM')::text AS month,
+    COUNT(*)::bigint AS members,
+    (COUNT(*) FILTER (WHERE month = first_month))::bigint AS new_members
+FROM member_months
+WHERE counted
+GROUP BY member_months.month
+ORDER BY member_months.month;
+
+-- name: GetClubMemberFrequency :one
+-- How many members checked in how often. A zero from/to, an empty creator or category means no filter.
+WITH counts AS (
+    SELECT COUNT(*) AS check_ins
+    FROM event_rsvps er
+    JOIN events e ON er.event_rsvp_event_id = e.event_id
+    WHERE e.event_club_id = sqlc.arg('event_club_id')
+    AND er.event_rsvp_status = 'CHECKED_IN'
+    AND (sqlc.arg('from')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time >= sqlc.arg('from')::timestamp)
+    AND (sqlc.arg('to')::timestamp = '0001-01-01 00:00:00'::timestamp OR e.event_time <= sqlc.arg('to')::timestamp)
+    AND (NOT sqlc.arg('ca_only')::boolean OR e.event_created_by_community_ambassador = TRUE)
+    AND (sqlc.arg('event_creator')::text = '' OR e.event_creator_id = sqlc.arg('event_creator')::text)
+    AND (sqlc.arg('event_category')::text = '' OR e.event_category = sqlc.arg('event_category')::text)
+    GROUP BY er.event_rsvp_member_id
+)
+SELECT (COUNT(*) FILTER (WHERE check_ins = 1))::bigint AS once,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 2 AND 5))::bigint AS up_to_5,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 6 AND 10))::bigint AS up_to_10,
+    (COUNT(*) FILTER (WHERE check_ins BETWEEN 11 AND 25))::bigint AS up_to_25,
+    (COUNT(*) FILTER (WHERE check_ins > 25))::bigint AS more
+FROM counts;
