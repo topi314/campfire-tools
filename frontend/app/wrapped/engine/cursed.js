@@ -7,7 +7,7 @@ import {circle, clamp01, cycle, easeInOut, easeOut, easeOutBack, flame, H, lerp,
 let bitten = null;
 
 // BALLS are the balls to catch slides with. mark draws what is on the upper half, from -1 to 1.
-const BALLS = {
+export const BALLS = {
     poke: {label: "Poké Ball", top: "#e3342f"},
     great: {
         label: "Great Ball",
@@ -919,7 +919,7 @@ function tick(ctx, x, y, size, color, width) {
     ctx.stroke();
 }
 
-function drawBall(ctx, x, y, size, tilt, {top, bottom = "#fbfbf8", band = "#1b1a20", mark}, open) {
+export function drawBall(ctx, x, y, size, tilt, {top, bottom = "#fbfbf8", band = "#1b1a20", mark}, open) {
     if (size <= 1) {
         return;
     }

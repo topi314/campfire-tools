@@ -5,12 +5,12 @@
 // Transitions with moves carry the picture around. In designs that show a thing in front of a scene, like a card on a
 // table, they only move that thing.
 
-import {cursed} from "./cursed.js";
+import {BALLS, cursed, drawBall} from "./cursed.js";
 import {burst, rocket} from "./fireworks.js";
 import {guests} from "./guests.js";
 import {playful} from "./playful.js";
 import {mix} from "./themes.js";
-import {clamp01, easeInOut, easeOut, easeOutBack, H, makeCanvas, rand, star, W} from "./draw.js";
+import {clamp01, easeInOut, easeOut, easeOutBack, H, lerp, makeCanvas, rand, star, W} from "./draw.js";
 
 // solo is true while a transition only moves the object of a design. It then paints on an empty layer.
 let solo = false;
@@ -100,6 +100,33 @@ function tint(image, color) {
     c.fillStyle = color;
     c.fillRect(0, 0, W / 2, H / 2);
     return tinted;
+}
+
+// flapShape draws one flap of an envelope, w by h around 0, 0. It is folded along the edge side (top, right, bottom or left)
+// and reaches reach of the way in. open goes from 0, folded shut, to 1, folded out flat.
+function flapShape(ctx, w, h, side, reach, open, outside, inside) {
+    const fold = Math.cos(open * Math.PI);
+    const vertical = side === "top" || side === "bottom";
+    const sign = side === "top" || side === "left" ? -1 : 1;
+    const length = (vertical ? h : w) * reach * fold;
+    ctx.beginPath();
+    if (vertical) {
+        ctx.moveTo(-w / 2, (sign * h) / 2);
+        ctx.lineTo(w / 2, (sign * h) / 2);
+        ctx.lineTo(0, (sign * h) / 2 - sign * length);
+    } else {
+        ctx.moveTo((sign * w) / 2, -h / 2);
+        ctx.lineTo((sign * w) / 2, h / 2);
+        ctx.lineTo((sign * w) / 2 - sign * length, 0);
+    }
+    ctx.closePath();
+    // Its outside shows while it is folded in, the inside once it is past standing up.
+    ctx.fillStyle = mix(fold >= 0 ? outside : inside, "#000000", 0.35 * (1 - Math.abs(fold)));
+    ctx.fill();
+    ctx.strokeStyle = mix(outside, "#000000", 0.25);
+    ctx.lineWidth = 5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
 }
 
 export const TRANSITIONS = {
@@ -485,6 +512,101 @@ export const TRANSITIONS = {
             };
             face(from, -way * angle);
             face(to, way * (Math.PI / 2 - angle));
+        },
+    },
+
+    postcard: {
+        label: "Postcard",
+        time: 3.8,
+        lead: 1.2,
+        draw(r, ctx, index, lt, t) {
+            const [from, to] = slides(r, index, lt);
+            const [main, accent] = colors(r, index);
+            const outside = mix(main, "#ffffff", 0.15);
+            const inside = mix(main, "#ffffff", 0.7);
+            const step = (start, length) => easeInOut(clamp01((t - start) / length));
+            ctx.fillStyle = mix(r.theme.background, "#000000", 0.55);
+            ctx.fillRect(0, 0, W, H);
+
+            // The old slide shrinks into an open envelope, whose flaps fold in: the bottom, the sides, then the top. A
+            // Poké Ball seals it and it shakes three times like a ball that catches something. Then the ball pops off
+            // and it unpacks the other way round with the new slide in it, which grows until it fills the picture.
+            const small = 0.82;
+            const ew = W * small * 0.62;
+            const eh = ew * 0.64;
+            const sealY = -eh / 2 + eh * 0.6;
+            const old = t < 0.62;
+            const grow = old ? 1 - step(0, 0.142) : step(0.816, 0.184);
+            const shown = old ? easeOut(clamp01((t - 0.032) / 0.095)) : 1 - easeOut(clamp01((t - 0.816) / 0.08));
+            const open = (shut, again) => 1 - step(shut, 0.055) + step(again, 0.063);
+            const land = clamp01((t - 0.284) / 0.032);
+            const popping = clamp01((t - 0.632) / 0.024);
+            // Each shake goes left and right once, with a short rest after it.
+            const shakes = clamp01((t - 0.342) / 0.263) * 3;
+            const swing = clamp01((shakes - Math.min(Math.floor(shakes), 2)) / 0.7);
+            const tilt = shakes > 0 && shakes < 3 ? -Math.sin(swing * Math.PI * 2) * 0.3 * Math.sin(swing * Math.PI) ** 0.5 : 0;
+
+            ctx.save();
+            // It rocks on its lower edge.
+            ctx.translate(W / 2, H / 2 + eh / 2);
+            ctx.rotate(tilt);
+            ctx.translate(0, -eh / 2);
+            const paper = () => {
+                const size = lerp(small, 1, grow);
+                const pw = lerp(ew, W, grow);
+                const ph = lerp(eh, H, grow);
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(-pw / 2, -ph / 2, pw, ph);
+                ctx.clip();
+                ctx.drawImage(old ? from : to, (-W * size) / 2, (-H * size) / 2, W * size, H * size);
+                ctx.restore();
+            };
+            if (shown > 0) {
+                ctx.save();
+                ctx.globalAlpha *= shown;
+                ctx.save();
+                ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+                ctx.shadowBlur = 60;
+                ctx.shadowOffsetY = 30;
+                ctx.fillStyle = inside;
+                ctx.fillRect(-ew / 2, -eh / 2, ew, eh);
+                ctx.restore();
+                // The paper is in the envelope while it is small, otherwise in front of it.
+                if (grow === 0) {
+                    paper();
+                }
+                // Open flaps lie outside, so the order only matters while they are shut.
+                flapShape(ctx, ew, eh, "left", 0.5, open(0.189, 0.68), outside, inside);
+                flapShape(ctx, ew, eh, "right", 0.5, open(0.189, 0.68), outside, inside);
+                flapShape(ctx, ew, eh, "bottom", 0.62, open(0.158, 0.72), outside, inside);
+                flapShape(ctx, ew, eh, "top", 0.6, open(0.221, 0.64), outside, inside);
+                if (land > 0 && popping < 1) {
+                    // It comes down onto the envelope, and pops off before it opens.
+                    const size = popping > 0 ? 1 + popping * 0.8 : lerp(2.6, 1, easeOutBack(land));
+                    ctx.globalAlpha *= clamp01(land * 2) * (1 - popping);
+                    drawBall(ctx, 0, sealY, 64 * size, -0.3, BALLS.poke);
+                }
+                ctx.restore();
+            }
+            if (grow > 0) {
+                paper();
+            }
+            ctx.restore();
+            // Sparkles where the ball popped.
+            const p = clamp01((t - 0.632) / 0.08);
+            for (let i = 0; p > 0 && p < 1 && i < 14; i++) {
+                const angle = (i / 14) * Math.PI * 2 + rand(index, i);
+                const far = easeOut(p) * (140 + rand(i, index, 2) * 220);
+                ctx.save();
+                ctx.globalAlpha *= 1 - p;
+                ctx.translate(W / 2 + Math.cos(angle) * far, H / 2 + sealY + Math.sin(angle) * far);
+                ctx.rotate(p * 4 + i);
+                star(ctx, 0, 0, 26, 10, 4);
+                ctx.fillStyle = i % 2 ? "#ffffff" : accent;
+                ctx.fill();
+                ctx.restore();
+            }
         },
     },
 
