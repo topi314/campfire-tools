@@ -29,6 +29,19 @@ watch(
   { immediate: true },
 );
 
+// The gallery shows one year, the current one unless the URL picks another.
+const route = useRoute();
+const router = useRouter();
+const currentYear = new Date().getFullYear();
+const year = computed({
+  get: () => Number(route.query.year) || currentYear,
+  set: (value: number) => router.replace({ query: { ...route.query, year: value === currentYear ? undefined : String(value) } }),
+});
+const yearItems = computed(() =>
+  [...new Set([currentYear, year.value, ...data.value.saved.map((saved) => saved.year)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
+);
+const shown = computed(() => data.value.saved.filter((saved) => saved.year === year.value));
+
 const watching = ref<WrappedGalleryItem | null>(null);
 const exporting = ref(false);
 const open = computed({
@@ -79,26 +92,29 @@ const open = computed({
       </UCard>
 
       <section class="flex flex-col gap-3">
-        <h2 class="flex items-center gap-2 font-semibold">
-          Gallery
-          <UBadge v-if="data.saved.length" :label="String(data.saved.length)" color="neutral" variant="subtle" />
-        </h2>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="flex items-center gap-2 font-semibold">
+            Gallery
+            <UBadge v-if="shown.length" :label="String(shown.length)" color="neutral" variant="subtle" />
+          </h2>
+          <USelect v-model="year" :items="yearItems" size="sm" icon="i-lucide-calendar" aria-label="Year" class="w-28" />
+        </div>
 
         <div v-if="status === 'pending' && !data.saved.length" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           <USkeleton v-for="i in 6" :key="i" class="aspect-[9/16] rounded-xl" />
         </div>
 
         <UEmpty
-          v-else-if="!data.saved.length"
+          v-else-if="!shown.length"
           icon="i-lucide-clapperboard"
-          title="Nothing saved yet"
+          :title="`Nothing saved for ${year} yet`"
           description="When a club saves its Wrapped, everyone with access to the tracker can watch it here."
           variant="naked"
           class="py-8"
         />
 
         <ul v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          <li v-for="saved in data.saved" :key="`${saved.clubId}-${saved.year}`">
+          <li v-for="saved in shown" :key="`${saved.clubId}-${saved.year}`">
             <button
               type="button"
               class="group flex w-full flex-col gap-2 text-left"
