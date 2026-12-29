@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/topi314/campfire-tools/internal/geo"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
@@ -37,6 +38,12 @@ func NewClub(club database.Club, creator database.Member) Club {
 			c.Location = raw.Location
 			c.Members = raw.Members.TotalCount
 			c.MapURL = EventMapURL(raw.Location, raw.Address)
+			if lat, lng, ok := campfire.ParseLocation(raw.Location); ok {
+				c.Lat, c.Lng = &lat, &lng
+				if country, ok := geo.CountryAt(lat, lng); ok {
+					c.Country, c.CountryName = country.Code, country.Name
+				}
+			}
 		}
 	}
 
@@ -57,7 +64,12 @@ type Club struct {
 	Address       string     `json:"address"`
 	Location      string     `json:"location"`
 	MapURL        string     `json:"mapUrl"`
-	Members       int        `json:"members"`
+	Lat           *float64   `json:"lat"`
+	Lng           *float64   `json:"lng"`
+	// Country is the ISO 3166-1 alpha-2 code of the country at the club's location, empty when it has none.
+	Country     string `json:"country"`
+	CountryName string `json:"countryName"`
+	Members     int    `json:"members"`
 }
 
 func NewClubWithEvents(club dbsqlc.GetClubsRow) ClubWithEvents {

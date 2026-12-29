@@ -28,6 +28,11 @@ export interface Club {
   address: string;
   location: string;
   mapUrl: string;
+  lat: number | null;
+  lng: number | null;
+  // country is the ISO code of the country at the club's location, empty when it has none.
+  country: string;
+  countryName: string;
   members: number;
 }
 

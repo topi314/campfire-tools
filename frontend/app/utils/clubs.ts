@@ -88,3 +88,22 @@ export function clubLetter(name: string): string {
   const first = clubSortKey(name).normalize("NFD").charAt(0).toUpperCase();
   return first >= "A" && first <= "Z" ? first : "#";
 }
+
+// countryFlag is the flag emoji of an ISO country code like "DE".
+export function countryFlag(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code)) return "";
+  return String.fromCodePoint(...[...code].map((char) => 0x1f1e6 + char.charCodeAt(0) - 65));
+}
+
+let regionNames: Intl.DisplayNames | undefined;
+
+// countryName is the name of a club's country in the user's language, or the English one when Intl doesn't know the code.
+export function countryName(club: { country: string; countryName: string }): string {
+  if (!club.country) return "";
+  try {
+    regionNames ??= new Intl.DisplayNames(undefined, { type: "region" });
+    return regionNames.of(club.country) || club.countryName;
+  } catch {
+    return club.countryName;
+  }
+}

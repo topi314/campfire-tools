@@ -49,3 +49,7 @@ music_dir = ""
 [api]
 # Reject /api requests without an API token. Create tokens on the admin page first.
 require_token = false
+
+[map]
+# Free key from https://carto.com/basemaps/apikey for the map of clubs. Without it the map tiles are watermarked.
+carto_api_key = ""

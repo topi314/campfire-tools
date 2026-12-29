@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/BurntSushi/toml"
@@ -71,10 +72,11 @@ type Config struct {
 	Notifications    NotificationsConfig `toml:"notifications"`
 	Wrapped          WrappedConfig       `toml:"wrapped"`
 	API              APIConfig           `toml:"api"`
+	Map              MapConfig           `toml:"map"`
 }
 
 func (c Config) String() string {
-	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s\nWrapped: %s\nAPI: %s",
+	return fmt.Sprintf("Dev: %t\nWarnUnknownEventCategories: %t\nLog: %s\nServer: %s\nDatabase: %s\nCampfire: %s\nDiscordAuth: %s\nCampfireAuth: %s\nNotifications: %s\nWrapped: %s\nAPI: %s\nMap: %s",
 		c.Dev,
 		c.WarnUnknownEventCategories,
 		c.Log,
@@ -86,6 +88,7 @@ func (c Config) String() string {
 		c.Notifications,
 		c.Wrapped,
 		c.API,
+		c.Map,
 	)
 }
 
@@ -97,6 +100,16 @@ type APIConfig struct {
 
 func (c APIConfig) String() string {
 	return fmt.Sprintf("\n RequireToken: %t", c.RequireToken)
+}
+
+type MapConfig struct {
+	// CartoAPIKey goes to the browser, which adds it to the URLs of the CARTO map tiles. Without it the tiles are
+	// watermarked. Get one at https://carto.com/basemaps/apikey.
+	CartoAPIKey string `toml:"carto_api_key"`
+}
+
+func (c MapConfig) String() string {
+	return fmt.Sprintf("\n CartoAPIKey: %s", strings.Repeat("*", len(c.CartoAPIKey)))
 }
 
 type LogFormat string

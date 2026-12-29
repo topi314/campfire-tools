@@ -18,6 +18,7 @@ import (
 	"github.com/disgoorg/disgo/webhook"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/topi314/campfire-tools/internal/geo"
 	"github.com/topi314/campfire-tools/server/auth"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/cauth"
@@ -128,6 +129,8 @@ type Server struct {
 
 func (s *Server) Start(trackerHandler http.Handler) {
 	s.TrackerServer.Handler = cleanPathMiddleware(trackerHandler)
+	// The country borders take a moment to load, so they don't hold up the first request that needs them.
+	go geo.Load()
 	go func() {
 		if err := s.TrackerServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Printf("Tracker server failed: %s\n", err)

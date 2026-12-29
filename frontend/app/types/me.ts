@@ -18,6 +18,8 @@ export interface Me {
   user: User | null;
   admin: boolean;
   settings: Settings;
+  // cartoApiKey is added to the URLs of the map tiles. Empty when the server has none.
+  cartoApiKey?: string;
 }
 
 export interface TimeZoneGroup {

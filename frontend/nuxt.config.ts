@@ -62,6 +62,8 @@ export default defineNuxtConfig({
     },
   },
   vite: {
+    // markercluster adds itself to the global L of Leaflet, which only works with both bundled the same way.
+    optimizeDeps: { include: ["leaflet", "leaflet.markercluster"] },
     server: {
       // `npm run dev` talks to the Go backend for everything that isn't the website.
       proxy: {

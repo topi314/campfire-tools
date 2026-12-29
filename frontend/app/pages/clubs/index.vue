@@ -43,9 +43,46 @@ const showItems = computed(() =>
   ).map((item) => ({ ...item, label: `${item.label} (${clubs.value.filter((club) => matchesShow(club, item.value)).length})` })),
 );
 
+// The countries of the clubs' locations, by their codes, with "none" for clubs without one. None picked shows all.
+// Kept in the URL like the sort, as "DE,AT".
+const countries = computed<string[]>({
+  get: () => (typeof route.query.country === "string" ? route.query.country.split(",").filter(Boolean) : []),
+  set: (value) => router.replace({ query: { ...route.query, country: value?.length ? value.join(",") : undefined } }),
+});
+const matchesCountry = (club: ClubListItem, values: string[]) => !values.length || values.includes(club.country || "none");
+const countryItems = computed(() => {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const club of clubs.value) {
+    const key = club.country || "none";
+    const entry = counts.get(key) ?? { label: club.country ? `${countryFlag(club.country)} ${countryName(club)}` : "No location", count: 0 };
+    entry.count++;
+    counts.set(key, entry);
+  }
+  return [...counts]
+    .sort(([a, x], [b, y]) => Number(a === "none") - Number(b === "none") || x.label.replace(/^\S+ /, "").localeCompare(y.label.replace(/^\S+ /, "")))
+    .map(([value, { label, count }]) => ({ label: `${label} (${count})`, name: label, value }));
+});
+// The picked countries on the select: the one by name, more by their count.
+const countriesLabel = computed(() => {
+  if (countries.value.length !== 1) return countLabel(countries.value.length, "country", "countries");
+  return countryItems.value.find((item) => item.value === countries.value[0])?.name ?? countries.value[0];
+});
+
+// The clubs show as cards or on a map. Kept in the URL like the sort.
+const view = computed({
+  get: () => (route.query.view === "map" ? "map" : "list"),
+  set: (value: string) => router.replace({ query: { ...route.query, view: value === "map" ? value : undefined } }),
+});
+const viewItems = [
+  { label: "List", value: "list", icon: "i-lucide-layout-grid" },
+  { label: "Map", value: "map", icon: "i-lucide-map" },
+];
+
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
-  const list = clubs.value.filter((club) => matchesShow(club, show.value) && (!q || club.name.toLowerCase().includes(q) || club.id === q));
+  const list = clubs.value.filter(
+    (club) => matchesShow(club, show.value) && matchesCountry(club, countries.value) && (!q || club.name.toLowerCase().includes(q) || club.id === q),
+  );
   return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || compareClubNames(a.name, b.name));
 });
 // Pins come from the shared list, so pinning here or in the sidebar shows everywhere at once, in the user's order.
@@ -60,7 +97,7 @@ const others = computed(() => filtered.value.filter((club) => !isPinned(club.id)
 const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 const firstOfLetter = computed(() => {
   const first = new Map<string, string>();
-  if (sort.value !== "name") return first;
+  if (sort.value !== "name" || view.value === "map") return first;
   for (const club of others.value) {
     const letter = clubLetter(club.name);
     if (!first.has(letter)) first.set(letter, club.id);
@@ -93,9 +130,25 @@ async function togglePin(clubId: string) {
           <UButton icon="i-lucide-x" color="neutral" variant="link" size="sm" aria-label="Clear search" @click="search = ''" />
         </template>
       </UInput>
-      <USelect v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
+      <USelect v-if="view === 'list'" v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
       <USelect v-model="show" :items="showItems" class="w-56" aria-label="Show clubs" />
-      <p class="text-sm text-muted sm:ml-auto tabular">{{ countLabel(filtered.length, "club") }}</p>
+      <USelectMenu
+        v-model="countries"
+        :items="countryItems"
+        value-key="value"
+        multiple
+        placeholder="All countries"
+        icon="i-lucide-globe"
+        :search-input="{ placeholder: 'Search countries…' }"
+        clear
+        class="w-56"
+        aria-label="Countries"
+      >
+        <template v-if="countries.length" #default>
+          <span class="truncate">{{ countriesLabel }}</span>
+        </template>
+      </USelectMenu>
+      <UTabs v-model="view" :items="viewItems" :content="false" size="sm" class="w-auto" aria-label="View" />
     </div>
 
     <nav
@@ -136,6 +189,8 @@ async function togglePin(clubId: string) {
 
     <UEmpty v-else-if="!filtered.length" icon="i-lucide-search-x" title="No clubs found" :description="search.trim() ? `No club matches “${search}” here.` : 'No club matches this filter.'" />
 
+    <ClubsMap v-else-if="view === 'map'" :clubs="filtered" />
+
     <template v-else>
       <section v-for="group in [{ name: 'Pinned', icon: 'i-lucide-pin', items: pinned }, { name: pinned.length ? 'All clubs' : '', icon: '', items: others }]" :key="group.name" class="flex flex-col gap-3">
         <template v-if="group.items.length">
@@ -159,7 +214,12 @@ async function togglePin(clubId: string) {
                       <span class="truncate font-medium text-highlighted">{{ club.name }}</span>
                       <ClubsCaBadge v-if="club.createdByCommunityAmbassador" />
                     </div>
-                    <p class="text-sm text-muted tabular">{{ countLabel(club.events, "event") }}</p>
+                    <p class="truncate text-sm text-muted tabular">
+                      {{ countLabel(club.events, "event") }}
+                      <template v-if="club.country">
+                        · <span :title="countryName(club)">{{ countryFlag(club.country) }} {{ countryName(club) }}</span>
+                      </template>
+                    </p>
                   </div>
                   <UTooltip :text="isPinned(club.id) ? 'Unpin' : 'Pin to the sidebar'">
                     <UButton
