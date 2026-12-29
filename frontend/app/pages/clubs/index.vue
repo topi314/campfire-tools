@@ -44,15 +44,19 @@ const showItems = computed(() =>
 );
 
 // The countries of the clubs' locations, by their codes, with "none" for clubs without one. None picked shows all.
-// Kept in the URL like the sort, as "DE,AT".
+// Kept in the URL like the sort, as "DE,AT". The map leaves out "none", as clubs without a location aren't on it.
 const countries = computed<string[]>({
-  get: () => (typeof route.query.country === "string" ? route.query.country.split(",").filter(Boolean) : []),
+  get: () => {
+    const picked = typeof route.query.country === "string" ? route.query.country.split(",").filter(Boolean) : [];
+    return view.value === "map" ? picked.filter((value) => value !== "none") : picked;
+  },
   set: (value) => router.replace({ query: { ...route.query, country: value?.length ? value.join(",") : undefined } }),
 });
 const matchesCountry = (club: ClubListItem, values: string[]) => !values.length || values.includes(club.country || "none");
 const countryItems = computed(() => {
   const counts = new Map<string, { label: string; count: number }>();
   for (const club of clubs.value) {
+    if (!club.country && view.value === "map") continue;
     const key = club.country || "none";
     const entry = counts.get(key) ?? { label: club.country ? `${countryFlag(club.country)} ${countryName(club)}` : "No location", count: 0 };
     entry.count++;
@@ -118,7 +122,7 @@ async function togglePin(clubId: string) {
 </script>
 
 <template>
-  <AppPage title="Clubs" icon="i-lucide-tent">
+  <AppPage title="Clubs" icon="i-lucide-tent" :fill="view === 'map'">
     <template #actions>
       <UButton label="Import events" icon="i-lucide-calendar-plus" color="neutral" variant="outline" to="/events/import" class="hidden sm:inline-flex" />
       <UButton label="Import club" icon="i-lucide-plus" to="/clubs/import" />
@@ -175,7 +179,7 @@ async function togglePin(clubId: string) {
       </template>
     </UAlert>
 
-    <div v-else-if="pending && !clubs.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div v-else-if="pending && !clubs.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <USkeleton v-for="i in 9" :key="i" class="h-18 rounded-lg" />
     </div>
 
@@ -198,7 +202,7 @@ async function togglePin(clubId: string) {
             <UIcon v-if="group.icon" :name="group.icon" class="size-4" />
             {{ group.name }}
           </h2>
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <NuxtLink
               v-for="club in group.items"
               :id="!isPinned(club.id) && anchorOf.has(club.id) ? `letter-${anchorOf.get(club.id) === '#' ? 'num' : anchorOf.get(club.id)}` : undefined"

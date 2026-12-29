@@ -9,6 +9,8 @@ defineProps<{
   tabs?: NavigationMenuItem[];
   // A narrower body for forms and single things.
   narrow?: boolean;
+  // A body exactly as tall as the screen leaves room for, so a child with flex-1 fills it without scrolling, like a map.
+  fill?: boolean;
 }>();
 </script>
 
@@ -31,7 +33,7 @@ defineProps<{
     </template>
 
     <template #body>
-      <div :class="narrow ? 'mx-auto w-full max-w-3xl' : 'w-full'" class="flex flex-col gap-6">
+      <div :class="[narrow ? 'mx-auto w-full max-w-3xl' : 'w-full', fill && 'min-h-0 flex-1']" class="flex flex-col gap-6">
         <slot />
       </div>
     </template>

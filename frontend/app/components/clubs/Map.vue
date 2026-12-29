@@ -160,6 +160,9 @@ onMounted(async () => {
   cluster.addLayers(located.value.map(marker));
 });
 
+// The map fills the space left by the filters, which changes with them and the screen.
+useResizeObserver(container, () => map?.invalidateSize());
+
 onBeforeUnmount(() => {
   map?.remove();
   map = undefined;
@@ -170,8 +173,9 @@ watch([baseMap, () => colorMode.value, () => me.value?.cartoApiKey], showTiles);
 </script>
 
 <template>
-  <div class="relative">
-    <div ref="container" class="club-map h-[calc(100dvh-11rem)] min-h-96 w-full overflow-hidden rounded-lg border border-default" />
+  <!-- Fills the rest of the page below the filters, however many rows they take. -->
+  <div class="relative min-h-80 flex-1">
+    <div ref="container" class="club-map h-full w-full overflow-hidden rounded-lg border border-default" />
     <!-- Above the panes and controls of Leaflet. -->
     <UTabs
       v-model="baseMap"
