@@ -72,6 +72,13 @@ const countriesLabel = computed(() => {
   return countryItems.value.find((item) => item.value === countries.value[0])?.name ?? countries.value[0];
 });
 
+// Only the clubs of Community Ambassadors. Kept in the URL like the sort.
+const ambassadorsOnly = computed({
+  get: () => route.query.ca === "1",
+  set: (value: boolean) => router.replace({ query: { ...route.query, ca: value ? "1" : undefined } }),
+});
+const ambassadorClubs = computed(() => clubs.value.filter((club) => club.createdByCommunityAmbassador).length);
+
 // The clubs show as cards or on a map. Kept in the URL like the sort.
 const view = computed({
   get: () => (route.query.view === "map" ? "map" : "list"),
@@ -85,7 +92,9 @@ const viewItems = [
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
   const list = clubs.value.filter(
-    (club) => matchesShow(club, show.value) && matchesCountry(club, countries.value) && (!q || club.name.toLowerCase().includes(q) || club.id === q),
+    (club) => matchesShow(club, show.value) &&
+      matchesCountry(club, countries.value) &&
+      (!ambassadorsOnly.value || club.createdByCommunityAmbassador) && (!q || club.name.toLowerCase().includes(q) || club.id === q),
   );
   return list.sort((a, b) => (sort.value === "events" ? b.events - a.events : 0) || compareClubNames(a.name, b.name));
 });
@@ -128,37 +137,61 @@ async function togglePin(clubId: string) {
       <UButton label="Import club" icon="i-lucide-plus" to="/clubs/import" />
     </template>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <UInput v-model="search" icon="i-lucide-search" placeholder="Search clubs…" class="w-full sm:w-72" :ui="{ trailing: 'pe-1' }">
+    <!-- On phones the search shares a row with the view, and the other filters go two to a row. From sm on they all
+         flow in one row. -->
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+      <UInput v-model="search" icon="i-lucide-search" placeholder="Search clubs…" class="min-w-0 flex-1 sm:min-w-48" :ui="{ trailing: 'pe-1' }">
         <template v-if="search" #trailing>
           <UButton icon="i-lucide-x" color="neutral" variant="link" size="sm" aria-label="Clear search" @click="search = ''" />
         </template>
       </UInput>
-      <USelect v-if="view === 'list'" v-model="sort" :items="sortItems" class="w-44" aria-label="Sort clubs" />
-      <USelect v-model="show" :items="showItems" class="w-56" aria-label="Show clubs" />
-      <USelectMenu
-        v-model="countries"
-        :items="countryItems"
-        value-key="value"
-        multiple
-        placeholder="All countries"
-        icon="i-lucide-globe"
-        :search-input="{ placeholder: 'Search countries…' }"
-        clear
-        class="w-56"
-        aria-label="Countries"
-      >
-        <template v-if="countries.length" #default>
-          <span class="truncate">{{ countriesLabel }}</span>
-        </template>
-      </USelectMenu>
-      <UTabs v-model="view" :items="viewItems" :content="false" size="sm" class="w-auto" aria-label="View" />
+      <UTabs
+        v-model="view"
+        :items="viewItems"
+        :content="false"
+        size="sm"
+        class="w-auto sm:order-last"
+        :ui="{ label: 'hidden sm:inline' }"
+        aria-label="View"
+      />
+      <div class="grid w-full grid-cols-2 gap-2 sm:contents">
+        <USelect v-if="view === 'list'" v-model="sort" :items="sortItems" class="w-full sm:w-40" aria-label="Sort clubs" />
+        <USelect v-model="show" :items="showItems" class="w-full sm:w-52" aria-label="Show clubs" />
+        <USelectMenu
+          v-model="countries"
+          :items="countryItems"
+          value-key="value"
+          multiple
+          placeholder="All countries"
+          icon="i-lucide-globe"
+          :search-input="{ placeholder: 'Search countries…' }"
+          clear
+          class="w-full sm:w-52"
+          aria-label="Countries"
+        >
+          <template v-if="countries.length" #default>
+            <span class="truncate">{{ countriesLabel }}</span>
+          </template>
+        </USelectMenu>
+        <UTooltip text="Only the clubs of Community Ambassadors">
+          <UButton
+            :label="`CA clubs (${ambassadorClubs.toLocaleString()})`"
+            :avatar="{ src: '/community-ambassador.png', alt: '', size: '2xs', ui: { root: 'bg-transparent rounded-none' } }"
+            :color="ambassadorsOnly ? 'primary' : 'neutral'"
+            :variant="ambassadorsOnly ? 'soft' : 'outline'"
+            :aria-pressed="ambassadorsOnly"
+            class="w-full sm:w-auto"
+            :class="view === 'map' && 'col-span-2'"
+            @click="ambassadorsOnly = !ambassadorsOnly"
+          />
+        </UTooltip>
+      </div>
     </div>
 
     <nav
       v-if="firstOfLetter.size > 1"
       aria-label="Jump to a letter"
-      class="sticky -top-4 z-10 -mx-4 -my-2 flex flex-wrap justify-center border-b border-default bg-default/95 px-4 py-2 backdrop-blur sm:-top-6 sm:-mx-6 sm:px-6"
+      class="sticky -top-4 z-10 -mx-4 -my-2 flex overflow-x-auto border-b border-default bg-default/95 px-4 py-2 backdrop-blur [scrollbar-width:none] sm:-top-6 sm:-mx-6 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-6"
     >
       <UButton
         v-for="letter in LETTERS"

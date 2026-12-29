@@ -108,7 +108,8 @@ function marker(club: ClubListItem) {
   const icon = L.divIcon({
     className: "club-map-marker",
     // Some avatars are gone at Campfire, which shows the default picture.
-    html: `<img src="${escapeHTML(club.avatarUrl || "/default.png")}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/default.png'" />`,
+    // Clubs of Community Ambassadors get their badge, like in the list.
+    html: `<img src="${escapeHTML(club.avatarUrl || "/default.png")}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/default.png'" />${club.createdByCommunityAmbassador ? '<img class="club-map-ca" src="/community-ambassador.png" alt="Community Ambassador" />' : ""}`,
     iconSize: [32, 32],
     iconAnchor: [16, 16],
     popupAnchor: [0, -16],
@@ -357,6 +358,20 @@ watch([baseMap, () => colorMode.value, () => me.value?.cartoApiKey], showTiles);
   box-shadow: 0 0 0 2px var(--ui-primary);
   object-fit: cover;
   background: var(--ui-bg-muted);
+}
+
+/* The Community Ambassador badge at the top left of a pin, stronger than the size of the avatar. */
+.club-map .leaflet-marker-pane .club-map-marker img.club-map-ca {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  filter: drop-shadow(0 0 1px var(--ui-bg)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.4));
 }
 
 .club-map-cluster {
