@@ -6,6 +6,8 @@ import {circle, clamp01, confetti, cycle, easeInOut, easeOut, easeOutBack, flame
 import {ELEMENTS} from "./palettes.js";
 
 const ORDER = ["fire", "water", "electric", "psychic", "dark", "grass", "ice", "fairy"];
+// TURNS are the elements the slides go through, starting with normal.
+const TURNS = ["normal", ...ORDER];
 
 function leaf(ctx, x, y, size, rotate) {
     ctx.save();
@@ -361,16 +363,16 @@ export default {
     transitionTime: 1.1,
     transitionLead: 0.55,
 
-    // The intro has the chosen element, normal at first, after that the elements take turns. When the intro is the
-    // first of them, the turns start with the second, so it doesn't come twice in a row. A single element keeps its
+    // The intro has the chosen element, normal at first, after that all take turns, normal first. When the intro is
+    // normal, the turns start with the next one, so it doesn't come twice in a row. A single element keeps its
     // (editable) colors.
     themeFor(theme, index) {
         if (theme.element !== "all") {
             return theme;
         }
         const intro = ELEMENTS[theme.intro] ? theme.intro : "normal";
-        const skip = intro === ORDER[0] ? 1 : 0;
-        const element = index === 0 ? intro : ORDER[(index - 1 + skip) % ORDER.length];
+        const skip = intro === TURNS[0] ? 1 : 0;
+        const element = index === 0 ? intro : TURNS[(index - 1 + skip) % TURNS.length];
         const {label, ...colors} = ELEMENTS[element];
         return {...theme, ...colors, element};
     },
