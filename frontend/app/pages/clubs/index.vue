@@ -7,7 +7,8 @@ useHead({ title: "Clubs" });
 const route = useRoute();
 const router = useRouter();
 
-const { data: clubs, pending, error, refresh } = await useAsyncData("clubs", () => api<ClubListItem[]>("/clubs"), { default: () => [] });
+// Not awaited, so the page shows at once with placeholders instead of waiting for all clubs.
+const { data: clubs, pending, error, refresh } = useAsyncData("clubs", () => api<ClubListItem[]>("/clubs"), { default: () => [], lazy: true });
 
 const search = ref(typeof route.query.q === "string" ? route.query.q : "");
 const sort = computed({
@@ -106,6 +107,27 @@ const pinned = computed(() => {
 });
 const others = computed(() => filtered.value.filter((club) => !isPinned(club.id)));
 
+// The cards of all clubs render a batch per frame after the first ones, so the page shows at once instead of after
+// drawing hundreds of cards.
+const FIRST_CARDS = 48;
+const CARDS_PER_FRAME = 120;
+const renderLimit = ref(FIRST_CARDS);
+const shownOthers = computed(() => (others.value.length > renderLimit.value ? others.value.slice(0, renderLimit.value) : others.value));
+function renderMore() {
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (renderLimit.value >= others.value.length) return;
+      renderLimit.value += CARDS_PER_FRAME;
+      renderMore();
+    }),
+  );
+}
+watch(
+  () => others.value.length > renderLimit.value,
+  (more) => more && renderMore(),
+  { immediate: true },
+);
+
 // The jump bar: the first club of each letter in "All clubs" gets an anchor. Letters only make sense sorted by name.
 const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 const firstOfLetter = computed(() => {
@@ -118,8 +140,18 @@ const firstOfLetter = computed(() => {
   return first;
 });
 const anchorOf = computed(() => new Map([...firstOfLetter.value].map(([letter, id]) => [id, letter])));
-function jumpTo(letter: string) {
-  document.getElementById(`letter-${letter === "#" ? "num" : letter}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+async function jumpTo(letter: string) {
+  // A letter far down may not be drawn yet.
+  if (renderLimit.value < others.value.length) {
+    renderLimit.value = others.value.length;
+    await nextTick();
+  }
+  const card = document.getElementById(`letter-${letter === "#" ? "num" : letter}`);
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Cards off screen only hold their place with an estimated height (content-visibility), so the scroll can end a bit
+  // off when the real heights differ, like with a bigger font. Once it ends, the card is put in place.
+  document.addEventListener("scrollend", () => card.scrollIntoView({ block: "start" }), { capture: true, once: true });
 }
 
 const pinning = ref<string | null>(null);
@@ -229,7 +261,7 @@ async function togglePin(clubId: string) {
     <ClubsMap v-else-if="view === 'map'" :clubs="filtered" />
 
     <template v-else>
-      <section v-for="group in [{ name: 'Pinned', icon: 'i-lucide-pin', items: pinned }, { name: pinned.length ? 'All clubs' : '', icon: '', items: others }]" :key="group.name" class="flex flex-col gap-3">
+      <section v-for="group in [{ name: 'Pinned', icon: 'i-lucide-pin', items: pinned }, { name: pinned.length ? 'All clubs' : '', icon: '', items: shownOthers }]" :key="group.name" class="flex flex-col gap-3">
         <template v-if="group.items.length">
           <h2 v-if="group.name" class="flex items-center gap-1.5 text-sm font-medium text-muted">
             <UIcon v-if="group.icon" :name="group.icon" class="size-4" />
@@ -241,15 +273,33 @@ async function togglePin(clubId: string) {
               :id="!isPinned(club.id) && anchorOf.has(club.id) ? `letter-${anchorOf.get(club.id) === '#' ? 'num' : anchorOf.get(club.id)}` : undefined"
               :key="club.id"
               :to="`/clubs/${club.id}`"
-              class="group scroll-mt-14"
+              class="group scroll-mt-14 [contain-intrinsic-size:auto_70px] [content-visibility:auto]"
             >
-              <UCard class="h-full transition group-hover:ring-primary/50" :class="club.unavailableAt ? 'opacity-70' : ''" :ui="{ body: 'p-3 sm:p-3' }">
+              <!-- Plain elements in the look of UCard, UAvatar and UTooltip: with hundreds of clubs, the components took
+                   seconds to render. A border instead of UCard's ring, which content-visibility would cut off. -->
+              <div
+                class="h-full rounded-lg border border-default bg-default p-3 transition group-hover:border-primary/50"
+                :class="club.unavailableAt ? 'opacity-70' : ''"
+              >
                 <div class="flex items-center gap-3">
-                  <UAvatar :src="club.avatarUrl || '/default.png'" :alt="club.name" size="lg" />
+                  <img
+                    :src="club.avatarUrl || '/default.png'"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    class="size-10 shrink-0 rounded-full bg-elevated object-cover"
+                    @error="($event.target as HTMLImageElement).src = '/default.png'"
+                  />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                       <span class="truncate font-medium text-highlighted">{{ club.name }}</span>
-                      <ClubsCaBadge v-if="club.createdByCommunityAmbassador" />
+                      <img
+                        v-if="club.createdByCommunityAmbassador"
+                        src="/community-ambassador.png"
+                        alt="Community Ambassador"
+                        title="Community Ambassador"
+                        class="inline-block size-4 shrink-0 align-text-bottom"
+                      />
                     </div>
                     <p class="truncate text-sm text-muted tabular">
                       {{ countLabel(club.events, "event") }}
@@ -258,31 +308,32 @@ async function togglePin(clubId: string) {
                       </template>
                     </p>
                   </div>
-                  <UTooltip :text="isPinned(club.id) ? 'Unpin' : 'Pin to the sidebar'">
-                    <UButton
-                      icon="i-lucide-pin"
-                      color="neutral"
-                      variant="ghost"
-                      size="sm"
-                      square
-                      :loading="pinning === club.id"
-                      :aria-label="isPinned(club.id) ? `Unpin ${club.name}` : `Pin ${club.name}`"
-                      class="order-last opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                      :class="isPinned(club.id) && 'opacity-100 text-primary'"
-                      @click.prevent.stop="togglePin(club.id)"
-                    />
-                  </UTooltip>
+                  <button
+                    type="button"
+                    :title="isPinned(club.id) ? 'Unpin' : 'Pin to the sidebar'"
+                    :aria-label="isPinned(club.id) ? `Unpin ${club.name}` : `Pin ${club.name}`"
+                    :disabled="pinning === club.id"
+                    class="order-last flex size-8 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition hover:bg-elevated hover:text-highlighted focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+                    :class="isPinned(club.id) && 'text-primary opacity-100 hover:text-primary'"
+                    @click.prevent.stop="togglePin(club.id)"
+                  >
+                    <UIcon :name="pinning === club.id ? 'i-lucide-loader-circle' : 'i-lucide-pin'" class="size-4" :class="pinning === club.id && 'animate-spin'" />
+                  </button>
                   <UTooltip
                     v-if="club.unavailableAt"
                     text="Campfire no longer returns this club, so auto import skips it. Importing the club again clears this."
                   >
                     <UBadge label="Unavailable" color="warning" variant="subtle" icon="i-lucide-triangle-alert" size="sm" />
                   </UTooltip>
-                  <UTooltip v-else-if="!club.autoEventImport" text="No auto import: new events are only imported when someone imports or refreshes them.">
-                    <UIcon name="i-lucide-refresh-cw-off" class="size-4 shrink-0 text-dimmed" aria-label="No auto import" />
-                  </UTooltip>
+                  <span
+                    v-else-if="!club.autoEventImport"
+                    title="No auto import: new events are only imported when someone imports or refreshes them."
+                    class="flex shrink-0"
+                  >
+                    <UIcon name="i-lucide-refresh-cw-off" class="size-4 text-dimmed" aria-label="No auto import" />
+                  </span>
                 </div>
-              </UCard>
+              </div>
             </NuxtLink>
           </div>
         </template>

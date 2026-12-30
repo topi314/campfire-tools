@@ -42,7 +42,7 @@ func Routes(srv *server.Server) http.Handler {
 	mux.Handle("/", website)
 	mux.Handle("GET /{$}", h.rewardsHome(website))
 
-	return middlewares.CORS(h.loadSession(h.sameOrigin(mux)))
+	return middlewares.CORS(middlewares.GzipJSON(h.loadSession(h.sameOrigin(mux))))
 }
 
 // apiRoutes registers the API of the website, all of it under /api/web.

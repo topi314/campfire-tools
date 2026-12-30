@@ -77,8 +77,12 @@ export function countLabel(count: number, one: string, many = `${one}s`): string
 // compareClubNames sorts club names A to Z by their first letter or digit. Many names start with emojis or brackets,
 // which would otherwise all sort before A.
 export function compareClubNames(a: string, b: string): number {
-  return clubSortKey(a).localeCompare(clubSortKey(b), undefined, { sensitivity: "base" });
+  return nameCollator.compare(clubSortKey(a), clubSortKey(b));
 }
+
+// One collator for all comparisons: localeCompare with options builds a new one each time, which adds up for hundreds
+// of clubs.
+const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
 
 const clubSortKey = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, "");
 
