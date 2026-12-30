@@ -137,6 +137,12 @@ function setClubName(value: string) {
       </div>
     </section>
 
+    <section v-else class="flex flex-col gap-2">
+      <h3 class="text-sm font-medium">Colors</h3>
+      <p class="text-xs text-muted">The other slides keep the colors of their element.</p>
+      <WrappedEditorColorButton color-key="background" label="Background of the first slide" />
+    </section>
+
     <section v-if="toggles.length" class="flex flex-col gap-2">
       <USwitch
         v-for="[k, label] in toggles"

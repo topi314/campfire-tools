@@ -361,12 +361,17 @@ export default {
     transitionTime: 1.1,
     transitionLead: 0.55,
 
-    // The intro is normal, after that the elements take turns. A single element keeps its (editable) colors.
+    // The intro is normal, after that the elements take turns. A single element keeps its (editable) colors, with all
+    // of them only the background of the intro can be changed.
     themeFor(theme, index) {
         if (theme.element !== "all") {
             return theme;
         }
-        const element = index === 0 ? "normal" : ORDER[(index - 1) % ORDER.length];
+        if (index === 0) {
+            const {label, ...colors} = ELEMENTS.normal;
+            return {...theme, ...colors, background: theme.background || colors.background, element: "normal"};
+        }
+        const element = ORDER[(index - 1) % ORDER.length];
         const {label, ...colors} = ELEMENTS[element];
         return {...theme, ...colors, element};
     },
