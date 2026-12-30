@@ -208,6 +208,8 @@ export function presetTheme(design = DEFAULT_DESIGN, preset = "") {
         // Only for the creatures: whether they evolve on a slide or only hop, and where they come in from.
         creatureMoves: "hop",
         creatureEnter: "below",
+        // Only for the evolutions designs with all elements: the element of the first slide.
+        intro: "normal",
         mono: false,
         element: "",
         ...colors,
@@ -227,8 +229,8 @@ export function normalizeTheme(theme) {
 }
 
 // chosenLook returns what somebody chose on their own and stays when the design or the colors change.
-export const chosenLook = ({transition, pictures = "design", logo = "design", creatureMoves = "hop", creatureEnter = "below"}) =>
-    ({transition, pictures, logo, creatureMoves, creatureEnter});
+export const chosenLook = ({transition, pictures = "design", logo = "design", creatureMoves = "hop", creatureEnter = "below", intro = "normal"}) =>
+    ({transition, pictures, logo, creatureMoves, creatureEnter, intro});
 
 // lookFor returns what stays when another design is picked. The transition only does when it was somebody's choice.
 export function lookFor(design, theme) {

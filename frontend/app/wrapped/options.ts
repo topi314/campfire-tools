@@ -1,6 +1,7 @@
 // Options of the selects in the Wrapped editor.
 
 import type { SelectItem } from "@nuxt/ui";
+import { ELEMENTS } from "./engine/designs/palettes.js";
 import { isMix, TRANSITION_CHOICES } from "./engine/transitions.js";
 
 // DEFAULT stands for "no own choice" in selects, which can't have an empty value.
@@ -29,6 +30,9 @@ export const CREATURE_ENTER = [
   { value: "above", label: "Falling from above" },
   { value: "mix", label: "A different way on every slide" },
 ];
+
+// INTRO_ELEMENTS are the elements the first slide of the evolutions designs can have.
+export const INTRO_ELEMENTS = Object.entries(ELEMENTS).map(([value, e]) => ({ value, label: e.label }));
 
 export const LOGO = [
   { value: "design", label: "Matching the design" },

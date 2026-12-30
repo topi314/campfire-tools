@@ -210,7 +210,7 @@ export const DEFAULT_DESIGN = "glow";
 export function swatchColors(design, theme) {
     const colors = theme.design === design ? theme : Object.values(DESIGN_INFO[design].presets)[0];
     if (colors.element === "all") {
-        return Object.values(ELEMENTS).map((e, i) => (i === 0 && colors.background) || e.background);
+        return Object.values(ELEMENTS).map((e) => e.background);
     }
     return [colors.background, colors.panel, colors.blobA, colors.highlight];
 }

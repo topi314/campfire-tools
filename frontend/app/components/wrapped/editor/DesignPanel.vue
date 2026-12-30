@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // DesignPanel changes the look of the video: design, colors, font, transitions and timing.
 import { useEditor } from "~/wrapped/editor";
-import { CREATURE_ENTER, CREATURE_MOVES, LOGO, PICTURES, transitionItems } from "~/wrapped/options";
+import { CREATURE_ENTER, CREATURE_MOVES, INTRO_ELEMENTS, LOGO, PICTURES, transitionItems } from "~/wrapped/options";
 import { DESIGN_INFO, swatchColors } from "~/wrapped/engine/designs/palettes.js";
 import { COLOR_KEYS, FONTS, TOGGLE_KEYS } from "~/wrapped/engine/themes.js";
 
@@ -80,6 +80,9 @@ function setClubName(value: string) {
       <UFormField v-if="!info.fixedFont" label="Font">
         <USelect :model-value="theme.font" :items="fontItems" class="w-full" @update:model-value="(v) => editor.setTheme('font', String(v))" />
       </UFormField>
+      <UFormField v-if="theme.element === 'all'" label="First slide">
+        <USelect :model-value="theme.intro" :items="INTRO_ELEMENTS" class="w-full" @update:model-value="(v) => editor.setTheme('intro', String(v))" />
+      </UFormField>
       <template v-if="theme.design === 'creatures'">
         <UFormField label="Creatures on the slides">
           <USelect :model-value="theme.creatureMoves" :items="CREATURE_MOVES" class="w-full" @update:model-value="(v) => editor.setTheme('creatureMoves', String(v))" />
@@ -135,12 +138,6 @@ function setClubName(value: string) {
       <div class="grid grid-cols-2 gap-2">
         <WrappedEditorColorButton v-for="[k, label] in COLOR_KEYS" :key="k" :color-key="k" :label="label" />
       </div>
-    </section>
-
-    <section v-else class="flex flex-col gap-2">
-      <h3 class="text-sm font-medium">Colors</h3>
-      <p class="text-xs text-muted">The other slides keep the colors of their element.</p>
-      <WrappedEditorColorButton color-key="background" label="Background of the first slide" />
     </section>
 
     <section v-if="toggles.length" class="flex flex-col gap-2">

@@ -149,6 +149,7 @@ export interface WrappedTheme {
   logo: string;
   creatureMoves: string;
   creatureEnter: string;
+  intro: string;
   mono: boolean;
   element: string;
   // The colors, see COLOR_KEYS in themes.js.

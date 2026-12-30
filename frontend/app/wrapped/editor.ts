@@ -803,6 +803,9 @@ export function createEditor(initial: WrappedData) {
         seek(index);
       }
     }
+    if (k === "intro") {
+      seek(0);
+    }
     if (k === "transition") {
       showNextTransition();
     }
