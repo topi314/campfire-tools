@@ -15,7 +15,7 @@
 //   still                 the background never moves, so it is only painted once per slide
 //   pictures()            pictures of its own, which have to be loaded before an export
 //   transitionTime        seconds, transitionLead: seconds the new slide's content waits for it
-//   themeFor(theme, i, s) colors for one slide
+//   themeFor(theme, i, s, slides) colors for one slide
 //   background(r, ctx, i, lt), underlay(...), overlay(...), post(...)
 //   scene(r, ctx, i, lt)  for designs with a thing in front of a background, instead of background: what is behind
 //   object(...)           that thing without its content, if it isn't all in underlay. Most transitions only move
@@ -371,7 +371,7 @@ export class Renderer {
     }
 
     useTheme(index) {
-        this.theme = this.design.themeFor ? this.design.themeFor(this.baseTheme, index, this.slides[index]) : this.baseTheme;
+        this.theme = this.design.themeFor ? this.design.themeFor(this.baseTheme, index, this.slides[index], this.slides) : this.baseTheme;
     }
 
     drawSlide(ctx, index, lt) {

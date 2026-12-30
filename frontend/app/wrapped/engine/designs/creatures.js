@@ -69,11 +69,11 @@ function spotOf(r, index) {
 // earlierOf returns what a creature was before it evolved: the one of the last slide. When all slides have the same one
 // it was an Eevee, which has nothing before it. On the first slide nothing evolves.
 function earlierOf(r, index) {
-    const {element = "normal"} = r.design.themeFor(r.baseTheme, index, r.slides[index]);
+    const {element = "normal"} = r.design.themeFor(r.baseTheme, index, r.slides[index], r.slides);
     if (index === 0) {
         return element;
     }
-    const {element: last = "normal"} = r.design.themeFor(r.baseTheme, index - 1, r.slides[index - 1]);
+    const {element: last = "normal"} = r.design.themeFor(r.baseTheme, index - 1, r.slides[index - 1], r.slides);
     return last === element ? "normal" : last;
 }
 
@@ -304,9 +304,14 @@ export default {
 
     pictures: () => ALL.map(urlOf),
 
-    // The fireworks go off in the night, whatever creature the other slides have.
-    themeFor(theme, index, slide) {
-        return slide?.kind === "fireworks" ? {...theme, ...NIGHT} : evolutions.themeFor(theme, index);
+    // The fireworks go off in the night, whatever creature the other slides have. Only slides with a creature of their
+    // own take a turn, so none is left out. The others have the colors of the creature that comes next.
+    themeFor(theme, index, slide, slides = []) {
+        if (slide?.kind === "fireworks") {
+            return {...theme, ...NIGHT};
+        }
+        const turns = index === 0 ? 0 : 1 + slides.slice(1, index).filter((s) => !alone(s)).length;
+        return evolutions.themeFor(theme, slides.length ? turns : index);
     },
 
     background(r, ctx, index, lt) {

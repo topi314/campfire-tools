@@ -361,15 +361,16 @@ export default {
     transitionTime: 1.1,
     transitionLead: 0.55,
 
-    // The intro has the chosen element, normal at first, after that the elements take turns. The chosen one gives its
-    // turn to normal, so none comes twice. A single element keeps its (editable) colors.
+    // The intro has the chosen element, normal at first, after that the elements take turns. When the intro is the
+    // first of them, the turns start with the second, so it doesn't come twice in a row. A single element keeps its
+    // (editable) colors.
     themeFor(theme, index) {
         if (theme.element !== "all") {
             return theme;
         }
         const intro = ELEMENTS[theme.intro] ? theme.intro : "normal";
-        const next = ORDER[(index - 1) % ORDER.length];
-        const element = index === 0 ? intro : next === intro ? "normal" : next;
+        const skip = intro === ORDER[0] ? 1 : 0;
+        const element = index === 0 ? intro : ORDER[(index - 1 + skip) % ORDER.length];
         const {label, ...colors} = ELEMENTS[element];
         return {...theme, ...colors, element};
     },
