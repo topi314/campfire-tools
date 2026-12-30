@@ -188,6 +188,7 @@ export interface WrappedProject {
   hidden: Record<string, Record<string, boolean> | undefined>;
   farewell: string;
   transitions: Record<string, string>;
+  elements: Record<string, string>;
   member: {
     ids: string[];
     places: Record<string, number>;

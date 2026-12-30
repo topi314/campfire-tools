@@ -465,6 +465,7 @@ export function createEditor(initial: WrappedData) {
       delete p.custom[entry.id];
       delete p.headerPhotos[entry.id];
       delete p.transitions[entry.id];
+      delete p.elements[entry.id];
       delete p.enabled[entry.id];
     });
     await removePhotos(removed);

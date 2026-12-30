@@ -69,6 +69,8 @@ export function defaultProject() {
         farewell: "",
         // Transitions into single slides, by slide id. Without one the slide uses the video's transition.
         transitions: {},
+        // Elements of single slides in the evolutions designs, by slide id. Without one the slide takes its turn.
+        elements: {},
         // Members of the year: the picked trainers with the winner first, a personal message and the stats to leave out.
         // reveal is "spotlight" for the show with the lights, or "design" for the way of each design.
         member: {ids: [], places: {}, message: "", hidden: {}, reveal: "spotlight"},
@@ -99,6 +101,7 @@ export function normalizeProject(project) {
     p.titles = Object.fromEntries(Object.entries(p.titles || {}).filter(([, title]) => typeof title === "string" && title.trim())
         .map(([id, title]) => [id, title.slice(0, MAX_TITLE)]));
     p.hidden = {...(p.hidden || {})};
+    p.elements = Object.fromEntries(Object.entries(p.elements || {}).filter(([, element]) => element && typeof element === "string"));
     p.backgrounds = Object.fromEntries(Object.entries(p.backgrounds || {}).filter(([, id]) => id && typeof id === "string"));
     p.farewell = typeof p.farewell === "string" ? p.farewell.slice(0, MAX_FAREWELL) : "";
     // Members picked before there was the show keep the way of the design.

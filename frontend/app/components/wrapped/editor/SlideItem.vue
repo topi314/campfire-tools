@@ -3,7 +3,8 @@
 import type { WrappedCatalogEntry } from "~/types/wrapped";
 import { useEditor } from "~/wrapped/editor";
 import { slideHelp } from "~/wrapped/help";
-import { DEFAULT, slideTransitionItems } from "~/wrapped/options";
+import { DEFAULT, INTRO_ELEMENTS, slideTransitionItems } from "~/wrapped/options";
+import { DESIGN_INFO } from "~/wrapped/engine/designs/palettes.js";
 import { statChoices } from "~/wrapped/engine/slides.js";
 import { MAX_FAREWELL, MAX_TITLE, TOP_COUNTS } from "~/wrapped/engine/store.js";
 
@@ -33,7 +34,9 @@ const editable = computed(() => first.value >= 0 && !props.entry.custom);
 const slide = computed(() => slides.value.findLast((s) => s.id === id.value));
 const choices = computed(() => statChoices(id.value, data.value));
 const canPhoto = computed(() => props.entry.available && props.entry.kind !== "photo");
-const hasSettings = computed(() => editable.value || canPhoto.value || props.entry.custom || first.value > 0 || id.value === "fireworks");
+const hasSettings = computed(
+  () => editable.value || canPhoto.value || props.entry.custom || first.value > 0 || id.value === "fireworks" || (hasElements.value && first.value >= 0),
+);
 const current = computed(() => currentID.value === id.value);
 
 const headerPhoto = computed(() => project.value.headerPhotos[id.value]);
@@ -47,6 +50,12 @@ watchEffect(() => {
 });
 
 const transitionItems = computed(() => slideTransitionItems(editor.defaultTransitionLabel(first.value)));
+// The evolutions designs let every slide have an element of its own.
+const hasElements = computed(() => !!DESIGN_INFO[project.value.theme.design]?.elements);
+const elementItems = computed(() => [
+  { value: DEFAULT, label: project.value.theme.element === "all" ? "Taking turns" : "Like the other slides" },
+  ...INTRO_ELEMENTS,
+]);
 const topCountItems = TOP_COUNTS.map((n) => ({ value: n, label: `Top ${n}` }));
 
 const shownStats = computed(() => choices.value.filter(([k]) => !project.value.hidden[id.value]?.[k]));
@@ -95,6 +104,17 @@ function setTransition(value: string) {
     }
   });
   editor.showTransition(first.value);
+}
+
+function setElement(value: string) {
+  editor.update((p) => {
+    if (value && value !== DEFAULT) {
+      p.elements[id.value] = value;
+    } else {
+      delete p.elements[id.value];
+    }
+  });
+  show();
 }
 
 function onDragStart(e: DragEvent) {
@@ -229,6 +249,10 @@ function onDrop(e: DragEvent) {
 
       <UFormField v-if="id === 'topTrainers' && entry.available" label="How many trainers" hint="Ten per slide" size="sm">
         <USelect :model-value="project.topCount" :items="topCountItems" class="w-full" @update:model-value="(v) => editor.update((p) => (p.topCount = Number(v)))" />
+      </UFormField>
+
+      <UFormField v-if="hasElements && first >= 0" label="Eeveelution" size="sm">
+        <USelect :model-value="project.elements[id] || DEFAULT" :items="elementItems" class="w-full" @update:model-value="(v) => setElement(String(v))" />
       </UFormField>
 
       <UFormField v-if="first > 0" label="Transition into this slide" size="sm">

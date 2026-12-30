@@ -5,6 +5,7 @@ export interface DesignInfo {
   font: string;
   fixedFont?: boolean;
   transition?: string;
+  elements?: boolean;
   presets: Record<string, Record<string, string> & { label: string }>;
   toggles: string[];
 }

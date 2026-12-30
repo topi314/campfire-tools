@@ -3,7 +3,7 @@
 import {staticURL} from "../config.js";
 import {alpha} from "../themes.js";
 import {clamp01, easeInOut, easeOut, easeOutBack, H, lerp, makeCanvas, rand, star, titleCase, W} from "../draw.js";
-import evolutions, {card, portrait} from "./evolutions.js";
+import evolutions, {card, elementTheme, portrait} from "./evolutions.js";
 import {ELEMENTS} from "./palettes.js";
 
 export const ARTIST = "tatsu.the.cat";
@@ -304,14 +304,13 @@ export default {
 
     pictures: () => ALL.map(urlOf),
 
-    // The fireworks go off in the night, whatever creature the other slides have. Only slides with a creature of their
-    // own take a turn, so none is left out. The others have the colors of the creature that comes next.
-    themeFor(theme, index, slide, slides = []) {
-        if (slide?.kind === "fireworks") {
+    // The fireworks go off in the night, whatever creature the other slides have, unless they have one of their own.
+    // Only slides that show a creature of the turns take one, so none is left out.
+    themeFor(theme, index, slide, slides) {
+        if (slide?.kind === "fireworks" && !ELEMENTS[slide.element]) {
             return {...theme, ...NIGHT};
         }
-        const turns = index === 0 ? 0 : 1 + slides.slice(1, index).filter((s) => !alone(s)).length;
-        return evolutions.themeFor(theme, slides.length ? turns : index);
+        return elementTheme(theme, index, slides, (s) => !alone(s) && !s.element);
     },
 
     background(r, ctx, index, lt) {

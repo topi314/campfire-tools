@@ -349,6 +349,27 @@ export function portrait(r, ctx, ref, x, y, radius) {
     ctx.stroke();
 }
 
+// elementTheme returns the colors of a slide. A slide can have an element of its own. Otherwise the intro has the
+// chosen element, normal at first, after that all take turns, normal first. When the intro is normal, the turns start
+// with the next one, so it doesn't come twice in a row. Only slides for which takesTurn is true take one, the others
+// have the element of the next turn, so none is left out. A single element keeps its (editable) colors.
+export function elementTheme(theme, index, slides = [], takesTurn = () => true) {
+    const own = slides[index]?.element;
+    if (ELEMENTS[own]) {
+        const {label, ...colors} = ELEMENTS[own];
+        return {...theme, ...colors, element: own};
+    }
+    if (theme.element !== "all") {
+        return theme;
+    }
+    const intro = ELEMENTS[theme.intro] ? theme.intro : "normal";
+    const skip = intro === TURNS[0] ? 1 : 0;
+    const turns = slides.length ? slides.slice(1, index).filter(takesTurn).length : index - 1;
+    const element = index === 0 ? intro : TURNS[(turns + skip) % TURNS.length];
+    const {label, ...colors} = ELEMENTS[element];
+    return {...theme, ...colors, element};
+}
+
 export default {
     pad: 68,
     sign: true,
@@ -363,18 +384,8 @@ export default {
     transitionTime: 1.1,
     transitionLead: 0.55,
 
-    // The intro has the chosen element, normal at first, after that all take turns, normal first. When the intro is
-    // normal, the turns start with the next one, so it doesn't come twice in a row. A single element keeps its
-    // (editable) colors.
-    themeFor(theme, index) {
-        if (theme.element !== "all") {
-            return theme;
-        }
-        const intro = ELEMENTS[theme.intro] ? theme.intro : "normal";
-        const skip = intro === TURNS[0] ? 1 : 0;
-        const element = index === 0 ? intro : TURNS[(index - 1 + skip) % TURNS.length];
-        const {label, ...colors} = ELEMENTS[element];
-        return {...theme, ...colors, element};
+    themeFor(theme, index, slide, slides) {
+        return elementTheme(theme, index, slides, (s) => !s.element);
     },
 
     background(r, ctx, index, lt) {

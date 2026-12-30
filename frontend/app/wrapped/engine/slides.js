@@ -279,7 +279,7 @@ export function buildSlides(data, project) {
             continue;
         }
         const photo = project.headerPhotos[entry.id] || null;
-        const base = {id: entry.id, photo, transition: project.transitions[entry.id] || ""};
+        const base = {id: entry.id, photo, transition: project.transitions[entry.id] || "", element: project.elements?.[entry.id] || ""};
         if (entry.custom) {
             slides.push({...base, ...customSlide(project.custom[entry.id])});
             continue;
@@ -449,6 +449,7 @@ export function buildSlides(data, project) {
                         name: m.displayName,
                         avatar: (!place && photo) || m.avatarURL,
                         transition: base.transition,
+                        element: base.element,
                         stage,
                         stats: statsOf(m),
                     }));
@@ -470,7 +471,7 @@ export function buildSlides(data, project) {
                 slides.push(
                     {
                         id: entry.id, kind: "teaser", title: t("memberOfYear"), before: t("andThe"), after: t("is"), sentence: t("memberIs"),
-                        transition: base.transition, stage, stats,
+                        transition: base.transition, element: base.element, stage, stats,
                     },
                     {
                         ...base,
