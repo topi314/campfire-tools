@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"math"
 	"sync"
+	"time"
 
 	"github.com/sams96/rgeo"
 )
@@ -15,24 +16,44 @@ type Country struct {
 	Name string
 }
 
+// keepLoaded is how long the borders stay in memory after the last lookup. They take about 30 MB and a second or
+// two to load, and are only needed when clubs are new or moved.
+const keepLoaded = 5 * time.Minute
+
 var (
-	loadOnce sync.Once
-	geocoder *rgeo.Rgeo
+	geocoderMu   sync.Mutex
+	geocoder     *rgeo.Rgeo
+	releaseTimer *time.Timer
 
 	cacheMu sync.RWMutex
 	cache   = map[[2]float64]Country{}
 )
 
-// Load reads the borders, which takes a second or two. Call it at start so the first lookup doesn't wait for it.
-func Load() {
-	loadOnce.Do(func() {
+// borders loads the borders if they aren't loaded, and keeps them for keepLoaded from now. nil when they can't load.
+func borders() *rgeo.Rgeo {
+	geocoderMu.Lock()
+	defer geocoderMu.Unlock()
+	if geocoder == nil {
 		r, err := rgeo.New(rgeo.Countries10)
 		if err != nil {
 			slog.Error("Failed to load country borders", slog.Any("err", err))
-			return
+			return nil
 		}
 		geocoder = r
-	})
+	}
+	if releaseTimer == nil {
+		releaseTimer = time.AfterFunc(keepLoaded, releaseBorders)
+	} else {
+		releaseTimer.Reset(keepLoaded)
+	}
+	return geocoder
+}
+
+func releaseBorders() {
+	geocoderMu.Lock()
+	defer geocoderMu.Unlock()
+	geocoder = nil
+	releaseTimer = nil
 }
 
 // fixedCodes are countries Natural Earth has no plain ISO code for.
@@ -66,12 +87,12 @@ func CountryAt(lat float64, lng float64) (Country, bool) {
 }
 
 func lookup(lat float64, lng float64) Country {
-	Load()
-	if geocoder == nil {
+	r := borders()
+	if r == nil {
 		return Country{}
 	}
 
-	if country, ok := countryOf(lat, lng); ok {
+	if country, ok := countryOf(r, lat, lng); ok {
 		return country
 	}
 	// Longitude degrees get shorter towards the poles, so they are stretched to keep the probes round.
@@ -79,7 +100,7 @@ func lookup(lat float64, lng float64) Country {
 	for _, step := range probeSteps {
 		for i := range 8 {
 			angle := float64(i) * math.Pi / 4
-			if country, ok := countryOf(lat+step*math.Sin(angle), lng+step*math.Cos(angle)*stretch); ok {
+			if country, ok := countryOf(r, lat+step*math.Sin(angle), lng+step*math.Cos(angle)*stretch); ok {
 				return country
 			}
 		}
@@ -87,8 +108,8 @@ func lookup(lat float64, lng float64) Country {
 	return Country{}
 }
 
-func countryOf(lat float64, lng float64) (Country, bool) {
-	loc, err := geocoder.ReverseGeocode([]float64{lng, lat})
+func countryOf(r *rgeo.Rgeo, lat float64, lng float64) (Country, bool) {
+	loc, err := r.ReverseGeocode([]float64{lng, lat})
 	if err != nil {
 		return Country{}, false
 	}

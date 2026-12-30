@@ -76,7 +76,7 @@ func (q *Queries) GetAcceptedClubEventsByMember(ctx context.Context, arg GetAcce
 }
 
 const getAcceptedEventsByMember = `-- name: GetAcceptedEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at, c.club_country
 FROM event_rsvps re
 JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
 JOIN clubs c ON e.event_club_id = c.club_id
@@ -129,6 +129,7 @@ func (q *Queries) GetAcceptedEventsByMember(ctx context.Context, eventRsvpMember
 			&i.Club.LastAutoEventImportedAt,
 			&i.Club.ClubVerificationChannelID,
 			&i.Club.UnavailableAt,
+			&i.Club.Country,
 		); err != nil {
 			return nil, err
 		}
@@ -262,7 +263,7 @@ func (q *Queries) GetCheckedInClubEventsByMember(ctx context.Context, arg GetChe
 }
 
 const getCheckedInEventsByMember = `-- name: GetCheckedInEventsByMember :many
-SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at
+SELECT e.event_id, e.event_name, e.event_details, e.event_address, e.event_location, e.event_creator_id, e.event_cover_photo_url, e.event_time, e.event_end_time, e.event_discord_interested, e.event_created_by_community_ambassador, e.event_campfire_live_event_id, e.event_campfire_live_event_name, e.event_club_id, e.event_imported_at, e.event_finished, e.event_last_auto_imported_at, e.event_category, e.event_unavailable_at, c.club_id, c.club_name, c.club_avatar_url, c.club_creator_id, c.club_created_by_community_ambassador, c.club_imported_at, c.club_raw_json, c.club_auto_event_import, c.club_last_auto_event_imported_at, c.club_verification_channel_id, c.club_unavailable_at, c.club_country
 FROM event_rsvps re
 JOIN event_summaries e ON e.event_id = re.event_rsvp_event_id
 JOIN clubs c ON e.event_club_id = c.club_id
@@ -315,6 +316,7 @@ func (q *Queries) GetCheckedInEventsByMember(ctx context.Context, eventRsvpMembe
 			&i.Club.LastAutoEventImportedAt,
 			&i.Club.ClubVerificationChannelID,
 			&i.Club.UnavailableAt,
+			&i.Club.Country,
 		); err != nil {
 			return nil, err
 		}

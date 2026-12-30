@@ -106,10 +106,13 @@ type MapConfig struct {
 	// CartoAPIKey goes to the browser, which adds it to the URLs of the CARTO map tiles. Without it the tiles are
 	// watermarked. Get one at https://carto.com/basemaps/apikey.
 	CartoAPIKey string `toml:"carto_api_key"`
+	// EsriAPIKey goes to the browser, which loads the satellite tiles of Esri with it. Esri only allows its tiles
+	// for free with an account. Make one at https://location.arcgis.com and a key with the basemaps privilege.
+	EsriAPIKey string `toml:"esri_api_key"`
 }
 
 func (c MapConfig) String() string {
-	return fmt.Sprintf("\n CartoAPIKey: %s", strings.Repeat("*", len(c.CartoAPIKey)))
+	return fmt.Sprintf("\n CartoAPIKey: %s\n EsriAPIKey: %s", strings.Repeat("*", len(c.CartoAPIKey)), strings.Repeat("*", len(c.EsriAPIKey)))
 }
 
 type LogFormat string

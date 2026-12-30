@@ -8,6 +8,7 @@ package dbsqlc
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 const getAutoImportClubRefs = `-- name: GetAutoImportClubRefs :many
@@ -44,7 +45,7 @@ func (q *Queries) GetAutoImportClubRefs(ctx context.Context) ([]GetAutoImportClu
 }
 
 const getClub = `-- name: GetClub :one
-SELECT clubs.club_id, clubs.club_name, clubs.club_avatar_url, clubs.club_creator_id, clubs.club_created_by_community_ambassador, clubs.club_imported_at, clubs.club_raw_json, clubs.club_auto_event_import, clubs.club_last_auto_event_imported_at, clubs.club_verification_channel_id, clubs.club_unavailable_at, members.member_id, members.member_username, members.member_display_name, members.member_avatar_url, members.member_imported_at, members.member_raw_json
+SELECT clubs.club_id, clubs.club_name, clubs.club_avatar_url, clubs.club_creator_id, clubs.club_created_by_community_ambassador, clubs.club_imported_at, clubs.club_raw_json, clubs.club_auto_event_import, clubs.club_last_auto_event_imported_at, clubs.club_verification_channel_id, clubs.club_unavailable_at, clubs.club_country, members.member_id, members.member_username, members.member_display_name, members.member_avatar_url, members.member_imported_at, members.member_raw_json
 FROM clubs
 JOIN members ON clubs.club_creator_id = members.member_id
 WHERE clubs.club_id = $1
@@ -70,6 +71,7 @@ func (q *Queries) GetClub(ctx context.Context, clubID string) (GetClubRow, error
 		&i.Club.LastAutoEventImportedAt,
 		&i.Club.ClubVerificationChannelID,
 		&i.Club.UnavailableAt,
+		&i.Club.Country,
 		&i.Member.ID,
 		&i.Member.Username,
 		&i.Member.DisplayName,
@@ -115,6 +117,39 @@ func (q *Queries) GetClubEventCreators(ctx context.Context, eventClubID string) 
 	return items, nil
 }
 
+const getClubLocations = `-- name: GetClubLocations :many
+SELECT club_id, COALESCE(club_raw_json ->> 'location', '')::text AS location, club_country
+FROM clubs
+WHERE club_id = ANY ($1::varchar[])
+`
+
+type GetClubLocationsRow struct {
+	ID       string
+	Location string
+	Country  *string
+}
+
+// The stored location and country of the given clubs, so the country is only looked up again when the location moved.
+func (q *Queries) GetClubLocations(ctx context.Context, ids []string) ([]GetClubLocationsRow, error) {
+	rows, err := q.db.Query(ctx, getClubLocations, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetClubLocationsRow{}
+	for rows.Next() {
+		var i GetClubLocationsRow
+		if err := rows.Scan(&i.ID, &i.Location, &i.Country); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClubOptions = `-- name: GetClubOptions :many
 SELECT club_id, club_name
 FROM clubs
@@ -149,21 +184,52 @@ func (q *Queries) GetClubOptions(ctx context.Context) ([]GetClubOptionsRow, erro
 }
 
 const getClubs = `-- name: GetClubs :many
-SELECT clubs.club_id, clubs.club_name, clubs.club_avatar_url, clubs.club_creator_id, clubs.club_created_by_community_ambassador, clubs.club_imported_at, clubs.club_raw_json, clubs.club_auto_event_import, clubs.club_last_auto_event_imported_at, clubs.club_verification_channel_id, clubs.club_unavailable_at, (COUNT(events.event_id))::bigint AS events
+SELECT clubs.club_id,
+       clubs.club_name,
+       clubs.club_avatar_url,
+       clubs.club_creator_id,
+       clubs.club_created_by_community_ambassador,
+       clubs.club_imported_at,
+       jsonb_build_object(
+           'address', clubs.club_raw_json -> 'address',
+           'location', clubs.club_raw_json -> 'location',
+           'members', clubs.club_raw_json -> 'members',
+           'badgeGrants', clubs.club_raw_json -> 'badgeGrants',
+           'createdByCommunityAmbassador', clubs.club_raw_json -> 'createdByCommunityAmbassador'
+       )::jsonb                         AS club_raw_json,
+       clubs.club_auto_event_import,
+       clubs.club_last_auto_event_imported_at,
+       clubs.club_verification_channel_id,
+       clubs.club_unavailable_at,
+       clubs.club_country,
+       COALESCE(counts.events, 0)::bigint AS events
 FROM clubs
-LEFT JOIN events ON clubs.club_id = events.event_club_id
-GROUP BY clubs.club_id, clubs.club_name
+LEFT JOIN (SELECT event_club_id, COUNT(*) AS events FROM events GROUP BY event_club_id) counts
+    ON counts.event_club_id = clubs.club_id
 ORDER BY
-    CASE WHEN $1::text = 'events' THEN COUNT(events.event_id) END DESC,
+    CASE WHEN $1::text = 'events' THEN COALESCE(counts.events, 0) END DESC,
     clubs.club_name ASC
 `
 
 type GetClubsRow struct {
-	Club   Club
-	Events int
+	ID                           string
+	Name                         string
+	AvatarURL                    string
+	CreatorID                    string
+	CreatedByCommunityAmbassador bool
+	ImportedAt                   time.Time
+	RawJSON                      json.RawMessage
+	AutoEventImport              bool
+	LastAutoEventImportedAt      time.Time
+	ClubVerificationChannelID    *string
+	UnavailableAt                *time.Time
+	Country                      *string
+	Events                       int
 }
 
 // sort "events" orders by the number of events first, anything else by name.
+// The events are counted per club before the join, which only needs the index on event_club_id instead of reading
+// every event. Of the raw JSON only the parts the list shows are taken, as all of it is most of what is read.
 func (q *Queries) GetClubs(ctx context.Context, sort string) ([]GetClubsRow, error) {
 	rows, err := q.db.Query(ctx, getClubs, sort)
 	if err != nil {
@@ -174,17 +240,18 @@ func (q *Queries) GetClubs(ctx context.Context, sort string) ([]GetClubsRow, err
 	for rows.Next() {
 		var i GetClubsRow
 		if err := rows.Scan(
-			&i.Club.ID,
-			&i.Club.Name,
-			&i.Club.AvatarURL,
-			&i.Club.CreatorID,
-			&i.Club.CreatedByCommunityAmbassador,
-			&i.Club.ImportedAt,
-			&i.Club.RawJSON,
-			&i.Club.AutoEventImport,
-			&i.Club.LastAutoEventImportedAt,
-			&i.Club.ClubVerificationChannelID,
-			&i.Club.UnavailableAt,
+			&i.ID,
+			&i.Name,
+			&i.AvatarURL,
+			&i.CreatorID,
+			&i.CreatedByCommunityAmbassador,
+			&i.ImportedAt,
+			&i.RawJSON,
+			&i.AutoEventImport,
+			&i.LastAutoEventImportedAt,
+			&i.ClubVerificationChannelID,
+			&i.UnavailableAt,
+			&i.Country,
 			&i.Events,
 		); err != nil {
 			return nil, err
@@ -197,8 +264,40 @@ func (q *Queries) GetClubs(ctx context.Context, sort string) ([]GetClubsRow, err
 	return items, nil
 }
 
+const getClubsWithoutCountry = `-- name: GetClubsWithoutCountry :many
+SELECT club_id, club_raw_json
+FROM clubs
+WHERE club_country IS NULL
+`
+
+type GetClubsWithoutCountryRow struct {
+	ID      string
+	RawJSON json.RawMessage
+}
+
+// The clubs whose country wasn't looked up yet, see FillClubCountries.
+func (q *Queries) GetClubsWithoutCountry(ctx context.Context) ([]GetClubsWithoutCountryRow, error) {
+	rows, err := q.db.Query(ctx, getClubsWithoutCountry)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetClubsWithoutCountryRow{}
+	for rows.Next() {
+		var i GetClubsWithoutCountryRow
+		if err := rows.Scan(&i.ID, &i.RawJSON); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getNextClubImport = `-- name: GetNextClubImport :one
-SELECT club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_imported_at, club_raw_json, club_auto_event_import, club_last_auto_event_imported_at, club_verification_channel_id, club_unavailable_at
+SELECT club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_imported_at, club_raw_json, club_auto_event_import, club_last_auto_event_imported_at, club_verification_channel_id, club_unavailable_at, club_country
 FROM clubs
 WHERE club_auto_event_import = TRUE AND club_unavailable_at IS NULL AND (club_last_auto_event_imported_at < now() - INTERVAL '1 hour')
 ORDER BY club_last_auto_event_imported_at
@@ -220,13 +319,14 @@ func (q *Queries) GetNextClubImport(ctx context.Context) (Club, error) {
 		&i.LastAutoEventImportedAt,
 		&i.ClubVerificationChannelID,
 		&i.UnavailableAt,
+		&i.Country,
 	)
 	return i, err
 }
 
 const insertClubIfMissing = `-- name: InsertClubIfMissing :exec
-INSERT INTO clubs (club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_raw_json, club_last_auto_event_imported_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
+INSERT INTO clubs (club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_raw_json, club_country, club_last_auto_event_imported_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT (club_id) DO NOTHING
 `
 
@@ -237,6 +337,7 @@ type InsertClubIfMissingParams struct {
 	CreatorID                    string
 	CreatedByCommunityAmbassador bool
 	RawJSON                      json.RawMessage
+	Country                      *string
 }
 
 // Stores a club only if it isn't stored yet. Unlike UpsertClub it leaves an existing club (and its auto import
@@ -249,6 +350,7 @@ func (q *Queries) InsertClubIfMissing(ctx context.Context, arg InsertClubIfMissi
 		arg.CreatorID,
 		arg.CreatedByCommunityAmbassador,
 		arg.RawJSON,
+		arg.Country,
 	)
 	return err
 }
@@ -280,6 +382,20 @@ func (q *Queries) UpdateClub(ctx context.Context, arg UpdateClubParams) error {
 	return err
 }
 
+const updateClubCountry = `-- name: UpdateClubCountry :exec
+UPDATE clubs SET club_country = $1 WHERE club_id = $2
+`
+
+type UpdateClubCountryParams struct {
+	Country *string
+	ID      string
+}
+
+func (q *Queries) UpdateClubCountry(ctx context.Context, arg UpdateClubCountryParams) error {
+	_, err := q.db.Exec(ctx, updateClubCountry, arg.Country, arg.ID)
+	return err
+}
+
 const updateClubLastAutoEventImported = `-- name: UpdateClubLastAutoEventImported :exec
 UPDATE clubs
 SET club_last_auto_event_imported_at = now()
@@ -292,10 +408,11 @@ func (q *Queries) UpdateClubLastAutoEventImported(ctx context.Context, clubID st
 }
 
 const upsertClub = `-- name: UpsertClub :exec
-INSERT INTO clubs (club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_raw_json, club_last_auto_event_imported_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
+INSERT INTO clubs (club_id, club_name, club_avatar_url, club_creator_id, club_created_by_community_ambassador, club_raw_json, club_country, club_last_auto_event_imported_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 ON CONFLICT (club_id) DO UPDATE SET
     club_name = EXCLUDED.club_name,
+    club_country = EXCLUDED.club_country,
     club_avatar_url = EXCLUDED.club_avatar_url,
     club_creator_id = EXCLUDED.club_creator_id,
     club_created_by_community_ambassador = EXCLUDED.club_created_by_community_ambassador,
@@ -312,6 +429,7 @@ type UpsertClubParams struct {
 	CreatorID                    string
 	CreatedByCommunityAmbassador bool
 	RawJSON                      json.RawMessage
+	Country                      *string
 }
 
 func (q *Queries) UpsertClub(ctx context.Context, arg UpsertClubParams) error {
@@ -322,6 +440,7 @@ func (q *Queries) UpsertClub(ctx context.Context, arg UpsertClubParams) error {
 		arg.CreatorID,
 		arg.CreatedByCommunityAmbassador,
 		arg.RawJSON,
+		arg.Country,
 	)
 	return err
 }

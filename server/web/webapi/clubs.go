@@ -26,7 +26,7 @@ func (h *handler) userClubs(ctx context.Context, userID string, sort string) ([]
 	trackerClubs := make([]ClubWithEvents, 0, len(clubs))
 	for _, club := range pinnedClubs {
 		i := slices.IndexFunc(clubs, func(c dbsqlc.GetClubsRow) bool {
-			return c.Club.ID == club
+			return c.ID == club
 		})
 		if i == -1 {
 			continue

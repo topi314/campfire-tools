@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/topi314/campfire-tools/internal/geo"
 	"github.com/topi314/campfire-tools/server"
 	"github.com/topi314/campfire-tools/server/campfire"
 	"github.com/topi314/campfire-tools/server/database"
@@ -30,6 +29,9 @@ func NewClub(club database.Club, creator database.Member) Club {
 		UnavailableAt:                club.UnavailableAt,
 		ImportedAt:                   club.ImportedAt,
 	}
+	if club.Country != nil {
+		c.Country = *club.Country
+	}
 
 	if len(club.RawJSON) > 0 {
 		var raw campfire.Club
@@ -40,9 +42,6 @@ func NewClub(club database.Club, creator database.Member) Club {
 			c.MapURL = EventMapURL(raw.Location, raw.Address)
 			if lat, lng, ok := campfire.ParseLocation(raw.Location); ok {
 				c.Lat, c.Lng = &lat, &lng
-				if country, ok := geo.CountryAt(lat, lng); ok {
-					c.Country, c.CountryName = country.Code, country.Name
-				}
 			}
 		}
 	}
@@ -67,14 +66,27 @@ type Club struct {
 	Lat           *float64   `json:"lat"`
 	Lng           *float64   `json:"lng"`
 	// Country is the ISO 3166-1 alpha-2 code of the country at the club's location, empty when it has none.
-	Country     string `json:"country"`
-	CountryName string `json:"countryName"`
-	Members     int    `json:"members"`
+	Country string `json:"country"`
+	Members int    `json:"members"`
 }
 
+// NewClubWithEvents builds a club of the list. Its raw JSON only has the parts the list shows, see GetClubs.
 func NewClubWithEvents(club dbsqlc.GetClubsRow) ClubWithEvents {
 	return ClubWithEvents{
-		Club:   NewClub(club.Club, database.Member{}),
+		Club: NewClub(database.Club{
+			ID:                           club.ID,
+			Name:                         club.Name,
+			AvatarURL:                    club.AvatarURL,
+			CreatorID:                    club.CreatorID,
+			CreatedByCommunityAmbassador: club.CreatedByCommunityAmbassador,
+			ImportedAt:                   club.ImportedAt,
+			RawJSON:                      club.RawJSON,
+			AutoEventImport:              club.AutoEventImport,
+			LastAutoEventImportedAt:      club.LastAutoEventImportedAt,
+			ClubVerificationChannelID:    club.ClubVerificationChannelID,
+			UnavailableAt:                club.UnavailableAt,
+			Country:                      club.Country,
+		}, database.Member{}),
 		Events: club.Events,
 	}
 }

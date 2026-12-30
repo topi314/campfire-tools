@@ -41,17 +41,22 @@ interface TileLayerOptions {
   subdomains: string;
 }
 
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
-
-// Satellite is Esri's imagery with its borders and place names on top, but not its roads, which hide the imagery.
-const SATELLITE_LAYERS: TileLayerOptions[] = [
-  `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
-  `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`,
-].map((url, i) => ({ url, attribution: i ? "" : "&copy; Esri, Maxar, Earthstar Geographics", subdomains: "abc" }));
+// Satellite is Esri's imagery with its borders and place names on top, but not its roads, which hide the imagery. With
+// the key of the server the tiles come from Esri's service for accounts, which takes it as a token.
+function satelliteLayers(): TileLayerOptions[] {
+  const key = me.value?.esriApiKey?.trim();
+  const base = key ? "https://ibasemaps-api.arcgis.com/arcgis/rest/services" : "https://server.arcgisonline.com/ArcGIS/rest/services";
+  const token = key ? `?token=${encodeURIComponent(key)}` : "";
+  return ["World_Imagery", "Reference/World_Boundaries_and_Places"].map((service, i) => ({
+    url: `${base}/${service}/MapServer/tile/{z}/{y}/{x}${token}`,
+    attribution: i ? "" : "&copy; Esri, Maxar, Earthstar Geographics",
+    subdomains: "abc",
+  }));
+}
 
 // The map is CARTO's Positron and Dark Matter. CARTO watermarks its tiles without the key of the server.
 function tileLayers(): TileLayerOptions[] {
-  if (baseMap.value === "satellite") return SATELLITE_LAYERS;
+  if (baseMap.value === "satellite") return satelliteLayers();
   const key = me.value?.cartoApiKey?.trim();
   const style = colorMode.value === "dark" ? "dark_all" : "light_all";
   return [
@@ -125,11 +130,30 @@ function fitClubs(animate: boolean) {
   else map.setView([30, 0], 2, { animate });
 }
 
-function showClubs() {
+// The pins by club. A club of the same list keeps its pin through filtering, so a change of the filters only adds and
+// removes the pins that differ, instead of building all of them again.
+const pins = new WeakMap<ClubListItem, Leaflet.Marker>();
+const pinOf = (club: ClubListItem) => {
+  let pin = pins.get(club);
+  if (!pin) {
+    pin = marker(club);
+    pins.set(club, pin);
+  }
+  return pin;
+};
+let shown = new Set<Leaflet.Marker>();
+
+// showClubs puts the pins of the located clubs on the map, and moves it to them when they changed.
+function showClubs(fit: boolean) {
   if (!map || !cluster) return;
-  cluster.clearLayers();
-  cluster.addLayers(located.value.map(marker));
-  fitClubs(true);
+  const next = new Set(located.value.map(pinOf));
+  const removed = [...shown].filter((pin) => !next.has(pin));
+  const added = [...next].filter((pin) => !shown.has(pin));
+  shown = next;
+  if (!removed.length && !added.length) return;
+  cluster.removeLayers(removed);
+  cluster.addLayers(added);
+  if (fit) fitClubs(true);
 }
 
 onMounted(async () => {
@@ -158,7 +182,7 @@ onMounted(async () => {
     },
   });
   map.addLayer(cluster);
-  cluster.addLayers(located.value.map(marker));
+  showClubs(false);
 });
 
 // The map fills the space left by the filters, which changes with them and the screen.
@@ -169,8 +193,9 @@ onBeforeUnmount(() => {
   map = undefined;
 });
 
-watch(located, showClubs);
-watch([baseMap, () => colorMode.value, () => me.value?.cartoApiKey], showTiles);
+// While someone types in the search, the map waits for a pause instead of moving with every letter.
+watchDebounced(located, () => showClubs(true), { debounce: 250 });
+watch([baseMap, () => colorMode.value, () => me.value?.cartoApiKey, () => me.value?.esriApiKey], showTiles);
 </script>
 
 <template>

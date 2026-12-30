@@ -29,8 +29,9 @@ type currentUser struct {
 	User     *userView    `json:"user"`
 	Admin    bool         `json:"admin"`
 	Settings userSettings `json:"settings"`
-	// CartoAPIKey is added to the URLs of the map tiles, see config.MapConfig.
+	// CartoAPIKey and EsriAPIKey are added to the URLs of the map tiles, see config.MapConfig.
 	CartoAPIKey string `json:"cartoApiKey"`
+	EsriAPIKey  string `json:"esriApiKey"`
 }
 
 func newUserView(user database.DiscordUser) userView {
@@ -72,6 +73,7 @@ func (h *handler) getMe(w http.ResponseWriter, r *http.Request) {
 		Admin:       session.Admin,
 		Settings:    newUserSettings(settings),
 		CartoAPIKey: h.Cfg.Map.CartoAPIKey,
+		EsriAPIKey:  h.Cfg.Map.EsriAPIKey,
 	})
 }
 

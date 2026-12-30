@@ -97,13 +97,13 @@ export function countryFlag(code: string): string {
 
 let regionNames: Intl.DisplayNames | undefined;
 
-// countryName is the name of a club's country in the user's language, or the English one when Intl doesn't know the code.
-export function countryName(club: { country: string; countryName: string }): string {
+// countryName is the name of a club's country in the user's language, or its code when Intl doesn't know it.
+export function countryName(club: { country: string }): string {
   if (!club.country) return "";
   try {
     regionNames ??= new Intl.DisplayNames(undefined, { type: "region" });
-    return regionNames.of(club.country) || club.countryName;
+    return regionNames.of(club.country) || club.country;
   } catch {
-    return club.countryName;
+    return club.country;
   }
 }

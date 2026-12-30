@@ -25,3 +25,20 @@ func TestCountryAt(t *testing.T) {
 		})
 	}
 }
+
+func TestBordersReleased(t *testing.T) {
+	if borders() == nil {
+		t.Fatal("borders didn't load")
+	}
+	releaseBorders()
+	geocoderMu.Lock()
+	released := geocoder == nil
+	geocoderMu.Unlock()
+	if !released {
+		t.Fatal("borders weren't released")
+	}
+	// They load again on the next lookup.
+	if country, ok := CountryAt(52.52, 13.405); !ok || country.Code != "DE" {
+		t.Fatalf("CountryAt after release = %v, %v", country, ok)
+	}
+}

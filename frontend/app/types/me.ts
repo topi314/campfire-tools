@@ -20,6 +20,8 @@ export interface Me {
   settings: Settings;
   // cartoApiKey is added to the URLs of the map tiles. Empty when the server has none.
   cartoApiKey?: string;
+  // esriApiKey is added to the URLs of the satellite tiles. Empty when the server has none.
+  esriApiKey?: string;
 }
 
 export interface TimeZoneGroup {

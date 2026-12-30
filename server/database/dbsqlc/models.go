@@ -54,6 +54,7 @@ type Club struct {
 	LastAutoEventImportedAt      time.Time
 	ClubVerificationChannelID    *string
 	UnavailableAt                *time.Time
+	Country                      *string
 }
 
 type ClubImportJob struct {

@@ -85,6 +85,7 @@ sql:
           checklist_token: "Token"
           club_auto_event_import: "AutoEventImport"
           club_avatar_url: "AvatarURL"
+          club_country: "Country"
           club_created_by_community_ambassador: "CreatedByCommunityAmbassador"
           club_creator_id: "CreatorID"
           club_id: "ID"
