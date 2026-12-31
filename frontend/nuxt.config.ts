@@ -65,6 +65,8 @@ export default defineNuxtConfig({
     // markercluster adds itself to the global L of Leaflet, which only works with both bundled the same way.
     optimizeDeps: { include: ["leaflet", "leaflet.markercluster"] },
     server: {
+      // The dev server can be shared through these domains to try it on a phone.
+      allowedHosts: [".stupid.topi.lol", ".dev.topi.lol"],
       // `npm run dev` talks to the Go backend for everything that isn't the website.
       proxy: {
         "/api": { target: backend, changeOrigin: false },

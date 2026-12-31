@@ -21,7 +21,7 @@ const { data } = await useAsyncData(`reward-edit-${id.value}`, async () => {
 const reward = ref<Reward>(data.value!.reward);
 useHead({ title: () => `Edit ${reward.value.name}` });
 
-const form = reactive<RewardForm>({ name: reward.value.name, description: reward.value.description, codes: "" });
+const form = reactive<RewardForm>({ name: reward.value.name, description: reward.value.description, expiresAt: reward.value.expiresAt, codes: "" });
 const saving = ref(false);
 const busy = ref(false);
 
@@ -100,6 +100,10 @@ async function remove() {
 
         <UFormField label="Description" hint="Optional">
           <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" />
+        </UFormField>
+
+        <UFormField label="Codes expire" hint="Optional" help="Digital codes stop working after a while. Hand-out sessions skip rewards whose codes expired.">
+          <RewardsExpiryInput v-model="form.expiresAt" />
         </UFormField>
 
         <UFormField label="Add codes" hint="Optional" help="Leave this empty to keep the codes as they are. New codes are added to the ones the reward already has.">

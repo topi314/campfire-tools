@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 import type { ClubSummary } from "~/types/clubs";
 
 const route = useRoute();
+const isDev = import.meta.dev;
 const colorMode = useColorMode();
 const { user, logout } = useAuth();
 const { tools, tracker, more } = useNavigation();
@@ -144,17 +145,30 @@ const userItems = computed<DropdownMenuItem[][]>(() => [
             :ui="{ trailingIcon: 'text-dimmed' }"
           />
         </UDropdownMenu>
-        <UButton
-          v-else
-          :to="loginURL(route.fullPath)"
-          external
-          icon="i-simple-icons-discord"
-          :label="isCollapsed ? undefined : 'Log in with Discord'"
-          color="primary"
-          variant="soft"
-          block
-          :square="isCollapsed"
-        />
+        <div v-else class="flex w-full flex-col gap-2">
+          <UButton
+            :to="loginURL(route.fullPath)"
+            external
+            icon="i-simple-icons-discord"
+            :label="isCollapsed ? undefined : 'Log in with Discord'"
+            color="primary"
+            variant="soft"
+            block
+            :square="isCollapsed"
+          />
+          <!-- Only on the dev server; the backend answers it when built with -tags dev and dev = true. -->
+          <UButton
+            v-if="isDev"
+            :to="`/auth/dev-login?rd=${encodeURIComponent(route.fullPath)}`"
+            external
+            icon="i-lucide-wrench"
+            :label="isCollapsed ? undefined : 'Dev login'"
+            color="neutral"
+            variant="outline"
+            block
+            :square="isCollapsed"
+          />
+        </div>
       </template>
     </UDashboardSidebar>
 

@@ -24,14 +24,15 @@ GROUP BY reward_id
 ORDER BY (reward_archived_at IS NOT NULL), reward_created_at DESC;
 
 -- name: InsertReward :one
-INSERT INTO rewards (reward_name, reward_description, reward_created_by)
-VALUES (sqlc.arg(reward_name), sqlc.arg(reward_description), sqlc.arg(reward_created_by)::text)
+INSERT INTO rewards (reward_name, reward_description, reward_expires_at, reward_created_by)
+VALUES (sqlc.arg(reward_name), sqlc.arg(reward_description), sqlc.narg(reward_expires_at), sqlc.arg(reward_created_by)::text)
 RETURNING reward_id;
 
 -- name: UpdateReward :exec
 UPDATE rewards
 SET reward_name = sqlc.arg(reward_name),
-    reward_description = sqlc.arg(reward_description)
+    reward_description = sqlc.arg(reward_description),
+    reward_expires_at = sqlc.narg(reward_expires_at)
 WHERE reward_id = sqlc.arg(reward_id);
 
 -- SetRewardArchived archives or unarchives a reward the user created or that is shared with them. No row is changed
@@ -61,10 +62,13 @@ INSERT INTO reward_codes (reward_code_code, reward_code_reward_id, reward_code_i
 SELECT unnest(sqlc.arg(codes)::VARCHAR[]), sqlc.arg(reward_id)::bigint, sqlc.arg(imported_by)::text, unnest(sqlc.arg(redeem_codes)::VARCHAR[])
 ON CONFLICT (reward_code_code) DO NOTHING;
 
+-- UpdateRewardCodeRedeemed marks a code as handed out or not. A code that isn't handed out anymore leaves the
+-- hand-out session claim it was in, so the next claim can't take it over while the first person still sees it.
 -- name: UpdateRewardCodeRedeemed :exec
 UPDATE reward_codes
-SET reward_code_redeemed_at = sqlc.narg(reward_code_redeemed_at),
-    reward_code_redeemed_by = sqlc.narg(reward_code_redeemed_by)
+SET reward_code_redeemed_at      = sqlc.narg(reward_code_redeemed_at),
+    reward_code_redeemed_by      = sqlc.narg(reward_code_redeemed_by),
+    reward_code_handout_claim_id = CASE WHEN sqlc.narg(reward_code_redeemed_at)::timestamp IS NULL THEN NULL ELSE reward_code_handout_claim_id END
 WHERE reward_code_id = sqlc.arg(reward_code_id);
 
 -- name: DeleteRewardCode :exec

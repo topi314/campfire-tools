@@ -5,6 +5,7 @@ definePageMeta({ auth: true });
 useHead({ title: "Rewards" });
 
 const route = useRoute();
+const tabs = useRewardsTabs();
 const router = useRouter();
 
 // The switch is kept in the URL, so going back from a reward keeps it.
@@ -23,13 +24,17 @@ const {
   lazy: true,
 });
 
+function expired(reward: Reward): boolean {
+  return !!reward.expiresAt && new Date(reward.expiresAt).getTime() <= Date.now();
+}
+
 function percent(reward: Reward): number {
   return reward.totalCodes ? Math.round((reward.redeemedCodes / reward.totalCodes) * 100) : 0;
 }
 </script>
 
 <template>
-  <AppPage title="Rewards" icon="i-lucide-gift">
+  <AppPage title="Rewards" icon="i-lucide-gift" :tabs="tabs">
     <template #actions>
       <USwitch v-model="showArchived" label="Show archived" size="sm" />
       <UButton to="/rewards/new" icon="i-lucide-plus" label="New reward" />
@@ -63,7 +68,25 @@ function percent(reward: Reward): number {
             <NuxtLink :to="`/rewards/${reward.id}`" class="font-semibold hover:underline underline-offset-2 break-words">{{ reward.name }}</NuxtLink>
             <p v-if="reward.description" class="mt-1 text-sm text-muted line-clamp-2">{{ reward.description }}</p>
           </div>
-          <UBadge v-if="reward.archived" label="Archived" color="neutral" variant="subtle" icon="i-lucide-archive" class="shrink-0" />
+          <div class="flex shrink-0 items-start gap-1">
+            <div class="flex flex-col items-end gap-1">
+              <UBadge v-if="reward.archived" label="Archived" color="neutral" variant="subtle" icon="i-lucide-archive" />
+              <UBadge v-if="expired(reward)" label="Expired" color="error" variant="subtle" icon="i-lucide-calendar-x" />
+              <UBadge v-else-if="reward.expiresAt" color="neutral" variant="subtle" icon="i-lucide-calendar-clock">
+                Expires&nbsp;<LocalTime :value="reward.expiresAt" format="precise" />
+              </UBadge>
+            </div>
+            <UButton
+              :to="`/rewards/${reward.id}/edit`"
+              icon="i-lucide-pencil"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              square
+              :aria-label="`Edit ${reward.name}`"
+              class="-me-2 -mt-1"
+            />
+          </div>
         </div>
 
         <div class="mt-auto flex flex-col gap-1.5">

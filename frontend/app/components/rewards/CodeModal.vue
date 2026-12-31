@@ -16,7 +16,7 @@ defineProps<{ code: RewardCode }>();
         </div>
         <div class="flex w-full items-center gap-2">
           <UInput :model-value="code.rewardUrl" readonly class="flex-1" :ui="{ base: 'font-mono text-xs' }" aria-label="Reward link" />
-          <CopyButton :value="code.rewardUrl" label="Copy link" />
+          <CopyButton :value="code.rewardUrl" name="Copy link" />
         </div>
         <p class="text-sm text-muted tabular">
           Link opened {{ code.visitedCount === 1 ? "once" : `${code.visitedCount.toLocaleString()} times` }}

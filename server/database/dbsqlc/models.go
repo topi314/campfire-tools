@@ -128,6 +128,37 @@ type EventSummary struct {
 	UnavailableAt                *time.Time
 }
 
+type HandoutClaim struct {
+	ID          int
+	SessionID   int
+	Tag         string
+	Fingerprint string
+	Address     string
+	Username    string
+	CreatedAt   time.Time
+}
+
+type HandoutSession struct {
+	ID            int
+	Token         string
+	Secret        string
+	Name          string
+	ClubID        *string
+	CreatedBy     string
+	CreatedAt     time.Time
+	StartsAt      time.Time
+	EndsAt        time.Time
+	PausedAt      *time.Time
+	StaticQR      bool
+	QRInterval    int
+	QRValid       int
+	AskName       string
+	MaxPerAddress int
+	EventID       *string
+	FollowEvent   bool
+	Recognize     string
+}
+
 type Member struct {
 	ID          string
 	Username    string
@@ -166,6 +197,7 @@ type Reward struct {
 	CreatedBy   *string
 	CreatedAt   time.Time
 	ArchivedAt  *time.Time
+	ExpiresAt   *time.Time
 }
 
 type WhitelistedUser struct {

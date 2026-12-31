@@ -13,12 +13,14 @@ import (
 
 type handler struct {
 	*server.Server
+	// claims limits how fast people behind one address claim codes of a hand-out session.
+	claims *claimLimiter
 }
 
 // Routes serves the tracker site: the website, its API under /api/web, the public token API under /api, the login and
 // the image proxy.
 func Routes(srv *server.Server) http.Handler {
-	h := &handler{Server: srv}
+	h := &handler{Server: srv, claims: newClaimLimiter()}
 
 	mux := http.NewServeMux()
 
@@ -134,6 +136,22 @@ func (h *handler) apiRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/web/rewards/{id}/codes/{code_id}/qr", middlewares.Cache(http.HandlerFunc(h.getRewardCodeQR)))
 	// The redeem page is public; people open it by scanning the QR code of a reward.
 	mux.HandleFunc("GET /api/web/redeem", h.redeem)
+
+	// Hand-out sessions
+	mux.HandleFunc("GET /api/web/handout-sessions", h.listHandoutSessions)
+	mux.HandleFunc("POST /api/web/handout-sessions", h.createHandoutSession)
+	mux.HandleFunc("GET /api/web/handout-sessions/{id}", h.getHandoutSession)
+	mux.HandleFunc("PATCH /api/web/handout-sessions/{id}", h.updateHandoutSession)
+	mux.HandleFunc("DELETE /api/web/handout-sessions/{id}", h.deleteHandoutSession)
+	mux.HandleFunc("POST /api/web/handout-sessions/{id}/stop", h.stopHandoutSession)
+	mux.HandleFunc("POST /api/web/handout-sessions/{id}/pause", h.pauseHandoutSession)
+	mux.HandleFunc("POST /api/web/handout-sessions/{id}/resume", h.resumeHandoutSession)
+	mux.HandleFunc("POST /api/web/handout-sessions/{id}/extend", h.extendHandoutSession)
+	mux.HandleFunc("GET /api/web/handout-sessions/{id}/link", h.getHandoutSessionLink)
+	mux.HandleFunc("GET /api/web/handout-sessions/{id}/qr", h.getHandoutSessionQR)
+	// The claim page is public; people open it by scanning the QR code of a session.
+	mux.HandleFunc("POST /api/web/claim/{code}/status", h.getClaim)
+	mux.HandleFunc("POST /api/web/claim/{code}", h.claimHandoutSession)
 
 	// Wrapped
 	mux.HandleFunc("GET /api/web/wrapped", h.listWrapped)

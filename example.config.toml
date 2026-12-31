@@ -13,6 +13,9 @@ tracker_addr = ":8084"
 public_tracker_url = "http://localhost:8084"
 # Where the links and QR codes of rewards point to. It can be its own domain, as long as it leads to this server.
 public_rewards_url = "http://localhost:8084"
+# How many reverse proxies (like Traefik or nginx) are in front of the server, to find the address of visitors in
+# X-Forwarded-For. Hand-out sessions use it to tell people apart and to limit claims. 0 when nothing is in front.
+trusted_proxies = 0
 
 [database]
 host = "localhost" # replace with db in case you run with the compose.yml

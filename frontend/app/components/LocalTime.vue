@@ -3,8 +3,9 @@
 const props = withDefaults(
   defineProps<{
     value: string | null | undefined;
-    // relative: "Today at 18:00"; date: "Mar 3, 2026"; datetime: "Mar 3, 2026, 18:00"; time: "18:00"
-    format?: "relative" | "date" | "datetime" | "time";
+    // relative: "Today at 18:00"; date: "Mar 3, 2026"; datetime: "Mar 3, 2026, 18:00"; precise: "Mar 3, 2026, 18:00:00";
+    // time: "18:00"
+    format?: "relative" | "date" | "datetime" | "precise" | "time";
   }>(),
   { format: "datetime" },
 );

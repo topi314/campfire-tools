@@ -13,12 +13,14 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.166",
+    "@internationalized/date": "^3.12.4",
     "@nuxt/ui": "^4.13.2",
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "nuxt": "^4.7.1",
+    "reka-ui": "2.11.0",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {

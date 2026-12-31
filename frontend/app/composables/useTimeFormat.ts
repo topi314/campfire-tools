@@ -18,13 +18,16 @@ export function useTimeFormat(source?: () => Pick<Settings, "timezone" | "hourCy
     return new Intl.DateTimeFormat("en-CA", options({ year: "numeric", month: "2-digit", day: "2-digit" })).format(date);
   }
 
-  function formatTime(date: Date, format: "relative" | "date" | "datetime" | "time" = "datetime"): string {
+  function formatTime(date: Date, format: "relative" | "date" | "datetime" | "precise" | "time" = "datetime"): string {
     const time = new Intl.DateTimeFormat(undefined, options({ hour: "numeric", minute: "2-digit" })).format(date);
     switch (format) {
       case "time":
         return time;
       case "date":
         return new Intl.DateTimeFormat(undefined, options({ dateStyle: "medium" })).format(date);
+      // precise has seconds, for times that matter to the second, like when codes expire.
+      case "precise":
+        return new Intl.DateTimeFormat(undefined, options({ dateStyle: "medium", timeStyle: "medium" })).format(date);
       case "relative": {
         const now = new Date();
         const day = dayKey(date);

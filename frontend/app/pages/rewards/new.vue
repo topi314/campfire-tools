@@ -6,7 +6,7 @@ useHead({ title: "New reward" });
 
 const toast = useToast();
 
-const form = reactive<RewardForm>({ name: "", description: "", codes: "" });
+const form = reactive<RewardForm>({ name: "", description: "", expiresAt: null, codes: "" });
 const saving = ref(false);
 
 async function create() {
@@ -37,6 +37,10 @@ async function create() {
 
         <UFormField label="Description" hint="Optional">
           <UTextarea v-model="form.description" :rows="3" autoresize class="w-full" />
+        </UFormField>
+
+        <UFormField label="Codes expire" hint="Optional" help="Digital codes stop working after a while. Hand-out sessions skip rewards whose codes expired.">
+          <RewardsExpiryInput v-model="form.expiresAt" />
         </UFormField>
 
         <UFormField label="Codes" required help="Paste the codes, one per line. Commas and spaces separate codes too. Codes that are already stored are skipped.">

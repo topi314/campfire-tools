@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/topi314/campfire-tools/server/database/dbsqlc"
@@ -17,18 +18,22 @@ func NewReward(reward dbsqlc.GetRewardRow) Reward {
 		Name:          reward.Reward.Name,
 		Description:   reward.Reward.Description,
 		Archived:      reward.Reward.ArchivedAt != nil,
+		ExpiresAt:     reward.Reward.ExpiresAt,
 		RedeemedCodes: reward.RedeemedCodes,
 		TotalCodes:    reward.TotalCodes,
 	}
 }
 
 type Reward struct {
-	ID            int    `json:"id"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	Archived      bool   `json:"archived"`
-	RedeemedCodes int    `json:"redeemedCodes"`
-	TotalCodes    int    `json:"totalCodes"`
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Archived    bool   `json:"archived"`
+	// ExpiresAt is when the codes of the reward stop working, nil when they don't expire. Hand-out sessions skip expired
+	// rewards.
+	ExpiresAt     *time.Time `json:"expiresAt"`
+	RedeemedCodes int        `json:"redeemedCodes"`
+	TotalCodes    int        `json:"totalCodes"`
 }
 
 func parseCodes(s string) []string {
@@ -46,6 +51,8 @@ type rewardDetail struct {
 type rewardRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	// ExpiresAt is when the codes stop working, null when they don't expire.
+	ExpiresAt *time.Time `json:"expiresAt"`
 	// Codes is pasted text with one code per line (commas, semicolons and spaces separate them too).
 	Codes string `json:"codes"`
 }
@@ -118,6 +125,7 @@ func (h *handler) createReward(w http.ResponseWriter, r *http.Request) {
 	id, err := h.DB.InsertReward(ctx, dbsqlc.InsertRewardParams{
 		Name:        name,
 		Description: strings.TrimSpace(body.Description),
+		ExpiresAt:   body.ExpiresAt,
 		CreatedBy:   session.UserID,
 	})
 	if err != nil {
@@ -197,6 +205,7 @@ func (h *handler) updateReward(w http.ResponseWriter, r *http.Request) {
 		ID:          reward.Reward.ID,
 		Name:        name,
 		Description: strings.TrimSpace(body.Description),
+		ExpiresAt:   body.ExpiresAt,
 	}); err != nil {
 		writeServerError(w, r, "Failed to save the reward", err)
 		return

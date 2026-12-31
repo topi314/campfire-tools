@@ -69,7 +69,7 @@ async function next() {
             <a :href="code.rewardUrl" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 hover:text-default underline-offset-2 hover:underline">
               Reward link <UIcon name="i-lucide-external-link" class="size-3.5" />
             </a>
-            <CopyButton :value="code.rewardUrl" size="xs" label="Copy link" />
+            <CopyButton :value="code.rewardUrl" size="xs" name="Copy link" />
           </div>
         </div>
 

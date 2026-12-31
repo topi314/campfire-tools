@@ -12,6 +12,8 @@ export interface Reward {
   name: string;
   description: string;
   archived: boolean;
+  // expiresAt is when the codes stop working, null when they don't expire. Sessions skip expired rewards.
+  expiresAt: string | null;
   redeemedCodes: number;
   totalCodes: number;
 }
@@ -53,6 +55,7 @@ export interface RewardHandOut {
 export interface RewardForm {
   name: string;
   description: string;
+  expiresAt: string | null;
   codes: string;
 }
 

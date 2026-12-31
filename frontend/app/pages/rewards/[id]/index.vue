@@ -144,6 +144,16 @@ const emptyText = computed(() => {
     <template #actions>
       <UButton :to="`/rewards/${id}/edit`" icon="i-lucide-pencil" label="Edit" color="neutral" variant="outline" class="hidden sm:inline-flex" />
       <UButton :to="`/rewards/${id}/edit`" icon="i-lucide-pencil" color="neutral" variant="outline" aria-label="Edit" class="sm:hidden" />
+      <UButton
+        :to="`/rewards/sessions/new?reward=${id}`"
+        icon="i-lucide-radio"
+        label="Start session"
+        color="neutral"
+        variant="outline"
+        :disabled="left <= 0"
+        class="hidden sm:inline-flex"
+      />
+      <UButton :to="`/rewards/sessions/new?reward=${id}`" icon="i-lucide-radio" color="neutral" variant="outline" aria-label="Start session" :disabled="left <= 0" class="sm:hidden" />
       <UButton :to="`/rewards/${id}/hand-out`" icon="i-lucide-qr-code" label="Hand out" :disabled="left <= 0" />
     </template>
 
@@ -202,7 +212,7 @@ const emptyText = computed(() => {
               <span v-if="row.original.redeemedBy" class="text-xs text-muted">{{ row.original.redeemedBy.displayName }}</span>
             </div>
           </div>
-          <UBadge v-else label="Left" color="neutral" variant="subtle" size="sm" />
+          <span v-else class="text-sm text-dimmed">Not yet</span>
         </template>
 
         <template #importedAt-cell="{ row }">

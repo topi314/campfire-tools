@@ -142,13 +142,18 @@ type ServerConfig struct {
 	// PublicRewardsURL is where the links and QR codes of rewards point to. It is served by the same server as the
 	// tracker; the domain only has to lead there.
 	PublicRewardsURL string `toml:"public_rewards_url"`
+	// TrustedProxies is how many reverse proxies are in front of the server. The address of a visitor is then the one
+	// that many entries from the right of X-Forwarded-For, which each proxy appends to; the entries further left come
+	// from the visitor and can be anything. 0 uses the address of the connection.
+	TrustedProxies int `toml:"trusted_proxies"`
 }
 
 func (c ServerConfig) String() string {
-	return fmt.Sprintf("\n TrackerAddr: %s\n PublicTrackerURL: %s\n PublicRewardsURL: %s",
+	return fmt.Sprintf("\n TrackerAddr: %s\n PublicTrackerURL: %s\n PublicRewardsURL: %s\n TrustedProxies: %d",
 		c.TrackerAddr,
 		c.PublicTrackerURL,
 		c.PublicRewardsURL,
+		c.TrustedProxies,
 	)
 }
 

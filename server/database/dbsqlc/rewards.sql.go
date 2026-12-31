@@ -31,7 +31,7 @@ func (q *Queries) DeleteRewardCode(ctx context.Context, rewardCodeID int) error 
 }
 
 const getReward = `-- name: GetReward :one
-SELECT rewards.reward_id, rewards.reward_name, rewards.reward_description, rewards.reward_created_by, rewards.reward_created_at, rewards.reward_archived_at,
+SELECT rewards.reward_id, rewards.reward_name, rewards.reward_description, rewards.reward_created_by, rewards.reward_created_at, rewards.reward_archived_at, rewards.reward_expires_at,
        COUNT(reward_codes.reward_code_id)::bigint          AS total_codes,
        COUNT(reward_codes.reward_code_redeemed_at)::bigint AS redeemed_codes
 FROM rewards
@@ -63,6 +63,7 @@ func (q *Queries) GetReward(ctx context.Context, arg GetRewardParams) (GetReward
 		&i.Reward.CreatedBy,
 		&i.Reward.CreatedAt,
 		&i.Reward.ArchivedAt,
+		&i.Reward.ExpiresAt,
 		&i.TotalCodes,
 		&i.RedeemedCodes,
 	)
@@ -299,7 +300,7 @@ func (q *Queries) GetRewardCodes(ctx context.Context, arg GetRewardCodesParams) 
 }
 
 const getRewards = `-- name: GetRewards :many
-SELECT rewards.reward_id, rewards.reward_name, rewards.reward_description, rewards.reward_created_by, rewards.reward_created_at, rewards.reward_archived_at,
+SELECT rewards.reward_id, rewards.reward_name, rewards.reward_description, rewards.reward_created_by, rewards.reward_created_at, rewards.reward_archived_at, rewards.reward_expires_at,
        COUNT(reward_codes.reward_code_id)::bigint          AS total_codes,
        COUNT(reward_codes.reward_code_redeemed_at)::bigint AS redeemed_codes
 FROM rewards
@@ -340,6 +341,7 @@ func (q *Queries) GetRewards(ctx context.Context, arg GetRewardsParams) ([]GetRe
 			&i.Reward.CreatedBy,
 			&i.Reward.CreatedAt,
 			&i.Reward.ArchivedAt,
+			&i.Reward.ExpiresAt,
 			&i.TotalCodes,
 			&i.RedeemedCodes,
 		); err != nil {
@@ -365,19 +367,25 @@ func (q *Queries) IncreaseRewardCodeVisitedCount(ctx context.Context, rewardCode
 }
 
 const insertReward = `-- name: InsertReward :one
-INSERT INTO rewards (reward_name, reward_description, reward_created_by)
-VALUES ($1, $2, $3::text)
+INSERT INTO rewards (reward_name, reward_description, reward_expires_at, reward_created_by)
+VALUES ($1, $2, $3, $4::text)
 RETURNING reward_id
 `
 
 type InsertRewardParams struct {
 	Name        string
 	Description string
+	ExpiresAt   *time.Time
 	CreatedBy   string
 }
 
 func (q *Queries) InsertReward(ctx context.Context, arg InsertRewardParams) (int, error) {
-	row := q.db.QueryRow(ctx, insertReward, arg.Name, arg.Description, arg.CreatedBy)
+	row := q.db.QueryRow(ctx, insertReward,
+		arg.Name,
+		arg.Description,
+		arg.ExpiresAt,
+		arg.CreatedBy,
+	)
 	var reward_id int
 	err := row.Scan(&reward_id)
 	return reward_id, err
@@ -442,25 +450,33 @@ func (q *Queries) SetRewardArchived(ctx context.Context, arg SetRewardArchivedPa
 const updateReward = `-- name: UpdateReward :exec
 UPDATE rewards
 SET reward_name = $1,
-    reward_description = $2
-WHERE reward_id = $3
+    reward_description = $2,
+    reward_expires_at = $3
+WHERE reward_id = $4
 `
 
 type UpdateRewardParams struct {
 	Name        string
 	Description string
+	ExpiresAt   *time.Time
 	ID          int
 }
 
 func (q *Queries) UpdateReward(ctx context.Context, arg UpdateRewardParams) error {
-	_, err := q.db.Exec(ctx, updateReward, arg.Name, arg.Description, arg.ID)
+	_, err := q.db.Exec(ctx, updateReward,
+		arg.Name,
+		arg.Description,
+		arg.ExpiresAt,
+		arg.ID,
+	)
 	return err
 }
 
 const updateRewardCodeRedeemed = `-- name: UpdateRewardCodeRedeemed :exec
 UPDATE reward_codes
-SET reward_code_redeemed_at = $1,
-    reward_code_redeemed_by = $2
+SET reward_code_redeemed_at      = $1,
+    reward_code_redeemed_by      = $2,
+    reward_code_handout_claim_id = CASE WHEN $1::timestamp IS NULL THEN NULL ELSE reward_code_handout_claim_id END
 WHERE reward_code_id = $3
 `
 
@@ -470,6 +486,8 @@ type UpdateRewardCodeRedeemedParams struct {
 	ID         int
 }
 
+// UpdateRewardCodeRedeemed marks a code as handed out or not. A code that isn't handed out anymore leaves the
+// hand-out session claim it was in, so the next claim can't take it over while the first person still sees it.
 func (q *Queries) UpdateRewardCodeRedeemed(ctx context.Context, arg UpdateRewardCodeRedeemedParams) error {
 	_, err := q.db.Exec(ctx, updateRewardCodeRedeemed, arg.RedeemedAt, arg.RedeemedBy, arg.ID)
 	return err

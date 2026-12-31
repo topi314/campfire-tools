@@ -39,3 +39,10 @@ func TestRewardsHome(t *testing.T) {
 		t.Errorf("GET / with one shared address = %d, want the website", rec.Code)
 	}
 }
+
+// TestAPIRoutes registers the routes of the website API, which panics when two of them overlap without one being more
+// specific, like /rewards/{id}/hand-out and /rewards/sessions/{id}.
+func TestAPIRoutes(t *testing.T) {
+	h := &handler{Server: &server.Server{}}
+	h.apiRoutes(http.NewServeMux())
+}
