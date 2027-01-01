@@ -414,25 +414,31 @@ func CalcCheckInProgress(goal int, checkIns int) float64 {
 	return math.RoundToEven(float64(checkIns) / float64(goal) * 100)
 }
 
+// CalcCAProjectedCheckIns projects the check-ins of from to to from the ones so far. It returns the projection, the days
+// of the range and the days left after today; today counts as a day so far.
 func CalcCAProjectedCheckIns(from time.Time, to time.Time, totalCheckIns int) (int, int, int) {
+	return calcCAProjectedCheckIns(from, to, totalCheckIns, time.Now())
+}
+
+func calcCAProjectedCheckIns(from time.Time, to time.Time, totalCheckIns int, now time.Time) (int, int, int) {
 	duration := to.Sub(from)
 	if duration <= 0 {
 		return 0, 0, 0 // No projection if the duration is zero or negative
 	}
 
-	days := int(duration.Hours() / 24)
-	if days == 0 {
-		return totalCheckIns, 0, 0 // No projection if the duration is less than a day
+	// to is the last second of the range, so a partial day is a whole one.
+	days := int(math.Ceil(duration.Hours() / 24))
+
+	// The end of today, so today counts as elapsed: on the first day this is 1, not 0.
+	nowDuration := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location()).Sub(from)
+	daysElapsed := int(math.Ceil(nowDuration.Hours() / 24))
+	if daysElapsed <= 0 {
+		return totalCheckIns, days, days // The range hasn't started, so there is nothing to project from
 	}
 
-	now := time.Now()
-	nowDuration := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location()).Sub(from)
+	daysRemaining := max(days-daysElapsed, 0)
 
-	daysElapsed := int(nowDuration.Hours() / 24)
-
-	daysRemaining := int(max(float64(days-daysElapsed), 0))
-
-	// project for the remaining days in the quarter
+	// project for the remaining days in the range
 	projectedCheckIns := totalCheckIns
 	if daysRemaining > 0 {
 		projectedCheckIns = int(math.Round(float64(totalCheckIns) / float64(daysElapsed) * float64(days)))
